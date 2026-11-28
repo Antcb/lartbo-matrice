@@ -1,7 +1,7 @@
-# MATRICE — aperçu du prototype UX/UI (V8.2.3)
+# MATRICE — aperçu du prototype UX/UI (V9)
 
 Aperçu statique, lisible sans JavaScript : captures Mac (1440 × 900) et iPhone (393 × 852) de chaque écran, puis le texte affiché.
-Données fictives. Branche `ux/refonte-uxui`, commit `b3d7bcd`, généré le 28/11/2026 23:58:04.
+Données fictives. Branche `ux/refonte-uxui`, commit `b055737`, généré le 29/11/2026 00:39:38.
 Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code : https://github.com/Antcb/lartbo-matrice/tree/ux/refonte-uxui/prototype-ux
 
 ## Écrans
@@ -13,7 +13,11 @@ Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code
 - [Suivi — liste](#06-suivi-liste) — [Mac](06-suivi-liste-mac.jpg) · [iPhone](06-suivi-liste-iphone.jpg)
 - [Suivi — espace de prospection (La Cale Sèche) : échanges](#07-suivi-fiche) — [Mac](07-suivi-fiche-mac.jpg) · [iPhone](07-suivi-fiche-iphone.jpg)
 - [Suivi — espace de prospection : dates, négociation, carte, planning](#08-suivi-dates) — [Mac](08-suivi-dates-mac.jpg) · [iPhone](08-suivi-dates-iphone.jpg)
-- [Préférences](#09-preferences) — [Mac](09-preferences-mac.jpg) · [iPhone](09-preferences-iphone.jpg)
+- [Structures — liste](#09-structures-liste) — [Mac](09-structures-liste-mac.jpg) · [iPhone](09-structures-liste-iphone.jpg)
+- [Structures — recherche par contact (« ternier »)](#10-structures-recherche-contact) — [Mac](10-structures-recherche-contact-mac.jpg) · [iPhone](10-structures-recherche-contact-iphone.jpg)
+- [Structures — fiche (La Cale Sèche) : accueil et contacts](#11-structures-fiche) — [Mac](11-structures-fiche-mac.jpg) · [iPhone](11-structures-fiche-iphone.jpg)
+- [Structures — coordonnées administratives](#12-structures-admin) — [Mac](12-structures-admin-mac.jpg) · [iPhone](12-structures-admin-iphone.jpg)
+- [Préférences](#13-preferences) — [Mac](13-preferences-mac.jpg) · [iPhone](13-preferences-iphone.jpg)
 
 <a id="01-tableau-de-bord"></a>
 ## Tableau de bord
@@ -1548,7 +1552,9 @@ Poser une date
 STRUCTURE ET LIEU
 Structure
 Choisir la structure…
+Agence Contre-Champ — Paris
 Association Ondes Vives — Annecy
+Centre culturel Le Phare — Bruxelles
 Festival des Marais — Niort
 Festival des Tilleuls — Auch
 La Cale Sèche — Brest
@@ -1560,6 +1566,7 @@ Le Hangar Bleu — Nantes
 Le Moulin — Besançon
 Le Préau — Tours
 Le Rocher — Marseille
+Les Nuits Lumière — Strasbourg
 Opéra de Limoges — Limoges
 Rencontres du Littoral — Sète
 Salle Paul-Verdier — Lyon
@@ -1568,9 +1575,9 @@ Théâtre du Rempart — Dijon
 Ville de Poitiers — service culture — Poitiers
 Contacts de la structure
 Morgane Le Gall
-Programmation
+Programmateur·rice
 Yann Kerhervé
-Régie
+Régie technique
 Contact
 Lieu du concert (si différent de la structure)
 
@@ -1731,7 +1738,9 @@ Poser une date
 STRUCTURE ET LIEU
 Structure
 Choisir la structure…
+Agence Contre-Champ — Paris
 Association Ondes Vives — Annecy
+Centre culturel Le Phare — Bruxelles
 Festival des Marais — Niort
 Festival des Tilleuls — Auch
 La Cale Sèche — Brest
@@ -1743,6 +1752,7 @@ Le Hangar Bleu — Nantes
 Le Moulin — Besançon
 Le Préau — Tours
 Le Rocher — Marseille
+Les Nuits Lumière — Strasbourg
 Opéra de Limoges — Limoges
 Rencontres du Littoral — Sète
 Salle Paul-Verdier — Lyon
@@ -1751,9 +1761,9 @@ Théâtre du Rempart — Dijon
 Ville de Poitiers — service culture — Poitiers
 Contacts de la structure
 Morgane Le Gall
-Programmation
+Programmateur·rice
 Yann Kerhervé
-Régie
+Régie technique
 Contact
 Lieu du concert (si différent de la structure)
 
@@ -1892,12 +1902,393 @@ Sans statut
 ```
 </details>
 
-<a id="09-preferences"></a>
+<a id="09-structures-liste"></a>
+## Structures — liste
+
+| Mac | iPhone |
+|---|---|
+| ![Structures — liste — Mac](09-structures-liste-mac.jpg) | ![Structures — liste — iPhone](09-structures-liste-iphone.jpg) |
+
+<details><summary>Texte de l’écran (Mac)</summary>
+
+```text
+Structures
+
+DONNÉES FICTIVES
+
+Nouvelle structure
+Projets
+Structures
+Contacts
+Tous les types
+Affichage
+Colonnes
+Autour de quelle ville
+20 km
+50 km
+100 km
+150 km
+200 km
+300 km
+Chercher autour
+21 structures
+Structure
+	
+Ville
+	
+Département · région
+	
+Jauge
+	
+Contacts
+	
+Suivi
+
+Agence Contre-Champ
+Agent tourneur
+Producteur de Spectacles
+	Paris	75 Paris
+Île-de-France
+		1	
+
+Association Ondes Vives
+Association
+Festival
+	Annecy	74 Haute-Savoie
+Auvergne-Rhône-Alpes
+	800	1	
+
+Centre culturel Le Phare
+Salle
+	Bruxelles
+Belgique
+	
+Région de Bruxelles-Capitale
+			
+
+Festival des Marais
+Festival
+Mairie / Collectivité
+	Niort	79 Deux-Sèvres
+Nouvelle-Aquitaine
+	3 000	1	
+Intérêt
+
+Festival des Tilleuls
+Festival
+Association
+	Auch	32 Gers
+Occitanie
+	1 200	1	
+Option
+
+La Cale Sèche
+Salle
+Café Concert
+	Brest	29 Finistère
+Bretagne
+	220	2	
+Option
+
+La Fabrique Sonore
+Scène de Musiques Actuelles
+Salle
+	Lille	59 Nord
+Hauts-de-France
+			
+Confirmé
+
+La Vapeur
+Scène de Musiques Actuelles
+	Dijon	21 Côte-d’Or
+Bourgogne-Franche-Comté
+		1	
+
+Le Café des Rives
+Café Concert
+Bar / Club
+	Angers	49 Maine-et-Loire
+Pays de la Loire
+		1	
+Mail envoyé
+
+Le Grand Kiosque
+Salle
+Café Concert
+	Rennes	35 Ille-et-Vilaine
+Bretagne
+	300	1	
+Mail envoyé
+
+Le Hangar Bleu
+Salle
+Scène de Musiques Actuelles
+	Nantes	44 Loire-Atlantique
+Pays de la Loire
+	450	2	
+Confirmé
+
+Le Moulin
+Salle
+	Besançon	25 Doubs
+Bourgogne-Franche-Comté
+			
+
+Le Préau
+Association
+Salle
+	Tours	37 Indre-et-Loire
+Centre-Val de Loire
+			
+Mail envoyé
+
+Le Rocher
+Salle
+Bar / Club
+	Marseille	13 Bouches-du-Rhône
+Provence-Alpes-Côte d’Azur
+		1	
+Option
+
+Les Nuits Lumière
+Festival
+	Strasbourg	67 Bas-Rhin
+Grand Est
+	2 000		
+
+Opéra de Limoges
+Théâtre
+	Limoges	87 Haute-Vienne
+Nouvelle-Aquitaine
+		1	
+Intérêt
+
+Rencontres du Littoral
+Festival
+	Sète	34 Hérault
+Occitanie
+		1	
+Intérêt
+
+Salle Paul-Verdier
+Salle
+	Lyon	69 Rhône
+Auvergne-Rhône-Alpes
+		1	
+Intérêt
+
+Scène des Remparts
+Salle
+Mairie / Collectivité
+	Vannes	56 Morbihan
+Bretagne
+		1	
+Option
+
+Théâtre du Rempart
+Théâtre
+Scène nationale
+	Dijon	21 Côte-d’Or
+Bourgogne-Franche-Comté
+	620	1	
+Confirmé
+
+Ville de Poitiers — service culture
+Mairie / Collectivité
+	Poitiers	86 Vienne
+Nouvelle-Aquitaine
+			
+Clos
+```
+</details>
+
+<a id="10-structures-recherche-contact"></a>
+## Structures — recherche par contact (« ternier »)
+
+| Mac | iPhone |
+|---|---|
+| ![Structures — recherche par contact (« ternier ») — Mac](10-structures-recherche-contact-mac.jpg) | ![Structures — recherche par contact (« ternier ») — iPhone](10-structures-recherche-contact-iphone.jpg) |
+
+<details><summary>Texte de l’écran (Mac)</summary>
+
+```text
+Structures
+
+DONNÉES FICTIVES
+
+Nouvelle structure
+Projets
+Structures
+Contacts
+Tous les types
+Affichage
+Colonnes
+Autour de quelle ville
+20 km
+50 km
+100 km
+150 km
+200 km
+300 km
+Chercher autour
+1 structure
+Recherche : « ternier »
+Réinitialiser les filtres
+Structure
+	
+Ville
+	
+Département · région
+	
+Jauge
+	
+Contacts
+	
+Suivi
+
+Le Hangar Bleu
+Contact : Paul Ternier
+Salle
+Scène de Musiques Actuelles
+	Nantes	44 Loire-Atlantique
+Pays de la Loire
+	450	2	
+Confirmé
+```
+</details>
+
+<a id="11-structures-fiche"></a>
+## Structures — fiche (La Cale Sèche) : accueil et contacts
+
+| Mac | iPhone |
+|---|---|
+| ![Structures — fiche (La Cale Sèche) : accueil et contacts — Mac](11-structures-fiche-mac.jpg) | ![Structures — fiche (La Cale Sèche) : accueil et contacts — iPhone](11-structures-fiche-iphone.jpg) |
+
+<details><summary>Texte de l’écran (Mac)</summary>
+
+```text
+Structures
+La Cale Sèche
+
+Brest · (29) · Bretagne
+DONNÉES FICTIVES
+
+Prospection
+Relance
+Modifier la fiche
+Créer
+Accueil
+Suivi
+1
+Dates
+1
+Tâches
+1
+Festivals / salles
+1
+Coordonnées administratives
+FICHE
+Salle
+Café Concert
+ADRESSE
+9 rue du Port-Imaginaire, 29200 Brest
+DÉPARTEMENT
+29 Finistère
+RÉGION
+Bretagne
+SITE
+calesche.test
+
+FESTIVALS / SALLES / ÉVÉNEMENTS
+
+La Cale Sèche Salle
+Brest · 220 pers. · Payant · 12 € en moyenne
+
+CONTACTS 2
+Nouveau contact
+Rattacher un contact existant
+Morgane Le Gall
+★
+Programmateur·rice
+Modifier la fonction ici
+morgane@calesche.test
+prog@calesche.test
+06 00 00 01 05
+Yann Kerhervé
+Régie technique
+Modifier la fonction ici
+regie@calesche.test
+TÂCHES 1
+Nouvelle tâche
+Marquer « Envoyer la fiche technique » comme faite
+Envoyer la fiche technique
+Dans 1 j
+```
+</details>
+
+<a id="12-structures-admin"></a>
+## Structures — coordonnées administratives
+
+| Mac | iPhone |
+|---|---|
+| ![Structures — coordonnées administratives — Mac](12-structures-admin-mac.jpg) | ![Structures — coordonnées administratives — iPhone](12-structures-admin-iphone.jpg) |
+
+<details><summary>Texte de l’écran (Mac)</summary>
+
+```text
+Structures
+La Cale Sèche
+
+Brest · (29) · Bretagne
+DONNÉES FICTIVES
+
+Prospection
+Relance
+Modifier la fiche
+Créer
+Accueil
+Suivi
+1
+Dates
+1
+Tâches
+1
+Festivals / salles
+1
+Coordonnées administratives
+
+Informations utilisées pour les contrats. Enregistrées dès que tu quittes le champ.
+
+Raison sociale
+Forme juridique
+SIRET
+Code APE / NAF
+N° RNA (association)
+N° TVA intracommunautaire
+Licence(s) d’entrepreneur de spectacles
+Adresse du siège
+Code postal
+Ville
+Pays
+Soumise à la TVA (Oui / Non)
+Représenté·e par (nom)
+Qualité (président·e, directeur·rice…)
+Téléphone du signataire
+Mail du signataire
+Mail administratif
+Téléphone administratif
+Mail de facturation
+Remarques pour les contrats
+Reprendre l’adresse de la fiche
+```
+</details>
+
+<a id="13-preferences"></a>
 ## Préférences
 
 | Mac | iPhone |
 |---|---|
-| ![Préférences — Mac](09-preferences-mac.jpg) | ![Préférences — iPhone](09-preferences-iphone.jpg) |
+| ![Préférences — Mac](13-preferences-mac.jpg) | ![Préférences — iPhone](13-preferences-iphone.jpg) |
 
 <details><summary>Texte de l’écran (Mac)</summary>
 
