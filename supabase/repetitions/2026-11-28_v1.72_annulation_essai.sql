@@ -158,7 +158,7 @@ select pg_temp.ok((select (initial #>> '{show,fee_ht}')::numeric = 4000 and init
   from public.annulations where show_id = '00000000-0000-0000-0000-0000000a1001'), 'variante 1 : conditions initiales figées (cachet 4 000 €, statut, lignes)');
 select pg_temp.ok((select fee_ht = 4000 from public.shows where id = '00000000-0000-0000-0000-0000000a1001'), 'variante 1 : cachet initial conservé');
 select pg_temp.ok((select amount is null from public.show_payments where id = md5('v1c')::uuid), 'variante 1 : commission inchangée (montant existant, à revoir)');
-select pg_temp.ok((select array_agg(r || '|' || raw || '|' || t) = array['annulation_facture|' || current_date || '|Facture à faire (date annulée) : Solde']
+select pg_temp.ok((select array_agg(r || '|' || raw || '|' || t) = array['annulation_facture|' || (now() at time zone 'Europe/Paris')::date || '|Facture à faire (date annulée) : Solde']
   from public.reminder_candidates('00000000-0000-0000-0000-0000000a1001')),
   'variante 1 : organisation arrêtée ; seule « Facture à faire » reste, due dès aujourd''hui (solde recalculé de 800 €, concert dans 90 jours)');
 select pg_temp.ok((select origine = 'organisateur' and commission = 'a_revoir' from public.annulations where show_id = '00000000-0000-0000-0000-0000000a1001'), 'variante 1 : origine et commission enregistrées');
@@ -213,7 +213,7 @@ select pg_temp.ok(public.annulation_depasse('00000000-0000-0000-0000-0000000a101
   'acompte facturé jamais encaissé, 0 € dus : facturé au-delà (avoir à émettre), impayé plus relancé, aucun mouvement');
 select public.show_annuler('00000000-0000-0000-0000-0000000a1013', 2000, 'Avenant : 50 %', current_date, null, 'organisateur', 'a_revoir');
 select pg_temp.ok((select amount = 800 and annulation = 'recalculee' and kind = 'acompte' from public.show_payments where id = md5('v13s')::uuid)
-  and (select array_agg(r || '|' || raw || '|' || t) = array['annulation_facture|' || current_date || '|Facture à faire (date annulée) : Acompte 2']
+  and (select array_agg(r || '|' || raw || '|' || t) = array['annulation_facture|' || (now() at time zone 'Europe/Paris')::date || '|Facture à faire (date annulée) : Acompte 2']
        from public.reminder_candidates('00000000-0000-0000-0000-0000000a1013')),
   'ligne recalculée autre qu''un solde (acompte 2 : 800 €) : « Facture à faire » due dès aujourd''hui, concert dans 90 jours');
 -- facture faite non envoyée : « Facture à envoyer » seulement si elle correspond au montant retenu (pas de facturé au-delà)

@@ -44,7 +44,7 @@ select pg_temp.ok((pg_temp.suivi('c2001') ->> 'avoir_reste_ht')::numeric = 1200 
   'A avant : avoir 1 200 € HT à émettre, 1 266 € TTC à rembourser, avenant manquant ; commission non due jamais versée : ne bloque pas');
 select pg_temp.ok(pg_temp.rappels('c2001') = 'annulation_avoir|Avoir à émettre (date annulée) : 1200,00 € HT ; annulation_remboursement|Remboursement à faire (date annulée) : 1266,00 € TTC',
   'A : rappels « Avoir à émettre » et « Remboursement à faire », dus dès l''annulation, montant restant');
-select pg_temp.ok((select bool_and(raw = current_date) from public.reminder_candidates('00000000-0000-0000-0000-0000000c2001')), 'A : rappels dus le jour de l''annulation');
+select pg_temp.ok((select bool_and(raw = (now() at time zone 'Europe/Paris')::date) from public.reminder_candidates('00000000-0000-0000-0000-0000000c2001')), 'A : rappels dus le jour de l''annulation');
 do $$ begin
   begin perform public.annulation_cloturer((pg_temp.fiche('c2001')).id); raise exception 'clôture acceptée';
   exception when raise_exception then if sqlerrm not like 'Clôture impossible : avoir à émettre ; reste à rembourser ; avenant signé à renseigner%' then raise; end if;

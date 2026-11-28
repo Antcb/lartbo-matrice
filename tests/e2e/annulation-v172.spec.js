@@ -6,6 +6,8 @@ import { openApp, expectClean } from './helpers.js';
 
 const Y = new Date().getFullYear() + 1;
 const iso = d => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
+// jour de Paris (comme l'application : js/reminders.js parisDay) — entre minuit et 1 h (2 h l'été) à Paris, UTC est encore la veille
+const parisIso = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
 
 async function preparer(page, { shows, payments, budget = [] }){
   await page.evaluate(async ([shows, payments, budget, Y]) => {
@@ -300,7 +302,7 @@ test('v1.72.3 — qui doit payer qui : l’artiste annule (acompte encaissé res
   await annuler(page, 'an-e3', { montant: 2000 }); await confirmer(page);
   const r = await page.evaluate(async () => { const rem = await import('./js/reminders.js'); const { S } = await import('./js/state.js');
     return rem.remindersOf(S.db.shows.find(x => x.id === 'an-e3')).map(x => ({ key: x.key, step: x.step, due: x.due, late: x.late, title: x.title })); });
-  expect(r).toEqual([{ key: 'annulation_facture', step: 'acompte', due: iso(0), late: true, title: 'Facture à faire (date annulée) : Acompte 2' }]);
+  expect(r).toEqual([{ key: 'annulation_facture', step: 'acompte', due: parisIso(), late: true, title: 'Facture à faire (date annulée) : Acompte 2' }]);
   const f3 = page.locator('#prod-an-e3 [data-fiche-annulation]');
   await expect(f3.locator('[data-operation=facture]')).toContainText('800,00 € HT');
   await expect(f3.locator('[data-operation=paiement]')).toContainText('844,00 € TTC');
