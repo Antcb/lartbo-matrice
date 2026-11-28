@@ -8,7 +8,7 @@ import { go, render } from './app.js';
 import { S } from './state.js';
 import { refreshFor, sb } from './data.js';
 import { byId, projName, structName } from './selectors.js';
-import { aRembourserTtc, allPaymentsOf, annulationOf, avoirCouvert, commissionState, dateEngagee, depenseEngagee, encaisseHt, encaisseTtc, etatAnnulation, factureNetTtc,
+import { aRembourserTtc, allPaymentsOf, avoirsARattacher, annulationOf, avoirCouvert, commissionState, dateEngagee, depenseEngagee, encaisseHt, encaisseTtc, etatAnnulation, factureNetTtc,
   avoirsOf, isInvoiced, mouvementsOf, payAmount, paymentsOf, payVat, reglementsOf, resteDu, selfPaidCommission, showVat, soldeeParAvoir, transfersOf, ttc } from './calc.js';
 import { COMMISSION_LABEL, ORIGINE_LABEL, REGIME_LABEL, operationsAnnulation, planAnnulation, regimeAnnulation, relanceImpaye } from './annulation-regles.js';
 import { payerLabel } from './budget.js';
@@ -298,6 +298,13 @@ export function suiviHTML(s, e){
   if (!sv.cession) return `<section class="mt annul-suivi" data-suivi-regularisation><h3 class="block-title">Suivi des régularisations ${etat}</h3>${rouvert}
     <p class="small muted">${a.regime === 'booking' ? 'Booking : la régularisation porte sur la commission (lot L5).' : 'Coproduction / coréalisation : régularisation dans le lot L8.'} Pas de clôture ici pour l’instant.</p></section>`;
   const {avoirs, rembs} = preuves(s);
+  // (28/11/2026, 23 h 10) avoirs « À rattacher » dont le lien avec CETTE date est établi (show_id posé par la synchronisation) : ils
+  // bloquent la clôture, affichés avec leur résolution (mêmes actions que la liste « Avoirs Pennylane à rattacher ») ; rattaché ou
+  // classé « Hors MATRICE », un avoir ne bloque plus. Un avoir sans lien établi avec la date (show_id vide) ne la bloque pas.
+  const aRattacher = avoirsARattacher().filter(x => x.show_id === s.id);
+  const arHTML = aRattacher.length ? `<div class="mt small" data-avoirs-a-rattacher><b class="warn-txt">Avoir${aRattacher.length > 1 ? 's' : ''} importé${aRattacher.length > 1 ? 's' : ''} à rattacher sur cette date</b> — bloque${aRattacher.length > 1 ? 'nt' : ''} la clôture tant qu’il${aRattacher.length > 1 ? 's ne sont' : ' n’est'} pas traité${aRattacher.length > 1 ? 's' : ''} :
+    ${aRattacher.map(x => `<div class="file-row" data-avoir-a-rattacher="${x.id}"><span>${esc(x.invoice_number || 'Avoir ' + x.pennylane_id)} · − ${eur2(x.amount_ht)} HT${x.invoice_date ? ' · ' + fmtDate(x.invoice_date) : ''}${x.reason ? ` — <span class="muted">${esc(x.reason)}</span>` : ''}</span>
+      ${x.url ? `<a class="btn sm ghost" href="${esc(x.url)}" target="_blank" rel="noopener">Voir ↗</a>` : ''} <button class="btn sm" data-act="avoirRattacher" data-id="${x.id}">Rattacher…</button> <button class="btn sm ghost" data-act="avoirHors" data-id="${x.id}">Hors MATRICE…</button></div>`).join('')}</div>` : '';
   const ligne = (code, titre, prevu, fait, reste, detail = '') => `<tr data-suivi="${code}"><td data-label="Rubrique"><b>${titre}</b>${detail}</td><td class="num" data-label="Prévu">${prevu}</td>
     <td class="num" data-label="Fait">${fait}</td><td class="num" data-label="Reste"><b${sv.blocages.some(b => b.code === code) ? ' class="warn-txt"' : ''}>${reste}</b></td></tr>`;
   const R = sv.remboursement, E = sv.encaissement;
@@ -311,7 +318,7 @@ export function suiviHTML(s, e){
       ${ligne('encaissement', 'Encaissement', E.prevuTtc == null ? ttcOu(null, sv.du) : `${eur2(E.prevuTtc)} TTC`, E.faitTtc == null ? ttcOu(null) : `${eur2(E.faitTtc)} TTC`, ttcOu(E.resteTtc, E.resteHt), ' <span class="muted small">montant dû · encaissé net · reste à encaisser</span>')}
       ${ligne('avoir', 'Avoirs (HT)', eur2(sv.avoir.prevu), eur2(sv.avoir.fait), eur2(sv.avoir.reste), `${avoirs.length ? `<ul class="small">${avoirs.join('')}</ul>` : ' <span class="muted small">aucun avoir rattaché</span>'}<span class="muted small">Un avoir ne rembourse rien.</span>`)}
       ${ligne('remboursement', 'Remboursements', R.prevuTtc == null ? ttcOu(null, R.resteHt) : `${eur2(R.prevuTtc)} TTC`, `${eur2(R.faitTtc)} TTC`, ttcOu(R.resteTtc, R.resteHt), rembs.length ? `<ul class="small">${rembs.join('')}</ul>` : ' <span class="muted small">aucun remboursement enregistré</span>')}
-    </tbody></table></div>
+    </tbody></table></div>${arHTML}
     <div class="steps mt"><label>Avenant signé</label><span data-avenant>${avenantOk} ${sv.avenantDispense ? '' : `<button class="btn sm ghost" data-act="annulationAvenant" data-id="${a.id}">Renseigner l’avenant…</button>`}</span>
       <label>Commission</label><span>${sv.blocages.some(b => b.code === 'commission') ? '<span class="warn-txt">bloque la clôture — à traiter en L5</span>' : 'ne bloque pas'}</span>
       <label>Dépenses dues</label><span class="muted">suivies dans le budget de la date (ne bloquent pas)</span></div>

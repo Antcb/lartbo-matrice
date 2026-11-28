@@ -138,6 +138,23 @@ test('v1.73 — acompte jamais encaissé, commission bloquante, avenant dispens�
   expect(x.codes).toEqual(['avenant', 'avoir']);
   expect(x.sv.remboursement.resteTtc).toBe(0);
   expect(x.relances.map(r => r[0])).toEqual(['annulation_avoir']);
+  // (23 h 10) avoir « À rattacher » lié à la date : bloque, affiché avec sa résolution ; sans lien établi : ne bloque pas ; traité : ne bloque plus
+  await poser(page, 'pennylane_avoirs', [
+    { id: 'av-ar1', pennylane_id: 'PL-AR1', invoice_number: 'F-AV-AR1', amount_ht: 600, amount_ttc: 633, etat: 'a_rattacher', show_id: 'an-r2', reason: 'Facture d’origine reliée à 2 lignes : à choisir' },
+    { id: 'av-ar2', pennylane_id: 'PL-AR2', invoice_number: 'F-AV-AR2', amount_ht: 300, amount_ttc: 316.5, etat: 'a_rattacher', show_id: null, reason: 'Origine non indiquée' }]);
+  x = await suivi(page, 'an-r2');
+  expect(x.codes).toEqual(['a_rattacher', 'avenant', 'avoir']);
+  const ar = page.locator('#prod-an-r2 [data-avoirs-a-rattacher]');
+  await expect(ar.locator('[data-avoir-a-rattacher]')).toHaveCount(1);
+  await expect(ar).toContainText('F-AV-AR1');
+  await expect(ar.locator('[data-act=avoirRattacher][data-id=av-ar1]')).toHaveCount(1);
+  await expect(ar.locator('[data-act=avoirHors][data-id=av-ar1]')).toHaveCount(1);
+  await page.evaluate(async () => { const { S, touch } = await import('./js/state.js'); const app = await import('./js/app.js');
+    for (const db of [S.db, window.__DB]) Object.assign(db.pennylane_avoirs.find(y => y.id === 'av-ar1'), { etat: 'hors_matrice', classement_motif: 'Sans objet (essai)' });
+    touch('pennylane_avoirs'); app.render(); });
+  x = await suivi(page, 'an-r2');
+  expect(x.codes).toEqual(['avenant', 'avoir']);
+  await expect(page.locator('#prod-an-r2 [data-avoirs-a-rattacher]')).toHaveCount(0);
   // commission « à revoir » : bloque, motif affiché
   await annuler(page, 'an-r3', { montant: 1200, origine: 'organisateur' }); await confirmer(page);
   x = await suivi(page, 'an-r3');

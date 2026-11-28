@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.73.1 — 28/11/2026
+- L4 : avoir « à rattacher » lié à la date affiché dans le suivi avec sa résolution (rattacher, Hors MATRICE) ; sans lien établi, il ne bloque pas la clôture
+
+
 ## 1.73.0 — 28/11/2026
 - L4 : suivi des régularisations d'une date annulée — prévu, fait et reste (facturation, encaissement, avoirs, remboursements), avenant signé, clôture revérifiée par la base, réouverture automatique, rappels « Avoir à émettre » et « Remboursement à faire »
 
