@@ -22,6 +22,10 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
 
+## V8.2.2 (28/11/2026) — page vide entre 761 et 1023 px (Safari en demi-fenêtre)
+- Cause : la règle `.side{position:relative}` (ajoutée en V4/V5 pour le verre) l'emportait sur `position:fixed` du mode tiroir ; la barre latérale reprenait sa place dans la grille à une colonne et repoussait l'espace de travail sous l'écran (hauteur nulle). Touchait tous les navigateurs de 761 à 1023 px, Chrome compris.
+- Correction : `position:relative` limité à ≥ 1024 px. Diagnostic provisoire de la V8.2.1 retiré.
+
 ## V8.2 (28/11/2026) — corrections ciblées
 - Booking, regroupements à deux niveaux : en-tête principal dominant (38 px, 15 px gras, filet marqué), sous-groupes en retrait, plus petits, filet partiel ; regroupement à un niveau et défaut « Mois » inchangés.
 - Suivi : « Suivis clos » (Confirmé + Clos) désactivé et expliqué quand des statuts sont cochés (sans effet), sans pastille ni puce ; repris à la réinitialisation des statuts.

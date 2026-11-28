@@ -435,7 +435,9 @@ dialog.sheet .dlg-head{padding:6px 8px 4px var(--pad)}
 .app{position:relative}
 .app::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
   background:radial-gradient(380px 460px at 0% 6%, var(--amb-1), transparent 70%), radial-gradient(340px 380px at 2% 98%, var(--amb-2), transparent 70%)}
-.side{position:relative}
+/* Barre latérale dans la grille uniquement sur Mac (≥ 1024 px) : en tablette elle est fixe (tiroir, plus haut) ;
+   « position:relative » sans condition la remettait dans la grille et repoussait l’espace de travail hors de l’écran (page vide de 761 à 1023 px). */
+@media (min-width:1024px){ .side{position:relative} }
 .work,.dock{position:relative;z-index:1}
 @media (max-width:760px){
   .app::before{background:radial-gradient(90% 96px at 50% 100%, var(--amb-1), transparent 100%), radial-gradient(50% 70px at 15% 100%, var(--amb-2), transparent 100%)}
@@ -1510,7 +1512,3 @@ input.input[type=date]::-webkit-datetime-edit{padding:0}
 .bkm.lvl2 .bkm-gh .grp-t{min-width:0;max-width:100%}
 .bkm.lvl2 .bkm-gh .grp-m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .bkm.lvl2 .bkm-gh .grp-c{margin-left:auto;text-align:right}
-/* Erreur de démarrage (js/erreurs.js) : visible au-dessus de tout, au lieu d'une page blanche */
-#boot-error{position:fixed;inset:16px 16px auto;z-index:2147483647;padding:14px 16px;border-radius:12px;background:#fff;color:#1b1d1b;box-shadow:0 0 0 2px #b3261e,0 8px 30px rgb(0 0 0 / .2);font:14px/1.45 -apple-system,system-ui,sans-serif}
-#boot-error ul{margin:8px 0;padding-left:18px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
-#boot-error p{margin:0;font-size:11px;color:#555}
