@@ -1510,3 +1510,7 @@ input.input[type=date]::-webkit-datetime-edit{padding:0}
 .bkm.lvl2 .bkm-gh .grp-t{min-width:0;max-width:100%}
 .bkm.lvl2 .bkm-gh .grp-m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .bkm.lvl2 .bkm-gh .grp-c{margin-left:auto;text-align:right}
+/* Erreur de démarrage (js/erreurs.js) : visible au-dessus de tout, au lieu d'une page blanche */
+#boot-error{position:fixed;inset:16px 16px auto;z-index:2147483647;padding:14px 16px;border-radius:12px;background:#fff;color:#1b1d1b;box-shadow:0 0 0 2px #b3261e,0 8px 30px rgb(0 0 0 / .2);font:14px/1.45 -apple-system,system-ui,sans-serif}
+#boot-error ul{margin:8px 0;padding-left:18px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+#boot-error p{margin:0;font-size:11px;color:#555}
