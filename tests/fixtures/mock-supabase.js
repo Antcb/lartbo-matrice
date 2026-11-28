@@ -233,8 +233,12 @@
           const m = motifOblig(p_motif), a = avoir(p_avoir);
           if (a.etat === 'a_rattacher') err('Document déjà « à rattacher »');
           rembourse(a); const avant = { etat: a.etat, payment_id: a.payment_id };
-          Object.assign(a, { etat: 'a_rattacher', payment_id: null, show_id: null, classement_motif: null, rattache_origine: null, facture_remplacee: false, rattache_mode: 'manuel', reason: 'Détaché à la main : ' + m });
-          journal('avoir', a.id, 'detacher', avant, { etat: a.etat }, m); return a;
+          // v1.73 (L4) : la facture d'origine identifie toujours UNE seule date (lignes qui la suivent ou l'ont remplacée) → date gardée
+          const o = String(a.credited_pennylane_id ?? '').trim(), D = window.__DB;
+          const dates = o ? [...new Set([...(D.show_payments || []).filter(x => String(x.pennylane_id ?? '') === o).map(x => x.show_id),
+            ...(D.factures_remplacees || []).filter(f => String(f.pennylane_id) === o && !f.detache_at).map(f => (D.show_payments || []).find(x => x.id === f.payment_id)?.show_id)].filter(Boolean))] : [];
+          Object.assign(a, { etat: 'a_rattacher', payment_id: null, show_id: dates.length === 1 ? dates[0] : null, classement_motif: null, rattache_origine: null, facture_remplacee: false, rattache_mode: 'manuel', reason: 'Détaché à la main : ' + m });
+          journal('avoir', a.id, 'detacher', avant, { etat: a.etat, show_id: a.show_id }, m); return a;
         },
         avoir_classer_hors: ({ p_avoir, p_motif }) => {
           const m = motifOblig(p_motif), a = avoir(p_avoir);

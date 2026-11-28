@@ -123,6 +123,21 @@ test('v1.73 — l’artiste annule : avoir rattaché ≠ remboursement, rembours
   await expect(page.locator('#annulees-regularisees #prod-an-r1')).toHaveCount(1);
   expect((await suivi(page, 'an-r1')).dossier).toBe('regularise');
   expect(await ecritures(page)).toEqual(['annulation_cloturer']);   // aucun avoir ni remboursement créé
+  // (23 h 34) « Remettre à rattacher… » : la facture d'origine identifie toujours la date → l'avoir reste sur la fiche et bloque
+  // (la réouverture du dossier par la base est essayée en SQL : cas I)
+  await page.evaluate(async () => { const { S, touch } = await import('./js/state.js');
+    for (const db of [S.db, window.__DB]) { db.show_payments.find(y => y.id === 'an-r1-a').pennylane_id = 'PL-FA-R1'; db.pennylane_avoirs.find(y => y.id === 'av-r1').credited_pennylane_id = 'PL-FA-R1';
+      Object.assign(db.annulations.find(y => y.show_id === 'an-r1'), { cloture_at: null, cloture_par: null }); }
+    touch('show_payments'); touch('pennylane_avoirs'); touch('annulations'); (await import('./js/app.js')).render(); });
+  await page.locator('#prod-an-r1 [data-act=subtab][data-tab=factures]').first().click();
+  await page.locator('tr[data-avoir="av-r1"] [data-act="avoirDetacher"]').click();
+  await page.locator('dialog.ask #ask-input').fill('Mauvaise ligne (essai)');
+  await page.locator('dialog.ask button', { hasText: 'Détacher' }).click();
+  await page.locator('#prod-an-r1 [data-act=subtab][data-tab=annulation]').first().click();
+  x = await suivi(page, 'an-r1');
+  expect(x.codes).toContain('a_rattacher');
+  expect(x.dossier).toBe('a_regulariser');
+  await expect(page.locator('#prod-an-r1 [data-avoir-a-rattacher="av-r1"]')).toContainText('F-AV-R1');
   expectClean(ctx);
 });
 

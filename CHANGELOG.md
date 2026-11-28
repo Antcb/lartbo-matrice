@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.73.2 — 28/11/2026
+- L4 : « Remettre à rattacher… » garde l'avoir sur sa date quand sa facture d'origine l'identifie sans ambiguïté : il reste visible sur la fiche, bloque la clôture et rouvre un dossier régularisé
+
+
 ## 1.73.1 — 28/11/2026
 - L4 : avoir « à rattacher » lié à la date affiché dans le suivi avec sa résolution (rattacher, Hors MATRICE) ; sans lien établi, il ne bloque pas la clôture
 

@@ -10,6 +10,8 @@
 --     (annulation_verifier_cloture, déclencheurs sur factures, encaissements / remboursements, avoirs, versements de commission ; cause
 --     dans l'historique) ; une synchronisation sans effet sur les conditions ne rouvre rien.
 --  7. Rappels « Avoir à émettre » et « Remboursement à faire » (reminder_candidates, même règle : js/reminders.js).
+--  « Remettre à rattacher… » (avoir_detacher, 28/11/2026, 23 h 34) : si la facture d'origine identifie toujours une seule date, l'avoir
+--     garde cette date : visible sur la fiche, il bloque la clôture jusqu'à sa résolution (dossier clôturé : rouvert, cause dans l'historique).
 -- Aucun avoir, aucun remboursement, aucun document créé. Aucune donnée existante modifiée. Rejouable.
 -- Retour arrière : réappliquer reminder_candidates et annulation_corriger de la v1.72 ; drop des déclencheurs et fonctions v1.73 ;
 -- colonnes gardées.
@@ -19,6 +21,7 @@ begin;
 do $g$
 declare rc text := (select prosrc from pg_proc where oid = 'public.reminder_candidates(uuid, boolean)'::regprocedure);
         co text := (select prosrc from pg_proc where oid = 'public.annulation_corriger(uuid, numeric, text, date, text, text, text, text, text)'::regprocedure);
+        de text := (select prosrc from pg_proc where oid = 'public.avoir_detacher(uuid, text)'::regprocedure);
 begin
   if to_regclass('public.annulations') is null or not exists (select 1 from information_schema.columns where table_schema = 'public'
        and table_name = 'annulations' and column_name = 'origine') then
@@ -29,6 +32,9 @@ begin
   end if;
   if md5(co) <> '6dffe80b33993abbe942630f1ac0d7c5' and position('v1.73 (L4)' in co) = 0 then
     raise exception 'v1.73 : annulation_corriger n''est pas la version attendue (empreinte %) : migration arrêtée, rien n''est appliqué', md5(co);
+  end if;
+  if md5(de) <> '8f9d8f9a6e83c2e75ca09a1335fe2ab1' and position('v1.73 (L4)' in de) = 0 then
+    raise exception 'v1.73 : avoir_detacher n''est pas la version attendue (empreinte %) : migration arrêtée, rien n''est appliqué', md5(de);
   end if;
 end $g$;
 
@@ -214,6 +220,39 @@ do $$ declare f text; begin
     execute format('revoke all on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);
   end loop;
+end $$;
+
+-- avoir_detacher (« Remettre à rattacher… ») : identique à la v1.71, sauf la date — v1.73 (L4, décision du 28/11/2026, 23 h 34) : si la
+-- facture d'origine indiquée par Pennylane identifie toujours UNE seule date (lignes qui la suivent, ou qui l'ont remplacée par une
+-- réémission), l'avoir garde cette date : il reste visible sur la fiche et bloque la clôture jusqu'à sa résolution ; un dossier clôturé
+-- est rouvert par le déclencheur annulation_mouvement (cause dans l'historique). Sinon, date vide comme avant (aucun blocage).
+create or replace function public.avoir_detacher(p_avoir uuid, p_motif text) returns public.pennylane_avoirs
+ language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare a public.pennylane_avoirs; n public.pennylane_avoirs; m text := nullif(btrim(p_motif), ''); dates uuid[];
+begin
+  if not public.is_team() then raise exception 'Accès refusé'; end if;
+  if m is null or length(m) > 500 then raise exception 'Motif obligatoire (500 caractères au plus)'; end if;
+  select * into a from public.pennylane_avoirs where id = p_avoir for update;
+  if not found then raise exception 'Document introuvable'; end if;
+  if a.etat = 'a_rattacher' then raise exception 'Document déjà « à rattacher »'; end if;
+  if exists (select 1 from public.reglements r where r.avoir_id = a.id and r.annule_at is null) then
+    raise exception 'Un remboursement est enregistré sur ce document : rattachement inchangé (annule d''abord le remboursement)'; end if;
+  -- v1.73 (L4) : date identifiée sans ambiguïté par la facture d'origine (même règle que la synchronisation, réémissions comprises)
+  if nullif(btrim(a.credited_pennylane_id), '') is not null then
+    select array_agg(distinct d) into dates from (
+      select x.show_id d from public.show_payments x where x.pennylane_id = a.credited_pennylane_id
+      union select x.show_id from public.factures_remplacees f join public.show_payments x on x.id = f.payment_id
+       where f.pennylane_id = a.credited_pennylane_id and f.detache_at is null) t where d is not null;
+  end if;
+  -- décision manuelle : la synchronisation ne le rattache plus de lui-même
+  update public.pennylane_avoirs set etat = 'a_rattacher', payment_id = null, show_id = case when cardinality(dates) = 1 then dates[1] end,
+    classement_motif = null, rattache_origine = null, facture_remplacee = false, rattache_mode = 'manuel', reason = 'Détaché à la main : ' || m
+   where id = a.id returning * into n;
+  insert into public.rattachements_journal (objet, objet_id, action, avant, apres, motif, auteur)
+  values ('avoir', a.id::text, 'detacher', jsonb_build_object('etat', a.etat, 'payment_id', a.payment_id, 'show_id', a.show_id, 'classement_motif', a.classement_motif),
+          jsonb_build_object('etat', n.etat, 'show_id', n.show_id), m, auth.jwt() ->> 'email');
+  return n;
 end $$;
 
 -- annulation_corriger : identique à la v1.72, plus la vérification de la clôture à la fin — v1.73 (L4)

@@ -194,6 +194,33 @@ do $$ begin
   exception when raise_exception then if sqlerrm not like 'Clôture impossible : cession seulement%' then raise; end if; raise notice 'ok : H : booking non clôturable en L4'; end;
 end $$;
 
+-- ═══ I. « Remettre à rattacher… » sur un dossier régularisé (28/11/2026, 23 h 34), sans nouvelle synchronisation ═══
+select pg_temp.date_fictive('00000000-0000-0000-0000-0000000c2009', 'I — avoir détaché');
+insert into public.show_payments (id, show_id, kind, label, pct, amount, invoice_number, pennylane_id, sent_at, sort) values
+  (md5('w9a')::uuid, '00000000-0000-0000-0000-0000000c2009', 'acompte', 'Acompte', 30, 1200, 'F-X-w9-A', 'PL-FACT-9', current_date - 60, 1),
+  (md5('w9s')::uuid, '00000000-0000-0000-0000-0000000c2009', 'solde', 'Solde', 70, null, null, null, null, 2);
+select public.show_annuler('00000000-0000-0000-0000-0000000c2009', 0, 'Sans frais', current_date, null, 'commun', 'non_due');
+insert into public.pennylane_avoirs (id, pennylane_id, invoice_number, invoice_date, amount_ht, amount_ttc, credited_pennylane_id, etat, payment_id, show_id)
+  values (md5('av9')::uuid, 'PL-AV-9', 'F-AV-9', current_date, 1200, 1266, 'PL-FACT-9', 'rattache', md5('w9a')::uuid, '00000000-0000-0000-0000-0000000c2009');
+select public.annulation_avenant((pg_temp.fiche('c2009')).id, true, 'https://drive.example.test/avenant-i');
+select public.annulation_cloturer((pg_temp.fiche('c2009')).id);
+select public.avoir_detacher(md5('av9')::uuid, 'Mauvaise ligne (essai)');
+select pg_temp.ok((select etat = 'a_rattacher' and payment_id is null and show_id = '00000000-0000-0000-0000-0000000c2009' from public.pennylane_avoirs where id = md5('av9')::uuid)
+  and (pg_temp.suivi('c2009') ->> 'avoirs_a_rattacher')::int = 1 and position('a_rattacher' in pg_temp.codes('c2009')) > 0,
+  'I : remis « à rattacher », sa facture d''origine identifie la date → avoir gardé sur la date, bloque la clôture');
+select pg_temp.ok((pg_temp.fiche('c2009')).cloture_at is null and (pg_temp.fiche('c2009')).reouvert_cause like 'Avoir modifié : avoir à émettre ; avoir importé à rattacher sur la date%'
+  and (select count(*) = 1 from public.annulations_journal where show_id = '00000000-0000-0000-0000-0000000c2009' and action = 'rouvrir'),
+  'I : dossier régularisé rouvert « À régulariser », cause dans l''historique, sans synchronisation');
+select public.avoir_rattacher(md5('av9')::uuid, md5('w9a')::uuid, 'Bonne ligne (essai)');
+select pg_temp.ok((pg_temp.suivi('c2009') ->> 'pret')::boolean, 'I : avoir rattaché de nouveau → ne bloque plus, prêt à clôturer');
+-- origine absente ou ambiguë (reliée à deux dates) : date vide après « Remettre à rattacher… », aucun blocage à ce titre
+select pg_temp.date_fictive('00000000-0000-0000-0000-0000000c2010', 'I'' — autre date, même facture d''origine');
+insert into public.show_payments (id, show_id, kind, label, amount, invoice_number, pennylane_id, sent_at, sort)
+  values (md5('w9x')::uuid, '00000000-0000-0000-0000-0000000c2010', 'autre', 'Frais', 10, 'F-X-w9-X', 'PL-FACT-9', current_date - 10, 9);
+select public.avoir_detacher(md5('av9')::uuid, 'Essai origine ambiguë');
+select pg_temp.ok((select show_id is null from public.pennylane_avoirs where id = md5('av9')::uuid) and (pg_temp.suivi('c2009') ->> 'avoirs_a_rattacher')::int = 0,
+  'I : facture d''origine reliée à deux dates → pas de date, ne bloque pas à ce titre');
+
 -- ═══ dates non annulées : relances inchangées ; droits ═══
 select pg_temp.ok(not exists (select 1 from public.reminder_candidates(null, false) c join public.annulations a on a.show_id = c.show_id and a.retablie_at is null
   where c.r in ('annulation_avoir', 'annulation_remboursement') and a.regime <> 'cession'), 'rappels de régularisation : cessions annulées seulement');

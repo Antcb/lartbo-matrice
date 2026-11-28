@@ -368,7 +368,8 @@ export const BUDGET_ACTIONS = {
     if (motif == null) return;
     const {error} = await sb.rpc('avoir_detacher', {p_avoir: a.id, p_motif: motif});
     if (error) return toast(error.message, true);
-    await rechargerTables('pennylane_avoirs', 'rattachements_journal'); toast('Document remis « À rattacher »'); render();
+    // (v1.73, L4) la facture d'origine peut garder l'avoir sur sa date annulée : dossier rouvert par la base → fiche relue aussitôt
+    await rechargerTables('pennylane_avoirs', 'rattachements_journal', 'annulations', 'annulations_journal'); toast('Document remis « À rattacher »'); render();
   },
   /** (v1.71) Classer « Hors MATRICE / sans objet » : motif obligatoire ; sort de « À rattacher », reste consultable, corrigeable */
   avoirHors: async t => {
