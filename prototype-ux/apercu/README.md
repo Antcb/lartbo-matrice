@@ -1,7 +1,7 @@
-# MATRICE — aperçu du prototype UX/UI (V8.2.2)
+# MATRICE — aperçu du prototype UX/UI (V8.2.3)
 
 Aperçu statique, lisible sans JavaScript : captures Mac (1440 × 900) et iPhone (393 × 852) de chaque écran, puis le texte affiché.
-Données fictives. Branche `ux/refonte-uxui`, commit `8a17c93`, généré le 28/11/2026 23:36:28.
+Données fictives. Branche `ux/refonte-uxui`, commit `b3d7bcd`, généré le 28/11/2026 23:58:04.
 Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code : https://github.com/Antcb/lartbo-matrice/tree/ux/refonte-uxui/prototype-ux
 
 ## Écrans
