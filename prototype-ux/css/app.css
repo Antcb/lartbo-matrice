@@ -1512,3 +1512,14 @@ input.input[type=date]::-webkit-datetime-edit{padding:0}
 .bkm.lvl2 .bkm-gh .grp-t{min-width:0;max-width:100%}
 .bkm.lvl2 .bkm-gh .grp-m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .bkm.lvl2 .bkm-gh .grp-c{margin-left:auto;text-align:right}
+
+/* V8.2.3 — En-tête de page : « Exporter » et le bouton de création ne rétrécissent jamais et restent dans la largeur de la page ;
+   si la place manque, ils passent sous le titre au lieu d'être coupés. Les blocs de la page ne s'élargissent pas avec un tableau large
+   (c'est le tableau qui défile horizontalement dans son cadre). */
+.page>*{min-width:0}
+@media (min-width:761px){
+  .page-head{flex-wrap:wrap;row-gap:6px}
+  .page-head .grow{flex:1 1 12rem}
+  .page-head .acts{flex:none;margin-left:auto;max-width:100%}
+  .page-head .acts .btn{flex:none;white-space:nowrap}
+}

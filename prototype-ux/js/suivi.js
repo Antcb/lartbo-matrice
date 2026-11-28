@@ -171,7 +171,7 @@
       <button class="chipbtn ${na ? 'on' : ''}" type="button" data-act="svArtists" aria-haspopup="dialog">Artistes${na ? `<span class="n">${na}</span>` : ''}${icon('chevron-down', 'sm')}</button>
       <button class="chipbtn ${ns ? 'on' : ''}" type="button" data-act="svDisplay" aria-haspopup="dialog">${icon('sliders-horizontal', 'sm')}Affichage${ns ? `<span class="n">${ns}</span>` : ''}${icon('chevron-down', 'sm')}</button></div>
       <div class="bk-v">${sortNote()}${GR.colsBtn()}</div></div>
-      ${nClosed ? `<p class="hint sv-closedn">${nClosed} suivi${nClosed > 1 ? 's' : ''} clos masqué${nClosed > 1 ? 's' : ''} (Affichage › Suivis clos)</p>` : ''}`;
+      ${nClosed && !closedOn() ? `<p class="hint sv-closedn">${nClosed} suivi${nClosed > 1 ? 's' : ''} clos masqué${nClosed > 1 ? 's' : ''} (Affichage › Suivis clos)</p>` : ''}`;
   }
   const activeRow = () => { const { esc, icon } = X(), a = [];
     if (SV.q) a.push(['q', `Recherche : « ${SV.q} »`]); SV.statuses.forEach(k => a.push(['st:' + k, `Statut : ${LABEL[k]}`]));
