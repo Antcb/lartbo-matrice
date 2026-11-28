@@ -163,6 +163,13 @@ insert into public.pennylane_avoirs (pennylane_id, invoice_number, amount_ht, am
   values ('PL-w5b', 'F-AV-w5b', 600, 633, 'a_rattacher', '00000000-0000-0000-0000-0000000c2005', 'Origine non indiquée');
 select pg_temp.ok((pg_temp.suivi('c2005') ->> 'avoir_reste_ht')::numeric = 600 and (pg_temp.suivi('c2005') ->> 'avoirs_a_rattacher')::int = 1
   and position('a_rattacher' in pg_temp.codes('c2005')) > 0, 'E : avoir « à rattacher » sur la date : non compté, bloque la clôture (condition incertaine)');
+-- (28/11/2026, 23 h 10) avoir « À rattacher » sans lien établi avec la date : ne bloque pas ; traité (classé Hors MATRICE) : ne bloque plus
+insert into public.pennylane_avoirs (pennylane_id, invoice_number, amount_ht, amount_ttc, etat, show_id, reason)
+  values ('PL-w5c', 'F-AV-w5c', 300, 316.5, 'a_rattacher', null, 'Origine non indiquée');
+select pg_temp.ok((pg_temp.suivi('c2005') ->> 'avoirs_a_rattacher')::int = 1, 'E : avoir « à rattacher » sans lien établi avec la date : ne la bloque pas');
+update public.pennylane_avoirs set etat = 'hors_matrice', classement_motif = 'Sans objet (essai)' where pennylane_id = 'PL-w5b';
+select pg_temp.ok((pg_temp.suivi('c2005') ->> 'avoirs_a_rattacher')::int = 0 and position('a_rattacher' in pg_temp.codes('c2005')) = 0,
+  'E : avoir traité (classé « Hors MATRICE ») → ne bloque plus');
 select pg_temp.date_fictive('00000000-0000-0000-0000-0000000c2006', 'F — TVA mixte'); select pg_temp.lignes_fictives('00000000-0000-0000-0000-0000000c2006', 'w6');
 update public.show_payments set vat_rate = 20 where id = md5('w6s')::uuid;
 select public.show_annuler('00000000-0000-0000-0000-0000000c2006', 0, 'Sans frais', current_date, null, 'organisateur', 'non_due');
