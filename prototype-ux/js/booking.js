@@ -25,13 +25,10 @@
     'Clermont-Ferrand': [45.777, 3.087, '63', '63000'], Strasbourg: [48.573, 7.752, '67', '67000'], Bruxelles: [50.85, 4.35, 'BE', '1000'], Rouen: [49.443, 1.099, '76', '76000'],
     Marseille: [43.296, 5.37, '13', '13001'], Limoges: [45.833, 1.261, '87', '87000'], Quimper: [47.996, -4.102, '29', '29000'], Toulouse: [43.604, 1.444, '31', '31000'],
     Paris: [48.857, 2.352, '75', '75011'], Lorient: [47.748, -3.37, '56', '56100'],
+    Vannes: [47.658, -2.76, '56', '56000'],
   };
-  const STRUCTS = [
-    ['st1', 'Le Hangar Bleu', 'Nantes'], ['st2', 'La Cale Sèche', 'Brest'], ['st3', 'Théâtre du Rempart', 'Dijon'], ['st4', 'Salle Paul-Verdier', 'Lyon'],
-    ['st5', 'Le Préau', 'Tours'], ['st6', 'La Fabrique Sonore', 'Lille'], ['st7', 'Festival des Tilleuls', 'Auch'], ['st8', 'Rencontres du Littoral', 'Sète'],
-    ['st9', 'Le Grand Kiosque', 'Rennes'], ['st10', 'Festival des Marais', 'Niort'], ['st11', 'Association Ondes Vives', 'Annecy'], ['st12', 'La Vapeur', 'Dijon'],
-    ['st13', 'Le Moulin', 'Besançon'], ['st14', 'Ville de Poitiers — service culture', 'Poitiers'], ['st15', 'Le Rocher', 'Marseille'], ['st16', 'Opéra de Limoges', 'Limoges'],
-  ].map(([id, name, city]) => ({ id, name, city }));
+  // structures : Répertoire fictif commun (js/repertoire.js, V9)
+  const STRUCTS = window.MATRICE_REPERTOIRE.STRUCTURES;
   const CONTRACTS = ['Cession', 'Co-Réalisation', 'Production', 'Co-Production', 'N.C'];
   const TICKETING = ['Payant/Prix Libre', 'Gratuit'];
   const STATUSES = () => X().D.STATUSES.map(x => x.s);

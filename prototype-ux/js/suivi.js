@@ -16,15 +16,10 @@
   const TODAY = '2026-11-27';
 
   // ───────────────────────── Données fictives (structures et dates : celles de Booking)
-  const EXTRA_ST = [{ id: 'sx1', name: 'Scène des Remparts', city: 'Vannes', lat: 47.658, lng: -2.76, dep: '56', festival: false },
-    { id: 'sx2', name: 'Le Café des Rives', city: 'Angers', lat: 47.478, lng: -.563, dep: '49', festival: false }];
-  const CONTACTS = {
-    st9: [['c1', 'Camille Rouet', 'Programmation', '06 12 34 56 78']], st10: [['c2', 'Inès Carrel', 'Direction artistique', '']],
-    sx1: [['c3', 'Inès Moreau', 'Programmation', '06 98 76 54 32']], sx2: [['c4', 'Paul Ledoux', 'Gérance', '02 41 00 00 00']],
-    st2: [['c5', 'Morgane Le Gall', 'Programmation', '06 11 22 33 44'], ['c6', 'Yann Kerhervé', 'Régie', '']], st4: [['c7', 'Sophie Dariot', 'Programmation', '']],
-    st7: [['c8', 'Lucie Fabre', 'Coordination', '06 55 44 33 22']], st8: [['c9', 'Nathan Esposito', 'Direction', '']], st16: [['c10', 'Claire Vigier', 'Administration', '']],
-    st15: [['c11', 'Sarah Benali', 'Programmation', '']], st1: [['c12', 'Paul Ternier', 'Programmation', '']], st3: [['c13', 'Hugo Ménard', 'Direction technique', '']],
-  };
+  // structures et contacts : Répertoire fictif commun (js/repertoire.js, V9) — [id, nom, fonction (propre à la structure, sinon celles du contact), téléphone]
+  const REP = () => window.MATRICE_REPERTOIRE;
+  const CONTACTS = new Proxy({}, { get: (_, sid) => REP().LINKS.filter(l => l.structure_id === sid).map(l => { const c = REP().CONTACTS.find(x => x.id === l.contact_id);
+    return c ? [c.id, c.display_name, l.role || c.roles.filter(r => r !== '★').join(', '), c.phone] : null; }).filter(Boolean) });
   const sp = (id, st, pids, status, o = {}) => ({ id, structure_id: st, project_ids: pids, status, last_contact: null, summary: '', content_md: '', relances: 0,
     mail_sent_at: null, mail_draft: false, place: null, created_at: o.created_at || '2026-09-15', updated_at: o.updated_at || o.last_contact || '2026-11-01', ...o });
   const SEED = [
@@ -76,8 +71,8 @@
   const SV = { q: '', statuses: [], sort: null, projects: [], showInactive: false, showClosed: false, open: null, linger: {}, drafts: {}, target: undefined, targetFor: null, radius: 200,
     wsProject: null, pane: 'fiche', undo: null, draftSuivi: null, edit: null, dirty: false };
   const byId = id => DB.prospects.find(p => p.id === id);
-  const stOf = id => { const s = BK().STRUCTS.find(x => x.id === id); if (s){ const c = BK().CITY[s.city] || []; return { ...s, lat: c[0], lng: c[1], dep: c[2], festival: /festival|rencontres/i.test(s.name) }; } return EXTRA_ST.find(x => x.id === id) || null; };
-  const allStructs = () => [...BK().STRUCTS.map(s => stOf(s.id)), ...EXTRA_ST].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const stOf = id => { const s = REP().STRUCTURES.find(x => x.id === id); return s ? { ...s, dep: s.department_code, festival: s.tags.includes('Festival') || /festival|rencontres/i.test(s.name) } : null; };
+  const allStructs = keep => REP().STRUCTURES.filter(s => !s.inactive_at || s.id === keep).map(s => stOf(s.id)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));   // inactives : plus proposées par défaut (main)
   const projName = id => BK().projName(id);
   const projNames = p => p.project_ids.map(projName).filter(Boolean).join(', ');
   const logsOf = id => DB.logs.filter(l => l.prospect_id === id).sort((a, b) => (b.date || '9999').localeCompare(a.date || '9999') || (b.time || '').localeCompare(a.time || ''));
@@ -234,7 +229,7 @@
     const { esc, icon } = X(), contacts = CONTACTS[p.structure_id] || [];
     const pl = p.place, venues = BK().DB.shows.filter(s => s.lat != null).map(s => `${s.venue} — ${s.city}`);
     return `<section class="sv-card" aria-labelledby="sv-who-h"><h2 class="sv-h" id="sv-who-h">Structure et lieu</h2>
-      <div class="sv-grid2"><label class="field"><span>Structure</span><select class="input" id="sv-struct" data-svf="structure"><option value="">Choisir la structure…</option>${allStructs().map(s => `<option value="${s.id}" ${s.id === p.structure_id ? 'selected' : ''}>${esc(s.name)} — ${esc(s.city)}</option>`).join('')}</select></label>
+      <div class="sv-grid2"><label class="field"><span>Structure</span><select class="input" id="sv-struct" data-svf="structure"><option value="">Choisir la structure…</option>${allStructs(p.structure_id).map(s => `<option value="${s.id}" ${s.id === p.structure_id ? 'selected' : ''}>${esc(s.name)} — ${esc(s.city)}</option>`).join('')}</select></label>
       <div class="field"><span>Contacts de la structure</span><div class="sv-chips">${contacts.map(([id, n, r]) => `<button class="chipbtn" type="button" data-act="svSim" data-m="Fiche contact : ${esc(n)} (non simulée)">${esc(n)}<span class="hint">${esc(r)}</span></button>`).join('')}
         ${st ? `<button class="btn ghost sm" type="button" data-act="svSim" data-m="Nouveau contact : fenêtre non simulée">${icon('plus', 'sm')}Contact</button>` : '<span class="hint">Choisis la structure</span>'}</div></div></div>
       <label class="field"><span>Lieu du concert (si différent de la structure)</span><input class="input" id="sv-place" data-svf="place" list="sv-venues" value="${esc(pl ? pl.venue : '')}" placeholder="Chercher une salle, un festival ou une adresse…" autocomplete="off">
@@ -687,5 +682,9 @@
     keydown: e => keydown(e) || (pk ? pk(e) : false),
     discard: () => { SV.dirty = false; SV.edit = null; pd?.(); },
   });
-  window.MATRICE_SUIVI = { SORTS, DB, SV, LABEL, suiviClosed, showsOfSuivi, lastExchange, stOf };   // lecture par les tests automatisés
+  // Partagé avec Structures (V9) : ouvrir un suivi, en créer un pour une structure (comme « Nouveau suivi » de la fiche structure de main)
+  const newFor = sid => { cleanupDraft(null); const id = 'p' + Date.now();
+    DB.prospects.unshift({ id, structure_id: sid, project_ids: [], status: 'Mailed', last_contact: TODAY, summary: '', content_md: '', relances: 0, mail_sent_at: null, mail_draft: false, place: null, created_at: TODAY, updated_at: TODAY });
+    SV.draftSuivi = id; return id; };
+  window.MATRICE_SUIVI = { SORTS, DB, SV, LABEL, suiviClosed, showsOfSuivi, lastExchange, stOf, open, newFor, stPill, svMarker, urgency, isDone, logsOf };   // lecture par les tests automatisés
 })();

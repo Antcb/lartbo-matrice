@@ -670,7 +670,7 @@
     TABS.filter(allowed).forEach(t => items.push({ g: 'Modules et onglets', label: t.label, sub: t.module.label, icon: t.icon, run: () => go(t.id) }));
     D.DATES.forEach(d => items.push({ g: 'Dates', label: `${d.artist} · ${d.venue}`, sub: `${dShort(d.date)} · ${d.status}`, icon: 'calendar-days', run: () => openDate(d.id) }));
     D.ARTISTS.forEach(a => items.push({ g: 'Projets', label: a, sub: 'Projet', icon: 'mic-vocal', run: () => { go('projets'); toast('Fiche projet non prototypée'); } }));
-    D.STRUCTURES.forEach(s => items.push({ g: 'Structures', label: s, sub: 'Structure', icon: 'building-2', run: () => { go('structures'); toast('Fiche structure non prototypée'); } }));
+    (window.MATRICE_REPERTOIRE?.STRUCTURES || []).forEach(s => items.push({ g: 'Structures', label: s.name, sub: [s.city, s.inactive_at ? 'inactive' : ''].filter(Boolean).join(' · '), icon: 'building-2', run: () => { go('structures'); window.MATRICE_STRUCTURES?.open(s.id); } }));
     D.CONTACTS.forEach(c => items.push({ g: 'Contacts', label: c, sub: 'Contact', icon: 'contact', run: () => { go('contacts'); toast('Fiche contact non prototypée'); } }));
     return items;
   }

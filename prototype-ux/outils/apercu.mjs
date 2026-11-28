@@ -21,7 +21,11 @@ const SCREENS = [
   ['06-suivi-liste', 'Suivi — liste', async p => { await p.goto(U + '#suivi'); if (await p.locator('[data-act="svBack"]').count()) await p.locator('[data-act="svBack"]').click(); }],
   ['07-suivi-fiche', 'Suivi — espace de prospection (La Cale Sèche) : échanges', async (p, m) => { await p.locator(m ? '.bkm-main' : '.sv-row', { hasText: 'Cale Sèche' }).first().click(); }],
   ['08-suivi-dates', 'Suivi — espace de prospection : dates, négociation, carte, planning', async (p, m) => { if (m) await pick(p, 'input[name="svpane"][value="dates"]'); else await p.evaluate(() => { document.querySelector('#main').scrollTop = 99999; }); }],
-  ['09-preferences', 'Préférences', async p => { await p.goto(U + '#suivi'); if (await p.locator('[data-act="svBack"]').count()) await p.locator('[data-act="svBack"]').click(); await p.goto(U + '#preferences'); }],
+  ['09-structures-liste', 'Structures — liste', async p => { await p.goto(U + '#structures'); if (await p.locator('[data-act="stcBack"]').count()) await p.locator('[data-act="stcBack"]').click(); }],
+  ['10-structures-recherche-contact', 'Structures — recherche par contact (« ternier »)', async p => { await p.locator('#stc-q').fill('ternier'); }],
+  ['11-structures-fiche', 'Structures — fiche (La Cale Sèche) : accueil et contacts', async (p, m) => { await p.locator('#stc-q').fill(''); await p.locator(m ? '.bkm-main' : '.stc-row', { hasText: 'Cale Sèche' }).first().click(); }],
+  ['12-structures-admin', 'Structures — coordonnées administratives', async p => { await p.locator('[data-act="stcTab"][data-tab="admin"]').click(); }],
+  ['13-preferences', 'Préférences', async p => { await p.goto(U + '#suivi'); if (await p.locator('[data-act="svBack"]').count()) await p.locator('[data-act="svBack"]').click(); await p.goto(U + '#preferences'); }],
 ];
 const b = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
 const rows = [];

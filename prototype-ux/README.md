@@ -1,4 +1,4 @@
-# MATRICE — prototype UX/UI V8.2 « Booking et Suivi »
+# MATRICE — prototype UX/UI V9 « Booking, Suivi et Structures »
 
 Branche `ux/refonte-uxui`, créée depuis `main` au commit `ee1f806` (v1.68.3, 26/11/2026). `main` inchangée depuis.
 Référentiel graphique sur cette branche : **cahier des charges UX/UI v1.0** (arbitrage A2). `DESIGN_SYSTEM.md` reste celui de `main`.
@@ -21,6 +21,11 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Aucune connexion : ni Supabase, ni Google, ni Pennylane, ni Brevo. Aucun appel réseau.
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
+
+## V9 (29/11/2026) — Répertoire › Structures
+- Nouvel écran `js/structures.js` repris de `js/views/structures.js` de main (lecture seule) : liste (Structure, Ville, Département · région, Jauge, Contacts, Suivi ; colonnes communes `MX_GRID`), recherche sur nom, festivals, adresse, ville, département, région, pays, types **et contacts (nom, mails, téléphones)** avec mention « Contact : … », types en OU, « Autour de » (20–300 km, structures localisées), structures inactives masquées par défaut.
+- Fiche : Prospection / Relance (simulées), Modifier la fiche, Créer (date → fiche Booking préremplie, suivi → Suivi, tâche simulée), Marquer inactive / Réactiver ; onglets Accueil (fiche, festivals, contacts, fonction propre à la structure, rattacher un contact existant, tâches), Suivi, Dates, Tâches, Festivals / salles, Coordonnées administratives (20 champs de main).
+- Données communes `js/repertoire.js` (22 structures, 15 contacts, liens, 10 festivals/salles fictifs) utilisées aussi par Booking et Suivi. Contacts et Projets : hors périmètre.
 
 ## V8.2.3 (28/11/2026) — en-tête et « Suivis clos »
 - En-tête de page (Mac) : « Exporter » et le bouton de création ne rétrécissent plus et passent sous le titre si la place manque ; les blocs de la page ne s'élargissent plus avec un tableau large.
