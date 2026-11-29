@@ -8,6 +8,7 @@ import { lingering } from './data.js';
 import { ENV } from './config.js';
 import { S } from './state.js';
 import { addDays, dayOf, daysUntil, fmtDate, norm, today } from './utils.js';
+import { addrsIn } from './export-suivis.js';
 
 const CACHE = {};
 /** Index mis en cache tant que les tables listées n'ont pas changé */
@@ -303,8 +304,6 @@ export function prospectionState(c){
   return {hors: horsProspection(c), manuel: !!c?.prospection_exclue_at, auto, inactives: onlyInactive(c), markers: !!(c?.prospection_exclue_at || c?.hors_prospection_at),
     derniere: [...hist].reverse().find(e => e?.origine === 'manuelle') || null, autoEntree: [...hist].reverse().find(e => e?.origine === 'structure') || null};
 }
-/** Adresses d'un champ « À » (nom <adresse>, virgules, points-virgules) */
-const addrsIn = v => (String(v || '').match(/[^\s<>,;"]+@[^\s<>,;"]+/g) || []).map(m => m.toLowerCase());
 /**
  * Relances automatiques d'un suivi suspendues (v1.60.2) : tous ses destinataires reconnus (contacts retrouvés par l'une de leurs
  * adresses dans le « À » du mail de prospection, sinon le contact du suivi) ne sont liés qu'à des structures inactives ; destinataire

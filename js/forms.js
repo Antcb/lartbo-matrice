@@ -4,15 +4,16 @@
  */
 import { calCheckBeforeSave, calPanelHTML } from './calendars.js';
 import { ask, askText } from './ui/dialog.js';
-import { FORMAT_FIELD, exportTable } from './exports.js';
+import { exportTable } from './exports.js';
+import { COLONNES_SUIVIS, addrsIn, destinatairesEntree, lignesSuivi, suivisRetenus } from './export-suivis.js';
 import { propagateCommission } from './commission.js';
 import { allPaymentsOf, hasFinancialRecord, showRemovalState } from './calc.js';
 import { render } from './app.js';
 import { CFG } from './config.js';
-import { CONTACT_ROLES, STRUCT_TAGS, CONFIRMED_PROD, CONTRACTS, EVENT_KINDS, PRICING, PRIORITIES, PRIORITY_OPTS, PROSPECT, PROSPECT_OPTS, STATUSES, TASK_STATUS, TASK_STATUS_OPTS, TEAM_NAMES, TICKETING, isOff } from './constants.js';
+import { CONTACT_ROLES, STRUCT_TAGS, CONFIRMED_PROD, CONTRACTS, EVENT_KINDS, PRICING, PRIORITIES, PRIORITY_OPTS, PROSPECT, PROSPECT_LABEL, PROSPECT_OPTS, STATUSES, TASK_STATUS, TASK_STATUS_OPTS, TEAM_NAMES, TICKETING, isOff } from './constants.js';
 import { archiveShow, deleteShow, insert, reactivateReminders, purgeStored, refreshFor, remove, removeWhere, save, saveLinger, sb, showDeletionState, signedUrl, syncLinks, uploadFiles } from './data.js';
 import { fillCoords, geocode, geoFrance, searchPlaces } from './geo.js';
-import { contactMails, contactsWithMail, prospectionState, defaultCommission, settingAcompte, suiviClosed, attachmentsOf, byId, deptNames, isDone, eventsOfStructure, setting, lastExchange, linksOfContact, linksOfStructure, placeOfSuivi, projIds, showPlaceNote, projName, projectOptions, prospectTitle, spectaclesOf, defaultSpectacleId } from './selectors.js';
+import { contactMails, contactsWithMail, prospectionState, defaultCommission, settingAcompte, suiviClosed, attachmentsOf, byId, deptNames, isDone, eventsOfStructure, setting, lastExchange, linkRole, linksOfContact, linksOfStructure, logsOf, placeOfSuivi, projIds, showPlaceNote, projName, projectOptions, prospectTitle, spectaclesOf, defaultSpectacleId } from './selectors.js';
 import { S, touch } from './state.js';
 import { CREATORS } from './ui/autocomplete.js';
 import { fileRow, remindersSuspendedNote } from './ui/bits.js';
@@ -20,7 +21,7 @@ import { remindersOf, taskDelay } from './reminders.js';
 import { hiddenFields, openModal } from './ui/modal.js';
 import { STATUT_VERROUILLE, annulationRequise, annulerDate, statutVerrouille } from './annulation.js';
 import { reportRequis, reporterDate } from './report.js';
-import { $, capWords, downloadCSV, esc, fmtDate, norm, toast, today, workDay, addDays, pct } from './utils.js';
+import { $, capWords, esc, fmtDate, norm, toast, today, workDay, addDays, pct } from './utils.js';
 import { driveHTML } from './views/production.js';
 import { cancelAutoRelances, closeNoAnswer, deleteProspect, prospectDeleteAsk } from './prospection.js';
 import { afterFeeChange, askConfirmation, becameConfirmed } from './confirm-flow.js';
@@ -653,42 +654,89 @@ export function editProspect(id){
   });
 }
 
-/** Export CSV des suivis : un projet, un ou plusieurs statuts → une ligne par contact de la structure */
+/**
+ * (v1.75, point 06) Export Excel des suivis de prospection — règles : js/export-suivis.js. Fenêtre préremplie avec les filtres actifs
+ * de Suivi (artistes, statut, suivis clos affichés) ; choix des artistes, de la période (dernier échange) et des statuts ; le fichier
+ * .xlsx se télécharge directement (sélection et dédoublonnage automatiques, sans aperçu). Projet › Suivis : l'artiste du projet.
+ */
 export function exportSuivis(projectId){
   const fixed = projectId ? byId('projects', projectId) : null;
+  const artistes = fixed ? [fixed.id] : S.projects.length ? [...S.projects] : projectOptions(!S.showInactive).map(x => x.id);
+  const statuts = !fixed && S.suiviStatus ? [S.suiviStatus] : PROSPECT.filter(x => S.showClosed || !suiviClosed({status: x}));
   openModal({ title: fixed ? `Exporter les suivis — ${fixed.name}` : 'Exporter les suivis', saveLabel:'Télécharger',
-    values:{project: projectId || S.project || '', statuses: PROSPECT.filter(x=>x!=='Closed'), format:'xlsx'},
+    values:{artistes, statuses: statuts},
     fields:[
-      ...(fixed ? [] : [{k:'project', label:'Projet', type:'project', full:true}]),
+      ...(fixed ? [] : [{k:'artistes', label:'Artiste(s)', type:'checks', options:projectOptions(!S.showInactive, artistes).map(x => [x.id, x.name]), full:true}]),
       {k:'statuses', label:'Statuts', type:'checks', options:PROSPECT_OPTS, full:true},
       {k:'from', label:'Dernier échange à partir du', type:'date'}, {k:'to', label:'jusqu’au', type:'date'},
-      FORMAT_FIELD,
     ],
     onSave: async v => {
-      const pid = projectId || v.project;
-      if (!pid){ toast('Choisis un projet', true); return false; }
+      const choix = fixed ? [fixed.id] : v.artistes;
+      if (!choix.length){ toast('Coche au moins un artiste', true); return false; }
       if (!v.statuses.length){ toast('Coche au moins un statut', true); return false; }
-      const list = S.db.prospects.filter(p => projIds(p).includes(pid) && v.statuses.includes(p.status)).filter(p => {
-        const last = lastExchange(p);
-        if ((v.from || v.to) && !last) return false;
-        return (!v.from || last >= v.from) && (!v.to || last <= v.to);
-      });
+      if (v.from && v.to && v.from > v.to){ toast('La période commence après sa fin', true); return false; }
+      const list = suivisRetenus(S.db.prospects.map(p => ({...p, artistes: projIds(p)})), {artistes: choix, statuts: v.statuses, du: v.from, au: v.to}, lastExchange);
+      let dest;
+      try { dest = await destinatairesSuivis(list); } catch (err) { toast('Mails liés illisibles : ' + err.message, true); return false; }
       const rows = [];
       for (const p of list){
-        const st = byId('structures', p.structure_id), contacts = linksOfStructure(p.structure_id), last = lastExchange(p) || '';
-        const base = {project: projName(pid), structure: st?.name||p.name, city: st?.city||'', status: p.status, last};
-        if (!contacts.length) rows.push(base);
-        for (const c of contacts) rows.push({...base, first: c.first_name||'', lastname: c.last_name || (c.first_name?'':c.display_name) || '', email: contactMails(c)});
+        const st = byId('structures', p.structure_id);
+        const lieu = p.venue || eventsOfStructure(p.structure_id).map(e => e.name).filter(Boolean).join(' / ');
+        const base = {structure: st?.name || p.name || '', lieu, ville: p.city || st?.city || '', departement: p.department || st?.department_code || '',
+          pays: st?.country || '', statut: PROSPECT_LABEL[p.status] || p.status, artiste: p.artistes.filter(a => choix.includes(a)).map(a => projName(a).replace(/\s*•.*$/, '')).join(', '),
+          _tri: lastExchange(p) || ''};
+        const contacts = linksOfStructure(p.structure_id).map(c => ({id: c.id, nom: c.display_name || [c.first_name, c.last_name].filter(Boolean).join(' '),
+          mails: [c.email, c.email_2], tels: [...new Set([c.phone, c.phone_2].map(t => String(t || '').trim()).filter(Boolean))],
+          fonction: linkRole(c.id, p.structure_id) || (c.roles || []).filter(r => r !== '★').join(', '), etoile: (c.roles || []).includes('★')}));
+        rows.push(...lignesSuivi(base, contacts, dest.get(p.id) || []));
       }
-      const columns = [{header:'Projet', key:'project', width:18}, {header:'Structure', key:'structure', width:28}, {header:'Ville', key:'city', width:18},
-        {header:'Prénom', key:'first', width:14}, {header:'Nom', key:'lastname', width:16}, {header:'Mail', key:'email', width:28},
-        {header:'Statut', key:'status', width:12}, {header:'Dernier échange', key:'last', type:'date', width:14}];
-      const artist = projName(pid).replace(/\s*•.*$/, '');
-      try { await exportTable({name:`Suivis ${artist}`, title:`${artist} — Suivis`, subtitle:`${list.length} suivi${list.length>1?'s':''} · ${v.statuses.join(', ')}`, columns, rows, format: v.format}); }
+      rows.sort((a, b) => a.structure.localeCompare(b.structure, 'fr', {sensitivity: 'base'}) || b._tri.localeCompare(a._tri));
+      const noms = choix.map(a => projName(a).replace(/\s*•.*$/, ''));
+      const titre = noms.length === 1 ? noms[0] : `${noms.length} artistes`;
+      try { await exportTable({name:`Suivis ${titre}`, title:`${titre} — Suivis`, subtitle:`${list.length} suivi${list.length>1?'s':''} · ${v.statuses.map(x => PROSPECT_LABEL[x]).join(', ')}`,
+        columns: COLONNES_SUIVIS, rows, format: 'xlsx'}); }
       catch (err) { toast(err.message, true); return false; }
-      toast(`${rows.length} ligne(s) exportée(s)`);
+      toast(`${list.length} suivi(s), ${rows.length} ligne(s) exportée(s)`);
     }
   });
+}
+
+/**
+ * Adresses « À » et « Cc » des mails liés à chaque suivi (Map id du suivi → adresses) : mail de prospection envoyé (mail_to),
+ * entrées « Mail » importées d'un .eml (en-tête « À » / « Cc » gardé dans l'entrée), messages de la messagerie rattachés au suivi
+ * (entrée du journal, conversation liée, ou même message Gmail). Messagerie : seulement les messages lisibles par ce compte.
+ */
+async function destinatairesSuivis(list){
+  const out = new Map(list.map(p => [p.id, []]));
+  const add = (pid, a) => { if (out.has(pid)) out.get(pid).push(...a); };
+  const parLog = new Map(), parGmail = new Map(), parFil = new Map();
+  for (const p of list){
+    add(p.id, addrsIn(p.mail_to));
+    for (const l of logsOf(p.id)){
+      add(p.id, destinatairesEntree(l.body));
+      parLog.set(l.id, p.id);
+      if (l.gmail_message_id) parGmail.set(l.gmail_message_id, [...(parGmail.get(l.gmail_message_id) || []), p.id]);
+    }
+  }
+  for (const t of S.db.mail_threads || []) if (t.prospect_id && out.has(t.prospect_id)) parFil.set(t.id, t.prospect_id);
+  const lire = async (col, ids) => {
+    const rows = [];
+    for (let i = 0; i < ids.length; i += 100){
+      const {data, error} = await sb.from('mail_messages').select('id,thread_id,gmail_message_id,prospect_log_id,to_addrs,cc_addrs').in(col, ids.slice(i, i + 100));
+      if (error) throw new Error(error.message);
+      rows.push(...(data || []));
+    }
+    return rows;
+  };
+  const msgs = new Map();
+  for (const [col, ids] of [['prospect_log_id', [...parLog.keys()]], ['thread_id', [...parFil.keys()]], ['gmail_message_id', [...parGmail.keys()]]])
+    for (const m of ids.length ? await lire(col, ids) : []) msgs.set(m.id, m);
+  for (const m of msgs.values()){
+    const a = [...(m.to_addrs || []), ...(m.cc_addrs || [])].flatMap(addrsIn);
+    const pids = new Set([parLog.get(m.prospect_log_id), parFil.get(m.thread_id), ...(parGmail.get(m.gmail_message_id) || [])].filter(Boolean));
+    for (const pid of pids) add(pid, a);
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ Événements d'une structure */
