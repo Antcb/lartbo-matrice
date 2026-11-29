@@ -145,16 +145,21 @@
   const nextTask = p => DB.tasks.filter(t => t.prospect_id === p.id && !isDone(t) && t.deadline).sort((a, b) => a.deadline.localeCompare(b.deadline))[0] || null;
   const ageOf = last => last ? Math.max(0, daysBetween(last, TODAY)) : null;
   const ageTxt = d => d == null ? '' : d === 0 ? 'aujourd’hui' : d === 1 ? 'hier' : `il y a ${d} j`;
+  // V9.2 : bandeau « À traiter » — En retard (échéance passée), Cette semaine (échéance dans les 7 jours, hors retard),
+  // Sans relance planifiée (suivis ouverts sans tâche à échéance future, du dernier échange le plus ancien au plus récent).
+  // Totaux affichés ; « Voir les n » déplie au-delà des premiers éléments (2 sur iPhone, 3 sur Mac).
   function focus(){
     const { esc, icon, device } = X(), phone = device() === 'phone', cap = phone ? 2 : 3, act = DB.prospects.filter(p => projOk(p) && !suiviClosed(p)), name = p => stOf(p.structure_id)?.name || 'Sans structure';
-    const tasks = act.map(p => ({ p, t: nextTask(p) })).filter(x => x.t).map(x => ({ ...x, d: daysBetween(TODAY, x.t.deadline), u: urgency(x.t) }));
-    const late = tasks.filter(x => x.d < 0).sort((a, b) => a.d - b.d), soon = tasks.filter(x => x.d >= 0 && x.d <= 7).sort((a, b) => a.d - b.d);
-    const quiet = act.map(p => ({ p, a: ageOf(lastExchange(p)) })).filter(x => x.a != null && !tasks.some(t => t.p === x.p && t.d <= 7)).sort((a, b) => b.a - a.a).slice(0, 3);
+    const open = DB.tasks.filter(t => !isDone(t) && t.deadline).map(t => ({ t, p: act.find(p => p.id === t.prospect_id) })).filter(x => x.p).map(x => ({ ...x, d: daysBetween(TODAY, x.t.deadline), u: urgency(x.t) }));
+    const late = open.filter(x => x.d < 0).sort((a, b) => a.d - b.d), soon = open.filter(x => x.d >= 0 && x.d <= 7).sort((a, b) => a.d - b.d);
+    const quiet = act.filter(p => !open.some(x => x.p === p && x.d >= 0)).map(p => ({ p, a: ageOf(lastExchange(p)) })).sort((a, b) => (b.a ?? 1e9) - (a.a ?? 1e9));
     const item = (p, l1, l2, cls) => `<li><button class="sv-fi ${cls}" type="button" data-act="svOpen" data-id="${p.id}"><b>${esc(name(p))}</b><span class="sv-fi-t">${esc(l1)}</span><span class="sv-fi-u">${esc(l2)}</span></button></li>`;
-    const col = (cls, ic, h, n, list, none) => `<section class="sv-fc ${cls}" aria-label="${esc(h)}"><h2>${icon(ic, 'sm')}${esc(h)}<span class="count">${n}</span></h2>${list.length ? `<ul>${list.join('')}</ul>` : `<p class="hint">${esc(none)}</p>`}</section>`;
-    return `<div class="sv-focus">${col('is-late', 'triangle-alert', 'En retard', late.length, late.slice(0, cap).map(x => item(x.p, x.t.title, x.u.l, 'late')), 'Aucune tâche en retard.')}
-      ${col('is-soon', 'calendar-days', 'Cette semaine', soon.length, soon.slice(0, cap).map(x => item(x.p, x.t.title, x.u.l, x.u.cls)), 'Rien de prévu dans les 7 jours.')}
-      ${phone ? '' : col('is-quiet', 'inbox', 'Sans nouvelles', quiet.length, quiet.map(x => item(x.p, `${LABEL[x.p.status]} · ${projNames(x.p) || 'artiste à choisir'}`, `Dernier échange ${ageTxt(x.a)}`, '')), 'Tous les suivis ont une action prévue.')}</div>`;   // iPhone : retards et semaine seulement (l'ancienneté reste sur chaque carte)
+    const col = (k, cls, ic, h, items, none) => { const all = SV.focusAll?.[k], shown = all ? items : items.slice(0, cap);
+      return `<section class="sv-fc ${cls}" aria-labelledby="sv-fc-${k}"><h2 id="sv-fc-${k}">${icon(ic, 'sm')}${esc(h)}<span class="count" aria-label="${items.length} au total">${items.length}</span></h2>
+        ${items.length ? `<ul>${shown.join('')}</ul>${items.length > cap ? `<button class="btn ghost sm sv-fmore" type="button" data-act="svFocusMore" data-k="${k}" aria-expanded="${all ? 'true' : 'false'}">${all ? 'Réduire' : `Voir les ${items.length}`}</button>` : ''}` : `<p class="hint">${esc(none)}</p>`}</section>`; };
+    return `<div class="sv-focus">${col('late', 'is-late', 'triangle-alert', 'En retard', late.map(x => item(x.p, x.t.title, x.u.l, 'late')), 'Aucune tâche en retard.')}
+      ${col('soon', 'is-soon', 'calendar-days', 'Cette semaine', soon.map(x => item(x.p, x.t.title, x.u.l, x.u.cls)), 'Rien de prévu dans les 7 jours.')}
+      ${col('quiet', 'is-quiet', 'calendar-x', 'Sans relance planifiée', quiet.map(x => item(x.p, `${LABEL[x.p.status]} · ${projNames(x.p) || 'artiste à choisir'}`, x.a == null ? 'Aucun échange' : `Dernier échange ${ageTxt(x.a)}`, '')), 'Chaque suivi ouvert a une tâche à venir.')}</div>`;
   }
   const plain = t => String(t || '').replace(/\*\*/g, '').replace(/^- /gm, '').replace(/\n/g, ' · ');
   function stats(){
@@ -195,7 +200,7 @@
         return `<b class="sv-name">${esc(st?.name || 'Sans structure')}</b><span class="sv-sub">${esc([st?.city, st?.dep && `(${st.dep})`].filter(Boolean).join(' '))}</span>${t ? `<span class="sv-next ${u?.cls || ''}">${X().icon('list-checks', 'sm')}<span>${esc(t.title)} · <b>${esc(u?.l || '')}</b></span></span>` : ''}`; }
       case 'artists': return esc(projNames(p)) || '<span class="muted">—</span>';
       case 'status': return stPill(p.status);
-      case 'last': { const a = ageOf(last); return last ? `<span class="sv-age"><span class="mono">${esc(fmtD(last))}</span><span class="sv-age-t">${esc(ageTxt(a))}</span><span class="sv-age-b" data-w="${Math.min(100, a / 60 * 100).toFixed(0)}%" aria-hidden="true"></span></span>` : '<span class="muted">—</span>'; }
+      case 'last': { const a = ageOf(last); return last ? `<span class="sv-age"><span class="mono">${esc(fmtD(last))}</span><span class="sv-age-t">${esc(ageTxt(a))}</span></span>` : '<span class="muted">—</span>'; }
       case 'modified': return `<span class="mono">${esc(fmtD(p.updated_at))}</span>`;
       case 'created': return `<span class="mono">${esc(fmtD(p.created_at))}</span>`;
       case 'journal': return String(logsOf(p.id).length || '');
@@ -231,14 +236,26 @@
     // date en négociation : celle tapée, sinon la prochaine date déjà posée pour ce suivi (views/suivi.js)
     if (SV.target === undefined || SV.targetFor !== p.id){ SV.targetFor = p.id;
       SV.target = (linked.find(s => s.date >= TODAY && !BK().isOff(s.status) && (!proj || s.project_id === proj)) || linked.find(s => !BK().isOff(s.status)))?.date || null; }
-    const head = `<div class="sv-top"><button class="btn ghost sm" type="button" data-act="svBack">${icon('arrow-left', 'sm')}Suivi</button></div>
-      <div class="page-head"><div class="grow"><h1><span class="mod-mark" aria-hidden="true">${icon('target')}</span>${esc(st?.name || 'Nouveau suivi')}</h1><p class="sub"><span>${esc([st?.city, st?.dep && `(${st.dep})`].filter(Boolean).join(' '))}</span><span class="chip">Données fictives</span></p></div>
-      <div class="acts">${[st ? ['', 'svSim', 'building-2', 'Fiche structure', 'data-m="Fiche structure : ouverture dans Répertoire (non simulée ici)"'] : null, ['', 'svTaskNew', 'list-checks', 'Nouvelle tâche', ''],
+    // V9.2 : en-tête de pilotage — statut, dernier échange, prochaine action ; historique (journal) en tête de la colonne principale
+    const acts = `${[st ? ['', 'svSim', 'building-2', 'Fiche structure', 'data-m="Fiche structure : ouverture dans Répertoire (non simulée ici)"'] : null, ['', 'svTaskNew', 'list-checks', 'Nouvelle tâche', ''],
         ['primary', 'svShowNew', 'plus', 'Poser une date', st ? '' : 'disabled title="Choisis d’abord la structure"']].filter(Boolean).map(([c, a, ic, l, x]) =>   // iPhone : icônes seules, nom accessible conservé
-          `<button class="btn sm ${c} ${phone ? 'icon' : ''}" type="button" data-act="${a}" ${x} ${phone ? `aria-label="${l}" title="${l}"` : ''}>${icon(ic, 'sm')}${phone ? '' : l}</button>`).join('')}</div></div>`;
+          `<button class="btn sm ${c} ${phone ? 'icon' : ''}" type="button" data-act="${a}" ${x} ${phone ? `aria-label="${l}" title="${l}"` : ''}>${icon(ic, 'sm')}${phone ? '' : l}</button>`).join('')}`;
+    const last = lastExchange(p), lastLog = logsOf(p.id).filter(l => l.date && !l.draft).sort((a, b) => b.date.localeCompare(a.date))[0], nt = nextTask(p), u = nt && urgency(nt);
+    const head = `<div class="sv-top"><button class="btn ghost sm" type="button" data-act="svBack">${icon('arrow-left', 'sm')}Suivi</button></div>
+      <header class="sv-hero" data-st="${p.status}"><div class="sv-hero-id"><span class="mod-mark" aria-hidden="true">${icon('target')}</span>
+        <div class="grow"><h1>${esc(st?.name || 'Nouveau suivi')}</h1><p class="sub"><span>${esc([st?.city, st?.dep && `(${st.dep})`].filter(Boolean).join(' '))}</span><span class="chip">Données fictives</span></p></div>
+        <div class="acts">${acts}</div></div>
+      <div class="sv-hero-k">
+        <div class="sv-hk is-st"><span class="sv-hk-l">Statut</span>${stSelect(p)}<button class="input sv-msel" type="button" data-act="svArtistsPick" aria-haspopup="dialog" aria-label="Artistes du suivi : ${esc(projNames(p) || 'aucun')}">
+          <span class="sv-msel-v">${esc(projNames(p)) || '<span class="muted">Choisir les artistes…</span>'}</span></button></div>
+        <div class="sv-hk"><span class="sv-hk-l">Dernier échange</span><b class="sv-hk-v">${last ? esc(ageTxt(ageOf(last))) : 'Aucun'}</b>
+          <span class="sv-hk-h">${last ? esc([fmtD(last), lastLog && lastLog.date === last ? [lastLog.kind, lastLog.contact_name].filter(Boolean).join(' · ') : ''].filter(Boolean).join(' · ')) : 'Aucun échange enregistré'}</span></div>
+        <div class="sv-hk is-next ${u?.cls || ''}"><span class="sv-hk-l">Prochaine action</span>${nt ? `<button class="sv-hk-a" type="button" data-act="svTaskEdit" data-id="${nt.id}"><b class="sv-hk-v">${esc(nt.title)}</b>
+          <span class="sv-hk-h">${esc([u?.l, fmtD(nt.deadline)].filter(Boolean).join(' · '))}</span></button>` : `<b class="sv-hk-v muted">Aucune planifiée</b><button class="btn ghost sm" type="button" data-act="svTaskNew">${icon('plus', 'sm')}Planifier</button>`}</div>
+      </div>${mailState(p)}</header>`;
     const tabs = phone ? `<div class="seg sv-pane" role="radiogroup" aria-label="Partie du suivi">${[['fiche', 'Échanges'], ['dates', 'Dates et carte']].map(([v, l]) =>
       `<label><input type="radio" name="svpane" value="${v}" data-sv="pane" ${SV.pane === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>` : '';
-    const left = `<div class="sv-col">${who(p, st)}${card(p)}</div>`, right = `<div class="sv-col">${side(p, st, proj, linked)}</div>`;
+    const left = `<div class="sv-col">${card(p)}${phone ? who(p, st) : ''}</div>`, right = `<div class="sv-col">${phone ? '' : who(p, st)}${side(p, st, proj, linked)}</div>`;
     return head + undoBar() + tabs + `<div class="sv-ws ${phone ? 'is-phone' : ''}">${!phone || SV.pane === 'fiche' ? left : ''}${!phone || SV.pane === 'dates' ? right : ''}</div>`;
   }
   function who(p, st){
@@ -263,9 +280,6 @@
   }
   function card(p){
     const { esc, icon } = X(), logs = logsOf(p.id), files = filesOf(p.id), tasks = suiviTasks(p), d = SV.drafts[p.id] || {};
-    const headRow = `<div class="sv-head"><button class="input sv-msel" type="button" data-act="svArtistsPick" aria-haspopup="dialog" aria-label="Artistes du suivi : ${esc(projNames(p) || 'aucun')}">
-        <span class="sv-msel-v">${esc(projNames(p)) || '<span class="muted">Choisir les artistes…</span>'}</span></button>
-      ${stSelect(p)}<span class="hint">Dernier échange : ${lastExchange(p) ? esc(fmtD(lastExchange(p))) : '—'}</span></div>${mailState(p)}`;
     const summary = `<section class="sv-card" aria-labelledby="sv-sum-h"><div class="sv-hrow"><h2 class="sv-h" id="sv-sum-h">Résumé des échanges</h2>
         ${ab('svAi', 'sparkles', 'Mettre à jour avec l’IA')}${ab('svText', 'pencil', 'Modifier', { cls: 'ghost', attrs: 'data-f="summary"' })}${ab('svCopy', 'copy', 'Copier pour ChatGPT', { cls: 'ghost' })}</div>
       <div class="sv-md">${md(p.summary) || '<p class="muted">Pas encore de résumé.</p>'}</div></section>`;
@@ -279,7 +293,13 @@
           ${t.auto_kind === 'relance_tel' && !isDone(t) && !suiviClosed(p) ? `<button class="btn ghost sm danger" type="button" data-act="svNoAnswer" data-id="${t.id}">Pas de réponse : clore</button>` : ''}</span></li>`; }).join('')}</ul>`
         : '<p class="muted">Aucune tâche liée à ce suivi.</p>'}</section>`;
     const thread = [...logs.map(l => ({ l, at: l.date || '9999' })), ...files.filter(f => !f.log).map(f => ({ f, at: f.date }))].sort((a, b) => b.at.localeCompare(a.at));
-    const journal = `<section class="sv-card" aria-labelledby="sv-j-h"><div class="sv-hrow"><h2 class="sv-h" id="sv-j-h">Journal des échanges <span class="count">${logs.length}</span>${files.length ? `<span class="hint">· ${files.length} pièce${files.length > 1 ? 's' : ''} jointe${files.length > 1 ? 's' : ''}</span>` : ''}</h2></div>
+    const journal = `<section class="sv-card" aria-labelledby="sv-j-h"><div class="sv-hrow"><h2 class="sv-h" id="sv-j-h">Historique des échanges <span class="count">${logs.length}</span>${files.length ? `<span class="hint">· ${files.length} pièce${files.length > 1 ? 's' : ''} jointe${files.length > 1 ? 's' : ''}</span>` : ''}</h2></div>
+      <ol class="sv-thread">${thread.map(x => x.f ? `<li class="sv-log is-file"><div class="sv-lh">${icon('paperclip', 'sm')}<b>${esc(fmtD(x.f.date))}</b><span>Pièce jointe${x.f.mail ? ' du mail' : ''}</span></div>${fileRow(x.f)}</li>`
+        : `<li class="sv-log ${x.l.draft ? 'is-draft' : ''}"><div class="sv-lh">${icon(LOG_ICON[x.l.kind] || 'notebook-pen', 'sm')}<b>${x.l.date ? esc(fmtD(x.l.date)) : 'Sans date'}</b>${x.l.time ? `<span class="mono">${esc(x.l.time)}</span>` : ''}${x.l.contact_name ? `<span>· ${esc(x.l.contact_name)}</span>` : ''}${x.l.draft ? '<span class="tag">Brouillon</span>' : ''}
+          <span class="grow"></span>${x.l.full ? `<button class="btn ghost sm" type="button" data-act="svRead" data-id="${x.l.id}">Lire en entier</button>` : ''}${x.l.draft ? `<button class="btn sm" type="button" data-act="svSent" data-id="${x.l.id}">Marquer envoyé</button>` : ''}
+          <button class="btn ghost sm" type="button" data-act="svLogEdit" data-id="${x.l.id}">Modifier</button><button class="btn ghost sm icon danger" type="button" data-act="svLogDel" data-id="${x.l.id}" aria-label="Supprimer l’entrée du ${esc(fmtD(x.l.date) || 'journal')}">${icon('trash-2', 'sm')}</button></div>
+          <div class="sv-md">${md(x.l.body)}</div>${filesOfLog(x.l).map(fileRow).join('')}</li>`).join('') || '<li class="muted">Aucun échange enregistré.</li>'}</ol>
+      <h3 class="sv-addh">Ajouter un échange</h3>
       <form class="sv-logf" id="sv-logf" data-svlog="${p.id}">
         <div class="sv-logr"><label class="field"><span>Date</span><input class="input" type="date" name="date" value="${esc(d.date || TODAY)}"></label>
         <label class="field"><span>Type</span><select class="input" name="kind">${LOG_KINDS.map(k => `<option ${k === (d.kind || 'Appel') ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
@@ -291,15 +311,11 @@
         <div class="sv-dz-b"><b id="sv-dz-h">Pièces jointes et mails</b><span class="hint">Glisse ici des fichiers ou des mails (depuis Mail ou en .eml) : un mail s’ajoute aussi au journal, avec ses pièces jointes.</span></div>
         <div class="sv-dz-a"><label class="btn sm sv-drop">${icon('paperclip', 'sm')}Ajouter un fichier<input type="file" id="sv-file" multiple class="sr"></label>
         <button class="btn ghost sm" type="button" data-act="svFindMail">${icon('search', 'sm')}Retrouver un mail</button></div></div>
-      <ol class="sv-thread">${thread.map(x => x.f ? `<li class="sv-log is-file"><div class="sv-lh">${icon('paperclip', 'sm')}<b>${esc(fmtD(x.f.date))}</b><span>Pièce jointe${x.f.mail ? ' du mail' : ''}</span></div>${fileRow(x.f)}</li>`
-        : `<li class="sv-log ${x.l.draft ? 'is-draft' : ''}"><div class="sv-lh">${icon(LOG_ICON[x.l.kind] || 'notebook-pen', 'sm')}<b>${x.l.date ? esc(fmtD(x.l.date)) : 'Sans date'}</b>${x.l.time ? `<span class="mono">${esc(x.l.time)}</span>` : ''}${x.l.contact_name ? `<span>· ${esc(x.l.contact_name)}</span>` : ''}${x.l.draft ? '<span class="tag">Brouillon</span>' : ''}
-          <span class="grow"></span>${x.l.full ? `<button class="btn ghost sm" type="button" data-act="svRead" data-id="${x.l.id}">Lire en entier</button>` : ''}${x.l.draft ? `<button class="btn sm" type="button" data-act="svSent" data-id="${x.l.id}">Marquer envoyé</button>` : ''}
-          <button class="btn ghost sm" type="button" data-act="svLogEdit" data-id="${x.l.id}">Modifier</button><button class="btn ghost sm icon danger" type="button" data-act="svLogDel" data-id="${x.l.id}" aria-label="Supprimer l’entrée du ${esc(fmtD(x.l.date) || 'journal')}">${icon('trash-2', 'sm')}</button></div>
-          <div class="sv-md">${md(x.l.body)}</div>${filesOfLog(x.l).map(fileRow).join('')}</li>`).join('') || '<li class="muted">Aucun échange enregistré.</li>'}</ol></section>`;
+</section>`;
     const notes = `<section class="sv-card" aria-labelledby="sv-n-h"><div class="sv-hrow"><h2 class="sv-h" id="sv-n-h">Autres notes</h2><button class="btn ghost sm" type="button" data-act="svText" data-f="content_md">Modifier</button></div>
       <div class="sv-md">${md(p.content_md) || '<p class="muted">—</p>'}</div>
       <div class="sv-danger"><button class="btn ghost sm danger" type="button" data-act="svDelete">${icon('trash-2', 'sm')}Supprimer le suivi…</button></div></section>`;
-    return `<section class="sv-card sv-headcard" aria-label="Statut du suivi">${headRow}</section>${summary}${tasksH}${journal}${notes}`;
+    return `${journal}${tasksH}${summary}${notes}`;
   }
   // Un mail importé garde son original (.eml) et ses pièces jointes affichés AVEC son entrée du journal (comme main)
   const filesOfLog = l => DB.files.filter(f => f.log === l.id);
@@ -562,6 +578,7 @@
   const cur = () => byId(SV.open);
   const ACTS = {
     svOpen: b => open(b.dataset.id),
+    svFocusMore: b => { SV.focusAll = { ...(SV.focusAll || {}), [b.dataset.k]: !SV.focusAll?.[b.dataset.k] }; X().renderMain(); X().$(`[data-act="svFocusMore"][data-k="${b.dataset.k}"]`)?.focus(); },
     svBack: () => { cleanupDraft(null); SV.open = null; SV.undo = null; X().renderMain(); X().$('#sv-q')?.focus(); },
     svNew: () => { cleanupDraft(null); const id = 'p' + Date.now();
       DB.prospects.unshift({ id, structure_id: null, project_ids: [], status: 'Mailed', last_contact: TODAY, summary: '', content_md: '', relances: 0, mail_sent_at: null, mail_draft: false, place: null, updated_at: TODAY });

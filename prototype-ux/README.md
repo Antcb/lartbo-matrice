@@ -1,4 +1,4 @@
-# MATRICE — prototype UX/UI V9.1 « Booking, Suivi et Structures »
+# MATRICE — prototype UX/UI V9.2 « Booking, Suivi et Structures »
 
 Branche `ux/refonte-uxui`, créée depuis `main` au commit `ee1f806` (v1.68.3, 26/11/2026). `main` inchangée depuis.
 Référentiel graphique sur cette branche : **cahier des charges UX/UI v1.0** (arbitrage A2). `DESIGN_SYSTEM.md` reste celui de `main`.
@@ -21,6 +21,13 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Aucune connexion : ni Supabase, ni Google, ni Pennylane, ni Brevo. Aucun appel réseau.
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
+
+## V9.2 (29/11/2026) — reprise de la couche visuelle
+- Booking : points de couleur par artiste retirés ; Cachet HT rapproché (Date, Lieu, Artiste, Statut, Cachet HT, puis Ville, Contrat, Trajet) — visible sans défilement à 901 px.
+- Suivi : « À traiter » = En retard, Cette semaine (échéance dans les 7 jours, hors retard), Sans relance planifiée (suivis ouverts sans tâche à échéance future, du plus ancien dernier échange au plus récent) ; totaux et « Voir les n » (2 affichés sur iPhone, 3 sur Mac). Jauge d'ancienneté retirée (« il y a 12 j » seul).
+- Fiche Suivi : en-tête de pilotage (statut et artistes, dernier échange, prochaine action) ; historique des échanges en tête de la colonne principale, saisie en dessous ; structure et lieu passent à droite.
+- Structures : liste en fiches de lieu (type, nom, localisation, contact principal avec mail/téléphone, prochaine ou dernière date, suivis, ancienneté de l'échange) avec bascule Fiches / Tableau ; fiche recomposée (en-tête identité + localisation, carte « Contact principal », chiffres de la relation, historique au centre, contacts et lieu dans un panneau unique). Carte de France retirée.
+- Captures avant/après : `captures/v9-2-avant-apres/`.
 
 ## V9.1 (29/11/2026) — une signature visuelle par module
 - Couleur propre à chaque module (cuivre Booking, sarcelle Suivi, bleu ardoise Structures) : pastille d'icône devant le titre, onglet et navigation actifs. Clair et sombre.

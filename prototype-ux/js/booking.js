@@ -110,8 +110,9 @@
 
   // ───────────────────────── Colonnes du tableau (réorganisables, redimensionnables, masquables, épinglables)
   const COLS = [
-    { k: 'date', l: 'Date', w: 138 }, { k: 'venue', l: 'Lieu / festival', w: 262 }, { k: 'city', l: 'Ville', w: 178 }, { k: 'artist', l: 'Artiste', w: 158 },
-    { k: 'status', l: 'Statut', w: 188 }, { k: 'fee', l: 'Cachet HT', w: 104, num: true }, { k: 'contract', l: 'Contrat', w: 120 }, { k: 'route', l: 'Trajet', w: 84 },
+    // V9.2 : Cachet HT rapproché (visible sans défilement à 901 px) ; Ville, Contrat et Trajet ensuite
+    { k: 'date', l: 'Date', w: 138 }, { k: 'venue', l: 'Lieu / festival', w: 262 }, { k: 'artist', l: 'Artiste', w: 158 },
+    { k: 'status', l: 'Statut', w: 188 }, { k: 'fee', l: 'Cachet HT', w: 104, num: true }, { k: 'city', l: 'Ville', w: 178 }, { k: 'contract', l: 'Contrat', w: 120 }, { k: 'route', l: 'Trajet', w: 84 },
     { k: 'structure', l: 'Structure', w: 190, hidden: true }, { k: 'spectacle', l: 'Spectacle', w: 150, hidden: true }, { k: 'ticketing', l: 'Billetterie', w: 136, hidden: true },
     { k: 'capacity', l: 'Jauge', w: 84, num: true, hidden: true }, { k: 'request', l: 'Date de la demande', w: 128, hidden: true },
     { k: 'flags', l: 'Ticketing · Communication', w: 176, hidden: true },
@@ -224,7 +225,6 @@
   const toggleBtn = (g, lvl) => `<button class="grp-t" type="button" data-act="bkGrp" data-k="${X().esc(g.key)}" aria-expanded="${!B.collapsed.has(g.key)}">${X().icon('chevron-down', 'sm grp-chev')}<span class="grp-m ${g.kind === 'artist' ? 'is-a' : ''}">${X().esc(g.label)}</span></button><span class="grp-c">${X().esc(g.text)}</span>`;
 
   const stage = st => (X().D.STATUSES.find(x => x.s === st) || {}).stage || 'off';   // V9.1 : famille du statut (intérêt, option, confirmée, hors jeu)
-  const artHue = id => Math.max(0, PROJECTS.findIndex(p => p.id === id)) % 5;          // V9.1 : repère de couleur par artiste (affichage seulement)
   const dayCell = s => { const { esc, day, dWeek } = X();
     return `<span class="bk-day"><b>${String(day(s.date).getDate()).padStart(2, '0')}</b><span>${esc(dWeek(s.date))}.</span></span>${s.date_end && s.date_end !== s.date ? `<span class="bk-end">→ ${esc(fmtMed(s.date_end))}</span>` : ''}`; };
   const statusSel = s => { const { esc, marker } = X();
@@ -236,7 +236,7 @@
       case 'date': return dayCell(s);
       case 'venue': return `<span class="bk-venue">${esc(s.venue)}</span>`;
       case 'city': return locMissing(s) ? `<span class="warn-l">${icon('map-pin', 'sm')}${s.city ? esc(cityLine(s)) + ' · ' : ''}Localisation manquante</span>` : esc(cityLine(s)) || '<span class="muted">—</span>';
-      case 'artist': return `<span class="bk-art" data-ah="${artHue(s.project_id)}">${esc(p?.name)}</span>${p && !p.active ? ' <span class="tag">inactif</span>' : ''}`;
+      case 'artist': return `${esc(p?.name)}${p && !p.active ? ' <span class="tag">inactif</span>' : ''}`;
       case 'status': return statusSel(s);
       case 'fee': return s.fee_ht ? `<span class="bk-fee">${esc(eur(s.fee_ht))}</span>` : '<span class="muted">—</span>';
       case 'contract': return esc(s.contract_type || '—');
@@ -280,7 +280,7 @@
       return `<div class="bkm-row ${B.open === s.id ? 'sel' : ''} ${isOff(s.status) ? 'is-off' : ''} ${lingering(s.id) && isOff(s.status) ? 'leaving' : ''}" data-sg="${stage(s.status)}">
         <button class="bkm-main" type="button" data-act="bkOpen" data-id="${s.id}" aria-label="${esc(`${X().dLong(s.date)}, ${s.venue}, ${cityLine(s)}, ${projName(s.project_id)}, ${s.status}. Ouvrir la date`)}">
           ${dayCell(s)}<span class="bkm-b" aria-hidden="true"><span class="bkm-l1"><b>${esc(s.venue)}</b></span>
-          <span class="bkm-l2">${esc(cityLine(s) || 'Localisation manquante')} · <span class="bk-art" data-ah="${artHue(s.project_id)}">${esc(projName(s.project_id))}</span></span>
+          <span class="bkm-l2">${esc([cityLine(s) || 'Localisation manquante', projName(s.project_id)].join(' · '))}</span>
           <span class="bkm-l3"><span class="st">${marker(s.status)}<span>${esc(s.status)}</span></span><span class="bkm-fee">${s.fee_ht ? `<b class="bk-fee">${esc(eur(s.fee_ht))}</b>` : ''}${s.contract_type ? `<span class="hint">${esc(s.contract_type)}</span>` : ''}</span></span></span></button>
         <button class="bkm-more" type="button" data-act="bkRowMenu" data-id="${s.id}" aria-label="Actions rapides : ${esc(s.venue)}">${icon('ellipsis', 'sm')}</button></div>`; }).join('');
   }
@@ -690,6 +690,6 @@
     discard: () => { B.dirty = false; B.draft = null; B.isNew = false; if (B.open){ B.open = null; X().$$('.bk-row.sel,.bkm-row.sel,.bk-mrow.sel').forEach(r => r.classList.remove('sel')); } },
   });
   // Partagé avec Suivi (js/suivi.js) et lu par les tests automatisés : mêmes données, mêmes règles, mêmes fenêtres
-  window.MATRICE_BOOKING = { GROUPS, DB, B, COLS, CAL, chains, route, hav, PROJECTS, STRUCTS, stage, artHue, CITY, SPECTACLES, isOff, byId, proj, projName, struct, fmtD, fmtMed, cityLine, locMissing,
+  window.MATRICE_BOOKING = { GROUPS, DB, B, COLS, CAL, chains, route, hav, PROJECTS, STRUCTS, stage, CITY, SPECTACLES, isOff, byId, proj, projName, struct, fmtD, fmtMed, cityLine, locMissing,
     statusSel, openShow, OUTLINE, PRJ, MW, MH, TODAY };
 })();
