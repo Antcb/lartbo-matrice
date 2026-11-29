@@ -10,9 +10,8 @@ import { refreshFor, sb } from './data.js';
 import { byId, projName, structName } from './selectors.js';
 import { aRembourserTtc, allPaymentsOf, avoirsARattacher, annulationOf, avoirCouvert, commissionState, dateEngagee, depenseEngagee, encaisseHt, encaisseTtc, etatAnnulation, factureNetTtc,
   avoirsOf, isInvoiced, mouvementsOf, payAmount, paymentsOf, payVat, reglementsOf, resteDu, selfPaidCommission, showVat, soldeeParAvoir, transfersOf, ttc } from './calc.js';
-import { COMMISSION_LABEL, ECART_COMMISSION, INDEMNITE_LABEL, ORIGINE_LABEL, REGIME_LABEL, avecMontant, operationsAnnulation, planAnnulation, regimeAnnulation, relanceImpaye } from './annulation-regles.js';
+import { COMMISSION_LABEL, ECART_COMMISSION, INDEMNITE_LABEL, ORIGINE_LABEL, REGIME_LABEL, avecMontant, montantDuAuto, operationsAnnulation, planAnnulation, regimeAnnulation, relanceImpaye } from './annulation-regles.js';
 import { genererAvenant } from './avenant.js';
-import { coprodClose } from './production-budget.js';
 import { payerLabel } from './budget.js';
 import { isOff } from './constants.js';
 import { openModal } from './ui/modal.js';
@@ -131,7 +130,8 @@ const champs = (regime, v = {}) => [
   {k: 'decide_le', label: 'Date de la décision', type: 'date'},
   {k: 'justificatif', label: 'Justificatif (lien ou référence)', placeholder: 'ex. lien du mail, clause 7 du contrat'},
   {k: 'conditions_titre', type: 'html', full: true, html: '<h3 class="block-title">Conditions financières convenues</h3><p class="help">Saisies à part : qui annule ne fixe pas à lui seul les montants dus ni le sens des paiements.</p>'},
-  ...(avecMontant(regime) ? [{k: 'montant', label: regime === 'corea' ? 'Minimum garanti retenu après annulation (montant total dû, HT, acompte compris ; 0 = rien dû)' : 'Montant total dû par l’organisateur après annulation (HT, acompte compris ; 0 = rien dû, acompte à restituer)', type: 'number', full: true}] : []),
+  ...(avecMontant(regime) ? [{k: 'montant', label: regime === 'cession' ? 'Montant total dû par l’organisateur après annulation (HT, acompte compris ; 0 = rien dû, acompte à restituer)'
+    : 'Montant total dû (HT) — seulement pour une décision commune ou autre ; sinon calculé : nous annulons → 0 (acompte remboursé), l’organisateur annule → acompte gardé', type: 'number', full: true}] : []),
   // (v1.74, L6) indemnité convenue : comprise dans le montant total dû, facturée sur sa propre ligne ; TVA choisie à chaque fois
   ...(avecMontant(regime) && !v.correction ? [{k: 'indemnite', label: 'Dont indemnité d’annulation (HT, facultatif)', type: 'number'},
     {k: 'indemnite_tva', label: 'TVA de l’indemnité', type: 'select', options: tvaIndemnite(v.tva)}] : []),
@@ -158,14 +158,27 @@ const verifier = (x, regime) => {
   if (!x.decide) return 'Indique la date de la décision';
   return '';
 };
+/** (v1.74, L8) Acompte facturé net d'avoirs (coréalisation / coproduction : gardé si l'organisateur annule) — base : annulation_du_auto */
+const acompteNet = s => paymentsOf(s.id).filter(p => p.kind === 'acompte' && isInvoiced(p))
+  .reduce((t, p) => t + Math.max(0, (payAmount(p) || 0) - Math.min(avoirCouvert(p), Math.max(0, payAmount(p) || 0))), 0);
+const duAuto = (s, regime, origine) => montantDuAuto({regime, origine, acompteFactureNetHt: acompteNet(s)});
+/** Montant dû calculé d'après l'origine (coréalisation, coproduction) : remplace la saisie ; une saisie différente est refusée */
+function appliquerAuto(x, s, regime){
+  const auto = duAuto(s, regime, x.origine);
+  if (auto == null) return '';
+  if (x.du != null && Number.isFinite(x.du) && Math.abs(x.du - auto) > 0.005) return `Montant dû calculé d’après l’origine de l’annulation (${eur2(auto)} HT) : laisse le champ vide`;
+  x.du = auto; x.auto = true; return '';
+}
 /** Aperçu tenu à jour pendant la saisie du montant (fenêtre ouverte) */
-function suivreMontant(s, origine, ind = null){
+function suivreMontant(s, origine, ind = null, regime = 'cession'){
   const dlg = document.querySelector('#modal'), f = dlg?.querySelector('form'), out = dlg?.querySelector('#annul-apercu');
   if (!f || !out || !f.elements.montant) return;
-  const maj = () => { const raw = String(f.elements.montant.value || '').replace(',', '.').trim();
-    out.innerHTML = apercuHTML(s, raw === '' ? null : Number(raw), origine, f.elements.commission?.value || 'a_revoir',
+  const maj = () => { const raw = String(f.elements.montant.value || '').replace(',', '.').trim(), auto = duAuto(s, regime, f.elements.origine?.value);
+    out.innerHTML = (auto != null ? `<p class="small" data-du-auto>Montant dû calculé d’après l’origine : <b>${eur2(auto)} HT</b> (${auto ? 'acompte facturé gardé' : 'acompte encaissé à rembourser'} ; ni solde, ni partage, ni reversement).</p>` : '')
+      + apercuHTML(s, auto != null ? auto : raw === '' ? null : Number(raw), origine, f.elements.commission?.value || 'a_revoir',
       f.elements.indemnite ? num(f.elements.indemnite.value) || 0 : ind?.ht || 0, ind?.id || null); };
-  f.elements.montant.addEventListener('input', maj); f.elements.indemnite?.addEventListener('input', maj); f.elements.commission?.addEventListener('change', maj); maj();
+  f.elements.montant.addEventListener('input', maj); f.elements.indemnite?.addEventListener('input', maj); f.elements.commission?.addEventListener('change', maj);
+  f.elements.origine?.addEventListener('change', maj); maj();
 }
 async function recharger(showId){
   for (const [t, c] of [['shows', 'id'], ['show_payments', 'show_id'], ['annulations', 'show_id'], ['annulations_journal', 'show_id'], ['show_reports', 'show_id']]) await refreshFor(t, c, [showId]);
@@ -189,12 +202,12 @@ export async function annulerDate(id, statut = 'Annulée'){
   const regime = regimeAnnulation(s);
   const intro = `<p class="help full">${statut === 'Sans Suite' ? '<b>« Sans Suite » n’est pas possible pour une date engagée</b> (contrat signé, facture émise, encaissement, commission versée ou dépense engagée) : elle passe par l’annulation. ' : ''}La date passera en « Annulée » avec une fiche d’annulation. Factures émises et paiements restent intacts ; <b>aucun avoir, aucun remboursement ni aucun document</b> n’est créé ou envoyé. Fermer cette fenêtre n’enregistre rien.</p>
     ${constatHTML(s, regime)}
-    ${avecMontant(regime) ? (regime === 'corea' ? '<p class="help full">Coréalisation : le montant total dû est le minimum garanti retenu ; la part du résultat non émise ne doit plus être émise (aucune recette).</p>' : '')
-      : `<p class="help full">${regime === 'booking' ? 'Booking : L’ArtBo ne suit que sa commission — la régularisation porte sur la commission (non due ou maintenue), sans avenant demandé.' : 'Coproduction : aucun montant à saisir ; le dossier se règle par le résultat réel de la date (positions et reversement, onglet Budget), puis l’avenant signé.'}</p>`}`;
+    ${regime === 'corea' || regime === 'coprod' ? `<p class="help full">${REGIME_LABEL[regime]} : billets remboursés ; ni solde à facturer, ni partage de résultat, ni reversement. Si nous annulons, l’acompte encaissé est remboursé (avoir et remboursement suivis) ; si l’organisateur annule, l’acompte est gardé. Décision commune ou autre : saisis le montant dû.</p>`
+      : regime === 'booking' ? '<p class="help full">Booking : L’ArtBo ne suit que sa commission — la régularisation porte sur la commission (non due ou maintenue), sans avenant demandé.</p>' : ''}`;
   const fen = openModal({title: 'Annuler la date', wide: true, saveLabel: 'Vérifier et annuler la date', cancelLabel: 'Fermer', values: {id: 'annuler:' + s.id, decide_le: today(), commission: 'a_revoir', indemnite_tva: ''},
     extraTop: intro, fields: champs(regime, {tva: showVat(s)}), extra: avecMontant(regime) ? '<div class="full" id="annul-apercu"></div>' : '',
     onSave: async v => {
-      const x = lire(v, regime), err = verifier(x, regime);
+      const x = lire(v, regime), err = appliquerAuto(x, s, regime) || verifier(x, regime);
       if (err){ toast(err, true); return false; }
       const plan = avecMontant(regime) ? planAnnulation({du: x.du - (x.indemnite || 0), lignes: paymentsOf(s.id).filter(p => CESSION.includes(p.kind)).map(p => ({id: p.id, kind: p.kind, sort: p.sort, emise: isInvoiced(p), montant: payAmount(p) || 0, avoir: avoirCouvert(p)}))}) : null;
       const qui = `Origine : ${ORIGINE_LABEL[x.origine]}${x.precision ? ` (${x.precision})` : ''}. Commission : ${COMMISSION_LABEL[x.commission].toLowerCase()}${x.commission === 'maintenue' ? ` (${eur2(x.retenue)} HT)` : ''}. `;
@@ -204,7 +217,7 @@ export async function annulerDate(id, statut = 'Annulée'){
       // deux boutons sans ambiguïté : « Annuler la date » / « Revenir » (Échap ou clic dehors : rien n'est enregistré)
       if ((await ask({title: 'Annuler la date ?', text: `Avant : « ${s.status} ». Après : « Annulée », avec sa fiche d’annulation. ${qui}${apres} Factures émises et paiements inchangés ; aucun avoir ni remboursement créé.`,
         actions: [{value: true, label: 'Annuler la date', danger: true}], cancel: 'Revenir'})) !== true) return false;
-      const {data: fiche, error} = await sb.rpc('show_annuler', {p_show: s.id, p_montant: x.du, p_motif: x.motif, p_decide_le: x.decide, p_justificatif: x.j,
+      const {data: fiche, error} = await sb.rpc('show_annuler', {p_show: s.id, p_montant: x.auto ? null : x.du, p_motif: x.motif, p_decide_le: x.decide, p_justificatif: x.j,
         p_origine: x.origine, p_commission: regime === 'coprod' || x.commission === 'maintenue' ? 'a_revoir' : x.commission, p_origine_precision: x.precision});
       if (error){ toast(error.message, true); return false; }
       // (v1.74, L5 / L6) commission décidée et indemnité : enregistrées sur la fiche (la ligne de commission non figée prend le montant
@@ -224,7 +237,7 @@ export async function annulerDate(id, statut = 'Annulée'){
       setTimeout(() => montrerFiche(byId('shows', s.id) || s), 0);
       return true;
     }});
-  if (avecMontant(regime)) suivreMontant(s);   // fenêtre ouverte : aperçu tenu à jour pendant la saisie
+  if (avecMontant(regime)) suivreMontant(s, undefined, null, regime);   // fenêtre ouverte : aperçu tenu à jour pendant la saisie
   return fen;
 }
 
@@ -237,16 +250,16 @@ export async function corrigerAnnulation(annulId){
     extraTop: `<p class="help full">Les factures émises depuis l’annulation restent telles quelles ; les lignes encore non émises sont recalculées. Le motif de la correction est obligatoire ; l’ancienne version reste dans l’historique.</p>`,
     fields: champs(a.regime, {correction: true}), extra: avecMontant(a.regime) ? '<div class="full" id="annul-apercu"></div>' : '',
     onSave: async v => {
-      const x = lire(v, a.regime), err = verifier(x, a.regime), mc = String(v.motif_correction || '').trim();
+      const x = lire(v, a.regime), err = appliquerAuto(x, s, a.regime) || verifier(x, a.regime), mc = String(v.motif_correction || '').trim();
       if (err){ toast(err, true); return false; }
       if (!mc){ toast('Indique le motif de la correction', true); return false; }
-      const {error} = await sb.rpc('annulation_corriger', {p_id: a.id, p_montant: x.du, p_motif: x.motif, p_decide_le: x.decide, p_justificatif: x.j, p_motif_correction: mc,
+      const {error} = await sb.rpc('annulation_corriger', {p_id: a.id, p_montant: x.auto ? null : x.du, p_motif: x.motif, p_decide_le: x.decide, p_justificatif: x.j, p_motif_correction: mc,
         p_origine: x.origine, p_commission: null, p_origine_precision: x.precision});   // (v1.74) commission : par « Commission… »
       if (error){ toast(error.message, true); return false; }
       await recharger(a.show_id); toast('Annulation corrigée'); return true;
     }});
   // aperçu : lignes encore non émises reprises à leur montant d'avant l'annulation (le serveur recalcule de même)
-  if (avecMontant(a.regime)) suivreMontant(s, new Map((a.lignes || []).map(l => [l.payment_id, l])), a.indemnite_payment_id ? {id: a.indemnite_payment_id, ht: Number(a.indemnite_ht) || 0} : null);
+  if (avecMontant(a.regime)) suivreMontant(s, new Map((a.lignes || []).map(l => [l.payment_id, l])), a.indemnite_payment_id ? {id: a.indemnite_payment_id, ht: Number(a.indemnite_ht) || 0} : null, a.regime);
   return fen;
 }
 
@@ -323,17 +336,21 @@ export function ficheAnnulationHTML(s){
 // ─── (v1.73, L4 — décisions d'Anthony du 28/11/2026, 16 h 46) suivi des régularisations ──────────────────────────────────────
 export const DOSSIER_LABEL = {a_regulariser: 'À régulariser', pret: 'Prêt à clôturer', regularise: 'Régularisé'};
 const MOTIF = {regime: 'montant dû à saisir (« Corriger l’annulation »)', facturation: 'reste à facturer', avoir: 'avoir à émettre', encaissement: 'reste à encaisser', remboursement: 'reste à rembourser',
-  a_rattacher: 'avoir importé à rattacher sur la date', avenant: 'avenant signé à renseigner', commission: 'commission à revoir ou à régulariser',
-  resultat: 'résultat de la coproduction à clôturer (positions et reversement)'};
+  a_rattacher: 'avoir importé à rattacher sur la date', avenant: 'avenant signé à renseigner', commission: 'commission à revoir ou à régulariser'};
 /** (v1.74, L5) écarts de commission en clair, montants par eur2 */
 const ecartsTxt = c => (c?.ecarts || []).map(e => `${ECART_COMMISSION[e.k]} ${eur2(e.montant)}`).join(' ; ');
 /** (v1.74, L5) ligne « Commission » du suivi : retenu / fait / écart (production : versé ; booking : facturé net et encaissé) */
 function commissionLigne(a, c){
   if (!c) return '';
-  const fait = c.cible == null ? '—' : c.verse != null ? `${eur2(c.verse)} versés` : `${eur2(c.factureNetHt)} facturés · ${eur2(c.encaisseHt)} encaissés`;
+  const fait = c.cible == null ? '—' : c.verse != null ? `${eur2(c.verse + (c.restitue || 0))} versés${c.restitue ? ` − ${eur2(c.restitue)} restitués` : ''}` : `${eur2(c.factureNetHt)} facturés · ${eur2(c.encaisseHt)} encaissés`;
+  const com = paymentsOf(a.show_id).find(p => p.kind === 'artbo');
+  const rests = com ? (S.db.commission_restitutions || []).filter(r => r.payment_id === com.id) : [];
+  const trop = (c.ecarts || []).some(e => e.k === 'restituer');
+  const detail = rests.map(r => `<li data-restitution="${r.id}"${r.annule_at ? ' class="muted"' : ''}>${r.annule_at ? '<s>' : ''}Restitution ${eur2(r.montant)} le ${esc(fmtDate(r.date))} · ${esc(payerLabel(r.compte, byId('projects', byId('shows', a.show_id)?.project_id)))} · réf. ${esc(r.reference)}${r.annule_at ? `</s> — annulée (${esc(r.annule_motif)})` : ` <button class="btn sm ghost" data-act="restitutionAnnuler" data-id="${r.id}">Annuler…</button>`}</li>`).join('');
   return `<tr data-suivi="commission"><td data-label="Rubrique"><b>Commission L’ArtBo (HT)</b> <span class="muted small">${esc(COMMISSION_LABEL[a.commission] || '')}</span></td>
     <td class="num" data-label="Prévu">${c.cible == null ? '<span class="warn-txt">à revoir</span>' : eur2(c.cible)}</td><td class="num" data-label="Fait">${fait}</td>
-    <td class="num" data-label="Reste"><b${c.bloque ? ' class="warn-txt"' : ''}>${c.bloque ? esc(c.cible == null ? 'à décider' : ecartsTxt(c)) : 'réglée'}</b></td></tr>`;
+    <td class="num" data-label="Reste"><b${c.bloque ? ' class="warn-txt"' : ''}>${c.bloque ? esc(c.cible == null ? 'à décider' : ecartsTxt(c)) : 'réglée'}</b>
+      ${trop ? ` <button class="btn sm ghost" data-act="annulationRestitution" data-id="${a.show_id}">Enregistrer une restitution…</button>` : ''}${detail ? `<ul class="small">${detail}</ul>` : ''}</td></tr>`;
 }
 /** Avenant, commission, blocages et bouton de clôture (tous régimes) */
 function piedSuivi(s, a, sv, d, {avenant = true} = {}){
@@ -364,19 +381,13 @@ export function suiviHTML(s, e){
   const etat = `<span class="${d === 'regularise' ? 'ok-badge' : d === 'pret' ? 'badge' : 'warn-badge'}" data-dossier="${d}">${esc(DOSSIER_LABEL[d])}</span>`;
   const rouvert = a.reouvert_at && d !== 'regularise' ? `<p class="warn-txt small" data-reouvert>Rouvert automatiquement le ${fmtDate(a.reouvert_at)} — ${esc(a.reouvert_cause || '')}</p>` : '';
   const ferme = a.cloture_at ? `<p class="small" data-cloture>Régularisé le ${fmtDate(a.cloture_at)}${a.cloture_par ? ` par ${esc(a.cloture_par)}` : ''}.</p>` : '';
-  // (v1.74) booking : la commission seule (L5) ; coproduction : résultat réel clôturé et avenant (L8) ; coréalisation sans montant
-  // (fiche d'avant la v1.74) : montant dû à saisir
+  // (v1.74) booking : la commission seule (L5) ; coréalisation / coproduction sans montant (fiche d'avant la v1.74) : montant dû à saisir
   if (!sv.cession){
     const tete = `<section class="mt annul-suivi" data-suivi-regularisation><h3 class="block-title">Suivi des régularisations ${etat}</h3>${rouvert}${ferme}`;
     if (a.regime === 'booking') return `${tete}<p class="small">Booking : la régularisation porte sur la seule commission de L’ArtBo (facture à l’artiste, avoir, encaissement ou remboursement).</p>
       ${sv.commission ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Rubrique</th><th class="num">Retenu</th><th class="num">Fait</th><th class="num">Reste</th></tr></thead><tbody>${commissionLigne(a, sv.commission)}</tbody></table></div>` : '<p class="small muted">Aucune ligne de commission sur cette date.</p>'}
       ${piedSuivi(s, a, sv, d, {avenant: false})}</section>`;
-    if (a.regime === 'coprod'){ const c = coprodClose(s);
-      return `${tete}<p class="small" data-resultat="${sv.resultatCloture ? 'cloture' : 'ouvert'}">Coproduction : recettes remboursées, dépenses engagées et reversement entre coproducteurs se règlent sur les <b>montants réels</b>, avec les règles du partage existantes.
-        Résultat de la date : ${sv.resultatCloture ? '<b>clôturé</b>' : '<b class="warn-txt">à clôturer</b>'}${!sv.resultatCloture && c?.issues?.length ? ` — ${c.issues.length} point${c.issues.length > 1 ? 's' : ''} à régler (${esc(c.issues.slice(0, 2).join(' ; '))}${c.issues.length > 2 ? '…' : ''})` : ''}.
-        <button class="btn sm ghost" data-act="subtab" data-key="prod:${s.id}" data-tab="budget">Résultat et reversement →</button></p>
-        ${piedSuivi(s, a, sv, d)}</section>`; }
-    return `${tete}<p class="small warn-txt">Montant dû (minimum garanti retenu) à saisir : « Corriger l’annulation ».</p>${piedSuivi(s, a, sv, d)}</section>`;
+    return `${tete}<p class="small warn-txt">Montant dû à saisir : « Corriger l’annulation ».</p>${piedSuivi(s, a, sv, d)}</section>`;
   }
   const {avoirs, rembs} = preuves(s);
   // (28/11/2026, 23 h 10) avoirs « À rattacher » dont le lien avec CETTE date est établi (show_id posé par la synchronisation) : ils
@@ -472,7 +483,41 @@ export async function indemniteAnnulation(annulId){
     }});
 }
 
+/** (v1.74, L5) « Enregistrer une restitution » : trop-versé de commission DÉJÀ rendu (montant, date, compte, référence) ; aucun
+ * virement ; le versement d'origine reste ; une restitution partielle laisse l'écart ouvert (base : commission_restitution) */
+export async function restitutionCommission(showId){
+  const s = byId('shows', showId), e = s && etatAnnulation(s), c = e?.suivi?.commission; if (!c) return;
+  const reste = (c.ecarts || []).find(x => x.k === 'restituer')?.montant || 0, proj = byId('projects', s.project_id);
+  return openModal({title: 'Enregistrer une restitution de commission', saveLabel: 'Enregistrer', cancelLabel: 'Fermer',
+    values: {id: 'restitution:' + s.id, montant: reste, date: today(), compte: 'artbo'},
+    extraTop: `<p class="help full">Restitution <b>déjà faite</b> au compte de l’artiste (aucun virement n’est lancé). Trop-versé restant : <b>${eur2(reste)}</b>. Le versement d’origine reste enregistré ; une restitution partielle laisse l’écart ouvert.</p>`,
+    fields: [{k: 'montant', label: 'Montant restitué', type: 'number'}, {k: 'date', label: 'Date du virement', type: 'date'},
+      {k: 'compte', label: 'Parti de', type: 'select', blank: false, options: ['compte', 'artbo', 'artiste', 'autre'].map(x => [x, payerLabel(x, proj)])},
+      {k: 'reference', label: 'Référence du virement', full: true}],
+    onSave: async v => {
+      const m = num(v.montant), ref = String(v.reference || '').trim();
+      if (!(m > 0)){ toast('Montant restitué : plus de 0 €', true); return false; }
+      if (m > reste + 0.005){ toast(`Restitution plus grande que le trop-versé restant (${eur2(reste)})`, true); return false; }
+      if (!v.date){ toast('Indique la date du virement', true); return false; }
+      if (!ref){ toast('Indique la référence du virement', true); return false; }
+      const {error} = await sb.rpc('commission_restitution', {p_show: s.id, p_montant: m, p_date: v.date, p_compte: v.compte, p_reference: ref});
+      if (error){ toast(error.message, true); return false; }
+      await refreshFor('commission_restitutions', 'show_id', [s.id]); toast('Restitution enregistrée'); return true;
+    }});
+}
+async function annulerRestitution(id){
+  const r = (S.db.commission_restitutions || []).find(x => x.id === id && !x.annule_at); if (!r) return;
+  const m = await askText({title: 'Annuler la restitution ?', text: `Restitution de ${eur2(r.montant)} du ${fmtDate(r.date)} (réf. ${r.reference}) : elle reste dans l’historique, marquée annulée, et ne compte plus.`,
+    label: 'Motif', ok: 'Annuler la restitution', check: v => String(v || '').trim() ? '' : 'Motif obligatoire'});
+  if (m == null) return;
+  const {error} = await sb.rpc('commission_restitution_annuler', {p_id: r.id, p_motif: m});
+  if (error) return toast(error.message, true);
+  await refreshFor('commission_restitutions', 'show_id', [r.show_id]); await refreshFor('annulations', 'show_id', [r.show_id]); toast('Restitution annulée'); render();
+}
+
 export const ANNUL_ACTIONS = {
+  annulationRestitution: t => restitutionCommission(t.dataset.id),
+  restitutionAnnuler: t => annulerRestitution(t.dataset.id),
   annulationAvenant: t => avenantAnnulation(t.dataset.id),
   annulationAvenantGenerer: async t => { const a = (S.db.annulations || []).find(x => x.id === t.dataset.id && !x.retablie_at);
     if (a && await genererAvenant(a.id)){ await recharger(a.show_id); render(); } },

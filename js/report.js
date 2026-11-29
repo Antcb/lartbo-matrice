@@ -4,8 +4,8 @@
  * plus tard). Facture d'acompte : due à son échéance initiale, paiement gardé. Solde : seule sa date prévue de facturation suit la
  * nouvelle date (rappel J-7 calculé sur la date). Montants et conditions identiques ; aucun avoir, aucun remboursement, aucune
  * réémission. Écritures uniquement par les fonctions de la base (show_reporter, show_report_avenant) ; historique : show_reports.
- * Date confirmée ENGAGÉE : son jour ne change que par « Reporter la date » (proposition A du 29/11/2026, à confirmer ; garde de la
- * base shows_report_guard).
+ * Date confirmée ENGAGÉE : son jour ne change que par « Reporter la date » ; date sur plusieurs jours : début et fin décalés du même
+ * nombre de jours (décisions d'Anthony du 29/11/2026, 11 h 40 ; garde de la base shows_report_guard).
  */
 import { render } from './app.js';
 import { refreshFor, sb } from './data.js';
@@ -31,7 +31,7 @@ export async function reporterDate(id, nouvelle = ''){
   return openModal({title: 'Reporter la date', saveLabel: 'Reporter', cancelLabel: 'Fermer', values: {id: 'reporter:' + s.id, date: nouvelle || ''},
     extraTop: `<p class="help full">Même fiche, mêmes montants et conditions. La <b>facture d’acompte</b> reste due à son échéance initiale (paiement gardé) ; seule la
       <b>date prévue de facturation du solde</b> suit la nouvelle date (rappel J-7), ainsi que les boucles. Aucun avoir, aucun remboursement, aucune réémission.
-      Date actuelle : <b>${esc(fmtDate(s.date) || '—')}</b>.${s.date_end ? ' Date sur plusieurs jours : ajuste ensuite la fin dans la fenêtre de la date.' : ''}</p>`,
+      Date actuelle : <b>${esc(fmtDate(s.date) || '—')}</b>.${s.date_end ? ` Date sur plusieurs jours (fin le ${esc(fmtDate(s.date_end))}) : la fin est décalée du même nombre de jours, la durée est gardée.` : ''}</p>`,
     fields: [{k: 'date', label: 'Nouvelle date de représentation', type: 'date'}, {k: 'motif', label: 'Motif du report', type: 'textarea', rows: 2, full: true},
       {k: 'avenant', label: 'Lien de l’avenant de report (peut être ajouté plus tard)', placeholder: 'https://…', full: true}],
     onSave: async v => {
@@ -40,7 +40,8 @@ export async function reporterDate(id, nouvelle = ''){
       if (d === s.date){ toast('La nouvelle date est la même que la date actuelle', true); return false; }
       if (!motif){ toast('Indique le motif du report', true); return false; }
       // agenda Google de l'artiste : même avertissement qu'à l'enregistrement de la fenêtre de la date (poursuite possible)
-      if (!(await calCheckBeforeSave({...s, date: d}, s))) return false;
+      const fin = s.date_end && s.date ? new Date(Date.parse(s.date_end + 'T12:00:00Z') + (Date.parse(d + 'T12:00:00Z') - Date.parse(s.date + 'T12:00:00Z'))).toISOString().slice(0, 10) : s.date_end;
+      if (!(await calCheckBeforeSave({...s, date: d, date_end: fin}, s))) return false;
       const {error} = await sb.rpc('show_reporter', {p_show: s.id, p_date: d, p_motif: motif, p_avenant: av});
       if (error){ toast(error.message, true); return false; }
       await refreshFor('shows', 'id', [s.id]); await refreshFor('show_reports', 'show_id', [s.id]);
@@ -62,7 +63,7 @@ export async function avenantReport(reportId){
 /** Historique des reports (en haut de la date, Production) */
 export function reportsHTML(s){
   const rs = reportsOf(s.id); if (!rs.length) return '';
-  return `<p class="small" data-reports>${rs.map(r => `<span data-report="${r.id}">Reportée du ${esc(fmtDate(r.date_avant) || '—')} au <b>${esc(fmtDate(r.date_apres))}</b>${r.auteur ? ` par ${esc(r.auteur)}` : ''} — ${esc(r.motif)} ·
+  return `<p class="small" data-reports>${rs.map(r => `<span data-report="${r.id}">Reportée du ${esc(fmtDate(r.date_avant) || '—')} au <b>${esc(fmtDate(r.date_apres))}</b>${r.fin_apres ? ` (fin : ${esc(fmtDate(r.fin_avant))} → ${esc(fmtDate(r.fin_apres))})` : ''}${r.auteur ? ` par ${esc(r.auteur)}` : ''} — ${esc(r.motif)} ·
     ${r.avenant_lien ? lien(r.avenant_lien) : `<span class="warn-txt">avenant de report à joindre</span> <button class="btn sm ghost" data-act="reportAvenant" data-id="${r.id}">Joindre…</button>`}</span>`).join('<br>')}</p>`;
 }
 

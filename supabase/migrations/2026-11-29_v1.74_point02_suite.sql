@@ -1,24 +1,29 @@
 -- v1.74 — suite du point 02 : lots L5 (commissions), L6 (indemnité), L7 (report), L8 (coproduction, coréalisation), L9 (avenant
--- d'annulation généré). Décisions d'Anthony du 28/11/2026 et consignes du 29/11/2026 (0 h 32) ; propositions « A » appliquées en
--- attendant ses réponses (CONVENTIONS §6.28 à §6.32, points « à confirmer »).
+-- d'annulation généré). Décisions d'Anthony du 28/11/2026 et du 29/11/2026 (0 h 32, puis 11 h 40) — CONVENTIONS §6.28 à §6.32.
+--  Décisions du 29/11/2026, 11 h 40 : commission saisie librement (montant HT convenu, sans proposition) ; TVA de
+--  l'indemnité au cas par cas ; indemnité comprise dans le total ; report par « Reporter la date… » (plusieurs jours : début et fin
+--  décalés d'autant) ; coréalisation / coproduction sans solde, partage ni reversement ; restitution de commission enregistrée à la main.
 --  L5. Commission d'une date annulée : « à revoir », « non due » ou « maintenue » (montant HT retenu) par « Commission… »
 --      (annulation_commission, motif obligatoire). La ligne de commission non figée (production : aucun versement ; booking : facture
 --      non émise) prend le montant retenu (0 = « ne doit plus être émise ») ; montant d'origine gardé dans la fiche (commission_ligne).
 --      Suivi : production = versé à L'ArtBo face au montant retenu (reste à verser / trop-versé à restituer) ; booking = facture de
 --      commission nette d'avoirs et encaissement face au montant retenu. La clôture exige un écart nul (1 centime).
 --      Booking : le dossier se clôture sur la seule commission (pas d'avenant demandé : L'ArtBo n'est pas partie au contrat).
+--      Production : « Enregistrer une restitution » (commission_restitution) note un trop-versé déjà rendu au compte de l'artiste
+--      (montant, date, compte, référence) ; le versement d'origine reste ; une restitution partielle laisse l'écart ouvert.
 --  L6. Indemnité convenue : ligne distincte « Indemnité d'annulation » (kind autre), comprise dans le montant total dû ; sa TVA est
 --      choisie à chaque fois (traitement fiscal à trancher par Anthony) ; les lignes de cession portent montant dû − indemnité.
 --  L7. « Reporter la date » (show_reporter) : même fiche, nouvelle date, motif, avenant de report (lien, ajoutable plus tard) ;
---      acompte inchangé ; le solde et les boucles suivent la nouvelle date ; historique dans show_reports. Date confirmée ENGAGÉE :
---      son jour ne change que par « Reporter la date » (garde shows_report_guard).
---  L8. Coréalisation : montant dû = minimum garanti retenu, même suivi qu'une cession (part du résultat non émise : ne doit plus être
---      émise). Coproduction : le dossier se clôture quand le résultat de la date est clôturé (positions et reversement réels, règles
---      existantes) et l'avenant signé ; une réouverture du résultat rouvre le dossier.
+--      acompte inchangé ; le solde et les boucles suivent la nouvelle date ; date sur plusieurs jours : fin décalée d'autant ;
+--      historique dans show_reports. Date confirmée ENGAGÉE : son jour ne change que par « Reporter la date » (garde shows_report_guard).
+--  L8. Coréalisation et coproduction : billets remboursés ; ni solde à facturer, ni partage de résultat, ni reversement. Montant dû
+--      d'après l'origine (annulation_du_auto) : nous annulons → 0 (acompte encaissé remboursé) ; l'organisateur annule → acompte facturé
+--      gardé ; décision commune ou autre → montant saisi. Suivi des avoirs et remboursements de la L4, comme une cession.
 --  L9. Avenant d'annulation généré depuis le modèle de Réglages › Contrats (même script Google que les contrats, sans changement) ;
 --      document gardé sur la fiche (annulation_avenant_doc) ; « Avenant signé » reste à cocher avec le lien du document signé.
 -- Aucun avoir, aucun remboursement, aucun document Pennylane créé. Aucune donnée existante modifiée (colonnes ajoutées vides).
--- Nouvelle table : show_reports (journal des reports). Fonction serveur backup-export : ajouter show_reports (à redéployer APRÈS).
+-- Nouvelles tables : show_reports (journal des reports), commission_restitutions (restitutions de commission). Fonction serveur
+-- backup-export : ajouter ces deux tables (à redéployer APRÈS la migration).
 -- Retour arrière : réappliquer les fonctions v1.72 / v1.73 réécrites ici (show_annuler, annulation_corriger, annulation_retablir,
 -- annulation_relance_impaye, annulation_depasse, annulation_appliquer, annulation_suivi, annulation_motifs, reminder_candidates) ;
 -- drop des fonctions et déclencheurs v1.74 ; colonnes et table gardées.
@@ -61,13 +66,13 @@ alter table public.annulations drop constraint if exists annulations_commission_
 alter table public.annulations add constraint annulations_commission_retenue check ((commission = 'maintenue') = (commission_retenue_ht is not null)
   and (commission_retenue_ht is null or (commission_retenue_ht > 0 and commission_retenue_ht < 100000000)));
 alter table public.annulations drop constraint if exists annulations_montant;
--- coréalisation : montant dû (minimum garanti retenu) ; fiche de coréalisation d'avant la v1.74 : sans montant, à compléter par
+-- coréalisation, coproduction : montant dû d'après l'origine (ou saisi) ; fiche d'avant la v1.74 : sans montant, à compléter par
 -- « Corriger l'annulation » (suivi : « montant dû à saisir »)
 alter table public.annulations add constraint annulations_montant check ((regime <> 'cession' or montant_du_ht is not null)
-  and (regime in ('cession', 'corea') or montant_du_ht is null));
+  and (regime in ('cession', 'corea', 'coprod') or montant_du_ht is null));
 alter table public.annulations drop constraint if exists annulations_indemnite;
 alter table public.annulations add constraint annulations_indemnite check ((indemnite_ht is null) = (indemnite_tva is null)
-  and (indemnite_ht is null or (regime in ('cession', 'corea') and indemnite_ht > 0 and indemnite_ht <= montant_du_ht))
+  and (indemnite_ht is null or (regime in ('cession', 'corea', 'coprod') and indemnite_ht > 0 and indemnite_ht <= montant_du_ht))
   and (indemnite_tva is null or (indemnite_tva >= 0 and indemnite_tva <= 100)));
 comment on column public.annulations.commission_retenue_ht is 'v1.74 (L5) : commission L''ArtBo maintenue après annulation (HT) ; vide si à revoir ou non due';
 comment on column public.annulations.commission_ligne is 'v1.74 (L5) : état d''origine de la ligne de commission fixée par « Commission… » (montant, montant du moment, nouveau, état)';
@@ -101,15 +106,23 @@ begin
   if exists (select 1 from public.annulations x where x.show_id = s.id and x.retablie_at is null) then raise exception 'Cette date a déjà une fiche d''annulation'; end if;
   if not public.show_engagee(s.id) then raise exception 'Date non engagée : elle passe en « Annulée » directement, sans fiche'; end if;
   reg := public.annulation_regime(s);
-  -- v1.74 (L8) : coréalisation — montant dû = minimum garanti retenu, même suivi qu'une cession
-  if reg in ('cession', 'corea') and (p_montant is null or p_montant = 'NaN'::numeric or p_montant < 0 or p_montant >= 100000000) then
+  -- v1.74 (L8, décision d'Anthony du 29/11/2026, 11 h 40) : coréalisation et coproduction — billets remboursés ; ni solde à facturer, ni
+  -- partage de résultat, ni reversement. Nous annulons (origine « artiste ») : montant dû 0 (acompte encaissé remboursé) ; l'organisateur
+  -- annule : acompte facturé gardé (montant dû = acompte facturé net) ; décision commune ou autre : montant saisi.
+  -- Même calcul : js/annulation-regles.js montantDuAuto
+  if reg in ('corea', 'coprod') and public.annulation_du_auto(p_show, p_origine) is not null then
+    if p_montant is not null and abs(p_montant - public.annulation_du_auto(p_show, p_origine)) > 0.005 then
+      raise exception 'Montant dû calculé d''après l''origine de l''annulation (% € HT) : ne le saisis pas', public.annulation_du_auto(p_show, p_origine); end if;
+    p_montant := public.annulation_du_auto(p_show, p_origine);
+  end if;
+  if reg in ('cession', 'corea', 'coprod') and (p_montant is null or p_montant = 'NaN'::numeric or p_montant < 0 or p_montant >= 100000000) then
     raise exception 'Montant total dû après annulation à saisir (HT, acompte compris ; 0 = sans frais)'; end if;
-  if reg not in ('cession', 'corea') and p_montant is not null then raise exception 'Pas de montant à saisir pour cette date (calcul hors de ce lot)'; end if;
+  if reg not in ('cession', 'corea', 'coprod') and p_montant is not null then raise exception 'Pas de montant à saisir pour cette date (calcul hors de ce lot)'; end if;
   insert into public.annulations (show_id, regime, montant_du_ht, motif, origine, origine_precision, commission, decide_le, justificatif, statut_avant, initial, created_by)
-  values (s.id, reg, case when reg in ('cession', 'corea') then round(p_montant, 2) end, m, p_origine, op, p_commission, p_decide_le, j, s.status, public.annulation_copie(s.id), auth.jwt() ->> 'email')
+  values (s.id, reg, case when reg in ('cession', 'corea', 'coprod') then round(p_montant, 2) end, m, p_origine, op, p_commission, p_decide_le, j, s.status, public.annulation_copie(s.id), auth.jwt() ->> 'email')
   returning * into a;
   perform set_config('matrice.annulation', 'on', true);
-  if reg in ('cession', 'corea') then res := public.annulation_appliquer(s.id, a.montant_du_ht); end if;
+  if reg in ('cession', 'corea', 'coprod') then res := public.annulation_appliquer(s.id, a.montant_du_ht); end if;
   update public.shows set status = 'Annulée' where id = s.id;
   perform set_config('matrice.annulation', '', true);
   update public.annulations set lignes = coalesce(res -> 'plan', '[]'::jsonb), empreinte = public.annulation_empreinte(s.id) where id = a.id returning * into a;
@@ -128,7 +141,7 @@ declare a public.annulations; n public.annulations; m text := nullif(btrim(p_mot
         j text := nullif(btrim(p_justificatif), ''); res jsonb; gardees jsonb; op text := nullif(btrim(p_origine_precision), '');
 begin
   -- v1.73 (L4) : vérification de la clôture à la fin (annulation_verifier_cloture)
-  -- v1.74 (L5, L6, L8) : coréalisation comme une cession ; l'indemnité garde sa ligne (montant de cession = montant dû − indemnité) ;
+  -- v1.74 (L5, L6, L8) : coréalisation et coproduction avec montant dû ; l'indemnité garde sa ligne (montant de cession = montant dû − indemnité) ;
   -- la commission ne change que par « Commission… » (annulation_commission)
   if not public.is_team() then raise exception 'Accès refusé'; end if;
   -- v1.72.3 : origine et commission corrigibles (vides = inchangées) ; précision : remplacée telle que saisie
@@ -143,13 +156,22 @@ begin
   perform 1 from public.shows where id = a.show_id for update;
   if p_commission is not null and p_commission is distinct from a.commission then
     raise exception 'La commission se change par « Commission… » (fiche d''annulation)'; end if;
-  if a.regime in ('cession', 'corea') and (p_montant is null or p_montant = 'NaN'::numeric or p_montant < 0 or p_montant >= 100000000) then
+  -- v1.74 (L8, décision d'Anthony du 29/11/2026, 11 h 40) : coréalisation et coproduction — billets remboursés ; ni solde à facturer, ni
+  -- partage de résultat, ni reversement. Nous annulons (origine « artiste ») : montant dû 0 (acompte encaissé remboursé) ; l'organisateur
+  -- annule : acompte facturé gardé (montant dû = acompte facturé net) ; décision commune ou autre : montant saisi.
+  -- Même calcul : js/annulation-regles.js montantDuAuto
+  if a.regime in ('corea', 'coprod') and public.annulation_du_auto(a.show_id, coalesce(p_origine, a.origine)) is not null then
+    if p_montant is not null and abs(p_montant - public.annulation_du_auto(a.show_id, coalesce(p_origine, a.origine))) > 0.005 then
+      raise exception 'Montant dû calculé d''après l''origine de l''annulation (% € HT) : ne le saisis pas', public.annulation_du_auto(a.show_id, coalesce(p_origine, a.origine)); end if;
+    p_montant := public.annulation_du_auto(a.show_id, coalesce(p_origine, a.origine));
+  end if;
+  if a.regime in ('cession', 'corea', 'coprod') and (p_montant is null or p_montant = 'NaN'::numeric or p_montant < 0 or p_montant >= 100000000) then
     raise exception 'Montant total dû après annulation à saisir (HT, acompte compris ; 0 = sans frais)'; end if;
-  if a.regime not in ('cession', 'corea') and p_montant is not null then raise exception 'Pas de montant à saisir pour cette date (calcul hors de ce lot)'; end if;
+  if a.regime not in ('cession', 'corea', 'coprod') and p_montant is not null then raise exception 'Pas de montant à saisir pour cette date (calcul hors de ce lot)'; end if;
   if a.indemnite_ht is not null and p_montant < a.indemnite_ht - 0.005 then
     raise exception 'Le montant total dû comprend l''indemnité (% € HT) : il ne peut pas être plus petit (retire d''abord l''indemnité)', a.indemnite_ht; end if;
   perform set_config('matrice.annulation', 'on', true);
-  if a.regime in ('cession', 'corea') then
+  if a.regime in ('cession', 'corea', 'coprod') then
     -- lignes émises depuis l'annulation : gardées telles quelles (leur plan d'origine reste dans la fiche) ; les autres sont recalculées
     select coalesce(jsonb_agg(e), '[]'::jsonb) into gardees from jsonb_array_elements(a.lignes) e
      where exists (select 1 from public.show_payments x where x.id = (e ->> 'payment_id')::uuid and public.payment_is_emitted(x));
@@ -157,9 +179,9 @@ begin
     res := public.annulation_appliquer(a.show_id, round(p_montant - coalesce(a.indemnite_ht, 0), 2));
   end if;
   perform set_config('matrice.annulation', '', true);
-  update public.annulations set montant_du_ht = case when a.regime in ('cession', 'corea') then round(p_montant, 2) end, motif = m, decide_le = p_decide_le, justificatif = j,
+  update public.annulations set montant_du_ht = case when a.regime in ('cession', 'corea', 'coprod') then round(p_montant, 2) end, motif = m, decide_le = p_decide_le, justificatif = j,
     origine = coalesce(p_origine, a.origine), commission = coalesce(p_commission, a.commission), origine_precision = case when p_origine is null then a.origine_precision else op end,
-    lignes = case when a.regime in ('cession', 'corea') then gardees || coalesce(res -> 'plan', '[]'::jsonb) else a.lignes end,
+    lignes = case when a.regime in ('cession', 'corea', 'coprod') then gardees || coalesce(res -> 'plan', '[]'::jsonb) else a.lignes end,
     corrige_at = now(), corrige_par = auth.jwt() ->> 'email'
    where id = a.id returning * into n;
   update public.annulations set empreinte = public.annulation_empreinte(a.show_id) where id = a.id returning * into n;
@@ -208,7 +230,7 @@ end $$;
 create or replace function public.annulation_relance_impaye(p_show uuid) returns boolean
  language sql stable security definer set search_path = public, pg_temp
 as $$
-  -- v1.74 (L8) : coréalisation comme une cession
+  -- v1.74 (L8) : coréalisation et coproduction comme une cession
   select coalesce((
     select (select coalesce(sum(public.annulation_reste_ht(p)), 0) from public.show_payments p
              where p.show_id = p_show and p.hors_calcul is null and p.kind in ('acompte', 'solde', 'autre') and public.payment_is_emitted(p)
@@ -216,34 +238,46 @@ as $$
                and not coalesce(p.amount > 0 and public.avoir_couvert(p.id) > 0 and public.avoir_couvert(p.id) >= p.amount - 0.005, false))
            <= greatest(0, a.montant_du_ht - (select coalesce(sum(public.annulation_encaisse_ht(p)), 0) from public.show_payments p
                                              where p.show_id = p_show and p.hors_calcul is null and p.kind in ('acompte', 'solde', 'autre'))) + 0.01
-      from public.annulations a where a.show_id = p_show and a.retablie_at is null and a.regime in ('cession', 'corea')), false)
+      from public.annulations a where a.show_id = p_show and a.retablie_at is null and a.regime in ('cession', 'corea', 'coprod')), false)
 $$;
 
 create or replace function public.annulation_depasse(p_show uuid) returns boolean
  language sql stable security definer set search_path = public, pg_temp
 as $$
-  -- v1.74 (L8) : coréalisation comme une cession
+  -- v1.74 (L8) : coréalisation et coproduction comme une cession
   select coalesce((
     select (select coalesce(sum(greatest(0, coalesce(public.payment_amount_now(x), 0) - least(public.avoir_couvert(x.id), greatest(0, coalesce(public.payment_amount_now(x), 0))))), 0)
               from public.show_payments x
              where x.show_id = p_show and x.hors_calcul is null and x.kind in ('acompte', 'solde', 'autre') and public.payment_is_emitted(x))
            > a.montant_du_ht + 0.005
-      from public.annulations a where a.show_id = p_show and a.retablie_at is null and a.regime in ('cession', 'corea')), false)
+      from public.annulations a where a.show_id = p_show and a.retablie_at is null and a.regime in ('cession', 'corea', 'coprod')), false)
 $$;
+
+-- ─── L8 : montant dû d'une coréalisation / coproduction annulée, d'après l'origine (même calcul : montantDuAuto) ─────────────
+create or replace function public.annulation_du_auto(p_show uuid, p_origine text) returns numeric
+ language sql stable security definer set search_path = public, pg_temp
+as $$
+  -- v1.74 (L8) : nous annulons (artiste) → 0 ; l'organisateur annule → acompte facturé net d'avoirs ; sinon : montant saisi (null)
+  select case p_origine when 'artiste' then 0::numeric
+    when 'organisateur' then round(coalesce((select sum(greatest(0, coalesce(public.payment_amount_now(x), 0)
+      - least(public.avoir_couvert(x.id), greatest(0, coalesce(public.payment_amount_now(x), 0)))))
+      from public.show_payments x where x.show_id = p_show and x.hors_calcul is null and x.kind = 'acompte' and public.payment_is_emitted(x)), 0), 2) end
+$$;
+revoke all on function public.annulation_du_auto(uuid, text) from public, anon, authenticated;
 
 -- ─── suivi des régularisations (même calcul : js/annulation-regles.js suiviRegularisation, suiviCommission) ─────────────────
 create or replace function public.annulation_suivi(p_show uuid) returns jsonb
  language plpgsql stable security definer set search_path = public, pg_temp
 as $$
--- v1.74 (L5, L6, L8) : commission (cible = 0 si non due, montant retenu si maintenue ; production : versé, booking : facturé net et
--- encaissé), coréalisation comme une cession (minimum garanti retenu), booking (commission seule, sans avenant), coproduction
--- (résultat de la date clôturé + avenant) ; l'indemnité (L6) est une ligne de la date, comptée comme les autres
+-- v1.74 (L5, L6, L8) : commission (cible = 0 si non due, montant retenu si maintenue ; production : versé moins restitué, booking :
+-- facturé net et encaissé), coréalisation et coproduction comme une cession (montant dû d'après l'origine ; ni solde, ni partage,
+-- ni reversement), booking (commission seule, sans avenant) ; l'indemnité (L6) est une ligne de la date, comptée comme les autres
 declare a public.annulations; s public.shows; p public.show_payments; c public.show_payments;
         tva numeric; uni boolean := true; brut numeric := 0; avo numeric := 0; enc_ht numeric := 0; enc_ttc numeric := 0; remb_fait numeric := 0;
         remb_afaire numeric := 0; emise boolean := false; m numeric; du numeric; du_ttc numeric; net numeric; arat int;
         r_fact numeric; r_avoir numeric; att_ht numeric; att_ttc numeric; remb_ht numeric; remb_ttc numeric;
         bl jsonb := '[]'::jsonb; dispense boolean; tol constant numeric := 0.01;
-        com jsonb; cible numeric; c_net numeric; c_enc numeric; c_verse numeric; c_tva numeric; booking boolean;
+        com jsonb; cible numeric; c_net numeric; c_enc numeric; c_verse numeric; c_rest numeric; c_tva numeric; booking boolean;
 begin
   select * into a from public.annulations x where x.show_id = p_show and x.retablie_at is null;
   if not found then return null; end if;
@@ -265,19 +299,17 @@ begin
       c_verse := round(coalesce((select sum(t.amount) from public.commission_transfers t where t.payment_id = c.id), 0)
         + case when c.paid_at is not null and not exists (select 1 from public.commission_transfers t where t.payment_id = c.id)
                then coalesce(public.payment_amount_now(c), 0) else 0 end, 2);
+      -- restitutions enregistrées (non annulées) : réduisent l'écart, le versement d'origine reste
+      c_rest := round(coalesce((select sum(r.montant) from public.commission_restitutions r where r.payment_id = c.id and r.annule_at is null), 0), 2);
+      c_verse := round(c_verse - c_rest, 2);
     end if;
-    com := jsonb_build_object('statut', a.commission, 'cible', cible, 'facture_net_ht', c_net, 'encaisse_ht', c_enc, 'verse', c_verse);
+    com := jsonb_build_object('statut', a.commission, 'cible', cible, 'facture_net_ht', c_net, 'encaisse_ht', c_enc, 'verse', c_verse, 'restitue', c_rest);
     if cible is null or (booking and (abs(cible - c_net) > tol or abs(cible - c_enc) > tol)) or (not booking and abs(cible - c_verse) > tol) then
       bl := bl || jsonb_build_object('code', 'commission');
     end if;
   end if;
   if booking then
     return jsonb_build_object('cession', false, 'regime', a.regime, 'commission', com, 'blocages', bl, 'pret', jsonb_array_length(bl) = 0);
-  end if;
-  if a.regime = 'coprod' then
-    if s.result_closed_at is null then bl := bl || jsonb_build_object('code', 'resultat'); end if;
-    if not (a.avenant_signe and nullif(btrim(a.avenant_lien), '') is not null) then bl := bl || jsonb_build_object('code', 'avenant'); end if;
-    return jsonb_build_object('cession', false, 'regime', a.regime, 'resultat_cloture', s.result_closed_at is not null, 'blocages', bl, 'pret', jsonb_array_length(bl) = 0);
   end if;
   if a.montant_du_ht is null then
     return jsonb_build_object('cession', false, 'regime', a.regime, 'pret', false, 'blocages', bl || jsonb_build_object('code', 'regime'));
@@ -323,12 +355,11 @@ revoke all on function public.annulation_suivi(uuid) from public, anon, authenti
 create or replace function public.annulation_motifs(v jsonb) returns text
  language sql immutable set search_path = public, pg_temp
 as $$
-  -- v1.74 (L5, L8) : commission à régulariser ; résultat de la coproduction à clôturer
+  -- v1.74 (L5) : commission à régulariser
   select string_agg(case b ->> 'code' when 'regime' then 'montant dû à saisir'
     when 'facturation' then 'reste à facturer' when 'avoir' then 'avoir à émettre' when 'encaissement' then 'reste à encaisser'
     when 'remboursement' then 'reste à rembourser' when 'a_rattacher' then 'avoir importé à rattacher sur la date'
-    when 'avenant' then 'avenant signé à renseigner' when 'commission' then 'commission à revoir ou à régulariser'
-    when 'resultat' then 'résultat de la coproduction à clôturer (positions et reversement)' else b ->> 'code' end, ' ; ')
+    when 'avenant' then 'avenant signé à renseigner' when 'commission' then 'commission à revoir ou à régulariser' else b ->> 'code' end, ' ; ')
   from jsonb_array_elements(coalesce(v -> 'blocages', '[]'::jsonb)) b
 $$;
 revoke all on function public.annulation_motifs(jsonb) from public, anon, authenticated;
@@ -434,7 +465,7 @@ begin
   if m is null or length(m) > 1000 then raise exception 'Motif obligatoire (1 000 caractères au plus)'; end if;
   select * into a from public.annulations where id = p_id and retablie_at is null for update;
   if not found then raise exception 'Fiche d''annulation introuvable ou rétablie'; end if;
-  if a.regime not in ('cession', 'corea') then raise exception 'Indemnité : seulement pour une cession ou une coréalisation (montant total dû)'; end if;
+  if a.regime not in ('cession', 'corea', 'coprod') or a.montant_du_ht is null then raise exception 'Indemnité : seulement sur une date avec un montant total dû (cession, coréalisation, coproduction)'; end if;
   perform 1 from public.shows where id = a.show_id for update;
   if ht is not null and (p_ht = 'NaN'::numeric or ht <= 0 or ht >= 100000000) then raise exception 'Montant de l''indemnité : plus de 0 € HT'; end if;
   if ht is not null and ht > a.montant_du_ht + 0.005 then
@@ -473,7 +504,8 @@ begin
 end $$;
 
 -- ─── L7 : report d'une date (décision d'Anthony du 28/11/2026, 14 h 31 ; règle : point-02/L7_report_regle.md) ──────────────
--- Même fiche ; nouvelle date de représentation ; avenant de report joint (lien, ajoutable plus tard) ; acompte inchangé (son
+-- Même fiche ; nouvelle date de représentation (plusieurs jours : fin décalée du même nombre de jours, durée gardée — décision du
+-- 29/11/2026, 11 h 40) ; avenant de report joint (lien, ajoutable plus tard) ; acompte inchangé (son
 -- échéance ne dépend pas du jour du concert) ; seule la date prévue de facturation du solde suit la nouvelle date (J-7, calculée) ;
 -- montants et conditions identiques ; aucun avoir, aucun remboursement, aucune réémission. Historique : show_reports.
 create table if not exists public.show_reports (
@@ -481,6 +513,8 @@ create table if not exists public.show_reports (
   show_id uuid not null references public.shows(id) on delete restrict,
   date_avant date,
   date_apres date not null,
+  fin_avant date,   -- date sur plusieurs jours : fin avant / après (décalée du même nombre de jours)
+  fin_apres date,
   motif text not null check (btrim(motif) <> '' and length(motif) <= 1000),
   avenant_lien text check (avenant_lien is null or length(avenant_lien) <= 1000),
   avenant_at timestamptz,
@@ -502,7 +536,7 @@ do $$ begin
 end $$;
 
 -- date confirmée ENGAGÉE (contrat signé, facture émise, encaissement, commission versée, dépense engagée) : son jour ne change que
--- par « Reporter la date » (proposition A du 29/11/2026, à confirmer) — même règle : js/forms.js (reportRequis)
+-- par « Reporter la date » (décision d'Anthony du 29/11/2026, 11 h 40) — même règle : js/report.js (reportRequis)
 create or replace function public.shows_report_guard() returns trigger
  language plpgsql security definer set search_path = public, pg_temp
 as $$
@@ -535,10 +569,12 @@ begin
     raise exception 'Seule une date confirmée se reporte (date annulée : voir sa fiche d''annulation)'; end if;
   if p_date is not distinct from s.date then raise exception 'La nouvelle date est la même que la date actuelle'; end if;
   perform set_config('matrice.report', 'on', true);
-  update public.shows set date = p_date where id = s.id;
+  update public.shows set date = p_date, date_end = case when s.date_end is not null and s.date is not null then s.date_end + (p_date - s.date) else s.date_end end
+   where id = s.id;
   perform set_config('matrice.report', '', true);
-  insert into public.show_reports (show_id, date_avant, date_apres, motif, avenant_lien, avenant_at, auteur)
-  values (s.id, s.date, p_date, m, l, case when l is not null then now() end, auth.jwt() ->> 'email') returning * into r;
+  insert into public.show_reports (show_id, date_avant, date_apres, fin_avant, fin_apres, motif, avenant_lien, avenant_at, auteur)
+  values (s.id, s.date, p_date, s.date_end, (select x.date_end from public.shows x where x.id = s.id), m, l, case when l is not null then now() end, auth.jwt() ->> 'email')
+  returning * into r;
   return r;
 end $$;
 
@@ -590,20 +626,87 @@ do $$ declare f text; begin
   end loop;
 end $$;
 
--- ─── L8 : coproduction — résultat rouvert → dossier d'annulation rouvert (cause dans l'historique) ──────────────────────────
-create or replace function public.annulation_resultat_trg() returns trigger
+-- ─── L5 : restitution d'une commission versée en trop (production) — décision d'Anthony du 29/11/2026, 11 h 40 ──────────────
+-- Action manuelle « Enregistrer une restitution » : mouvement DÉJÀ effectué (montant, date, compte, référence), aucun virement
+-- automatique ; le versement d'origine reste (commission_transfers inchangé) ; l'écart restant diminue ; une restitution partielle
+-- laisse l'écart ouvert. Une saisie erronée s'annule avec un motif (jamais effacée). Même calcul : js/annulation-regles.js suiviCommission.
+create table if not exists public.commission_restitutions (
+  id uuid primary key default gen_random_uuid(),
+  show_id uuid not null references public.shows(id) on delete restrict,
+  payment_id uuid not null references public.show_payments(id) on delete restrict,
+  montant numeric(12,2) not null check (montant > 0 and montant < 100000000),
+  date date not null,
+  compte text not null check (compte in ('compte', 'artbo', 'artiste', 'autre')),   -- mêmes valeurs que reglements.compte (§6.6)
+  reference text not null check (btrim(reference) <> '' and length(reference) <= 200),
+  auteur text,
+  created_at timestamptz not null default now(),
+  annule_at timestamptz,
+  annule_par text,
+  annule_motif text check (annule_motif is null or length(annule_motif) <= 1000),
+  check ((annule_at is null) = (annule_motif is null))
+);
+create index if not exists commission_restitutions_payment on public.commission_restitutions (payment_id);
+comment on table public.commission_restitutions is 'v1.74 (L5) : restitutions de commission versée en trop (date annulée, production) ; mouvements déjà faits, jamais effacés';
+alter table public.commission_restitutions enable row level security;
+drop policy if exists team_read on public.commission_restitutions;
+create policy team_read on public.commission_restitutions for select to authenticated using (public.is_team());
+revoke all on public.commission_restitutions from anon;
+revoke insert, update, delete on public.commission_restitutions from authenticated;
+do $$ begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'commission_restitutions') then
+    alter publication supabase_realtime add table public.commission_restitutions;
+  end if;
+end $$;
+
+create or replace function public.commission_restitution(p_show uuid, p_montant numeric, p_date date, p_compte text, p_reference text) returns public.commission_restitutions
  language plpgsql security definer set search_path = public, pg_temp
 as $$
--- v1.74 (L8)
+-- v1.74 (L5)
+declare a public.annulations; v jsonb; reste numeric; r public.commission_restitutions; c public.show_payments; ref text := nullif(btrim(p_reference), '');
 begin
-  if old.result_closed_at is not null and new.result_closed_at is null then
-    perform public.annulation_verifier_cloture(new.id, 'Résultat de la date rouvert');
-  end if;
-  return null;
+  if not public.is_team() then raise exception 'Accès refusé'; end if;
+  if p_montant is null or p_montant = 'NaN'::numeric or p_montant <= 0 or p_montant >= 100000000 then raise exception 'Montant restitué : plus de 0 €'; end if;
+  if p_date is null then raise exception 'Date de la restitution obligatoire'; end if;
+  if coalesce(p_compte, '') not in ('compte', 'artbo', 'artiste', 'autre') then raise exception 'Compte de départ obligatoire'; end if;
+  if ref is null or length(ref) > 200 then raise exception 'Référence du virement obligatoire (200 caractères au plus)'; end if;
+  select * into a from public.annulations where show_id = p_show and retablie_at is null for update;
+  if not found then raise exception 'Date sans fiche d''annulation : rien à restituer'; end if;
+  if a.regime in ('booking', 'coprod') then raise exception 'Restitution : seulement pour une commission versée en production (booking : remboursement de la facture de commission)'; end if;
+  select * into c from public.show_payments x where x.show_id = p_show and x.hors_calcul is null and x.kind = 'artbo' order by x.sort nulls last, x.id limit 1;
+  if not found then raise exception 'Aucune ligne de commission sur cette date'; end if;
+  v := public.annulation_suivi(p_show) -> 'commission';
+  if v ->> 'cible' is null then raise exception 'Commission à revoir : décide d''abord « non due » ou « maintenue »'; end if;
+  reste := round((v ->> 'verse')::numeric - (v ->> 'cible')::numeric, 2);
+  if reste <= 0.005 then raise exception 'Aucun trop-versé à restituer sur cette date'; end if;
+  if round(p_montant, 2) > reste + 0.005 then raise exception 'Restitution plus grande que le trop-versé restant (% €)', reste; end if;
+  insert into public.commission_restitutions (show_id, payment_id, montant, date, compte, reference, auteur)
+  values (p_show, c.id, round(p_montant, 2), p_date, p_compte, ref, auth.jwt() ->> 'email') returning * into r;
+  return r;
 end $$;
-revoke all on function public.annulation_resultat_trg() from public, anon, authenticated;
-drop trigger if exists annulation_resultat on public.shows;
-create trigger annulation_resultat after update of result_closed_at on public.shows for each row execute function public.annulation_resultat_trg();
+
+create or replace function public.commission_restitution_annuler(p_id uuid, p_motif text) returns public.commission_restitutions
+ language plpgsql security definer set search_path = public, pg_temp
+as $$
+-- v1.74 (L5) : saisie erronée annulée avec un motif (jamais effacée) ; un dossier régularisé qui retrouve un écart est rouvert
+declare r public.commission_restitutions; m text := nullif(btrim(p_motif), '');
+begin
+  if not public.is_team() then raise exception 'Accès refusé'; end if;
+  if m is null or length(m) > 1000 then raise exception 'Motif obligatoire (1 000 caractères au plus)'; end if;
+  select * into r from public.commission_restitutions where id = p_id for update;
+  if not found then raise exception 'Restitution introuvable'; end if;
+  if r.annule_at is not null then raise exception 'Restitution déjà annulée'; end if;
+  update public.commission_restitutions set annule_at = now(), annule_par = auth.jwt() ->> 'email', annule_motif = m where id = r.id returning * into r;
+  perform public.annulation_verifier_cloture(r.show_id, 'Restitution de commission annulée');
+  return r;
+end $$;
+
+do $$ declare f text; begin
+  foreach f in array array['public.commission_restitution(uuid, numeric, date, text, text)', 'public.commission_restitution_annuler(uuid, text)'] loop
+    execute format('revoke all on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+end $$;
 
 -- reminder_candidates : v1.73 + coréalisation (L8) — v1.74 (L8)
 create or replace function public.reminder_candidates(p_show uuid default null, p_all boolean default false)
@@ -611,17 +714,17 @@ create or replace function public.reminder_candidates(p_show uuid default null, 
  language sql stable security definer set search_path to 'public'
 as $function$
   with s as (
-    -- v1.74 (L8) : coréalisation annulée (montant dû = minimum garanti retenu) : mêmes rappels qu'une cession
+    -- v1.74 (L8) : coréalisation et coproduction annulées (montant dû d'après l'origine) : mêmes rappels qu'une cession
     -- v1.73 (L4) : rappels « Avoir à émettre » et « Remboursement à faire » (annulation_suivi)
     -- v1.72 (L3) : date annulée avec une fiche d'annulation (décisions du 28/11/2026, 12 h 08, 13 h 25 et 14 h 31), cession seulement :
     -- « Facture à faire » dès le jour de l'annulation pour chaque ligne recalculée non émise de montant positif (annulation_facture) ; « Facture à envoyer » tant que le facturé net ne dépasse pas
     -- le montant retenu (envoi_ok, annulation_depasse) ; impayé seulement si le montant réclamé ne dépasse pas ce qui reste dû
     -- (impaye_ok, annulation_relance_impaye) ; rien d'autre (lignes « ne doit plus être émise » exclues : f) — même règle : js/reminders.js
-    select an.id is not null annule, (an.id is not null and an.regime in ('cession', 'corea') and public.annulation_relance_impaye(sh.id)) impaye_ok,
-      (an.id is not null and an.regime in ('cession', 'corea') and not public.annulation_depasse(sh.id)) envoi_ok,
+    select an.id is not null annule, (an.id is not null and an.regime in ('cession', 'corea', 'coprod') and public.annulation_relance_impaye(sh.id)) impaye_ok,
+      (an.id is not null and an.regime in ('cession', 'corea', 'coprod') and not public.annulation_depasse(sh.id)) envoi_ok,
       an.regime an_regime, (an.created_at at time zone 'Europe/Paris')::date annul_le,   -- v1.72.3 : jour de l'annulation (Paris)
       -- v1.73 (L4) : suivi des régularisations (avoir à émettre, remboursement à faire) — même calcul : js/annulation-regles.js
-      case when an.regime in ('cession', 'corea') then public.annulation_suivi(sh.id) end suivi,
+      case when an.regime in ('cession', 'corea', 'coprod') then public.annulation_suivi(sh.id) end suivi,
       sh.id, sh.date, sh.venue, sh.city, coalesce(sh.prod_mode,'production') mode, coalesce(pr.name,'') proj,
       -- rappels administratifs (étapes, boucles, factures à faire, partenaire) : dates passées de plus de 120 jours exclues ;
       -- factures (à envoyer, impayées) et commission à virer : sans limite de durée (Q13, décision du 27/10)
@@ -686,7 +789,7 @@ as $function$
       -- (relecture v1.69, B1) — même règle : js/calc.js soldeeParAvoir
       coalesce(x.amount > 0 and public.avoir_couvert(x.id) > 0 and public.avoir_couvert(x.id) >= x.amount - 0.005, false) soldee,
       -- v1.72.3 : ligne recalculée d'une date annulée (cession), encore à émettre avec un montant positif
-      (d.an_regime in ('cession', 'corea') and x.annulation = 'recalculee' and not public.payment_is_emitted(x) and coalesce(public.payment_amount_now(x), 0) > 0.005) annul_a_faire,
+      (d.an_regime in ('cession', 'corea', 'coprod') and x.annulation = 'recalculee' and not public.payment_is_emitted(x) and coalesce(public.payment_amount_now(x), 0) > 0.005) annul_a_faire,
       d.annul_le
     from show_payments x join d on d.id = x.show_id
     where x.hors_calcul is null and ((d.mode <> 'booking' and x.kind in ('acompte', 'solde', 'autre')) or (d.mode = 'booking' and x.kind = 'artbo'))

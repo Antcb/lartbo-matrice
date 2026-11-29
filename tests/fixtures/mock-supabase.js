@@ -401,7 +401,12 @@
       const regime = s => (s.prod_mode || 'production') === 'booking' ? 'booking' : s.contract_type === 'Co-Production' ? 'coprod' : s.contract_type === 'Co-Réalisation' ? 'corea' : 'cession';
       // v1.74 (L6) : la ligne d'indemnité de la fiche active n'est ni comptée ni recalculée (annulation_appliquer)
       const indDe = sid => ((D().annulations || []).find(a => a.show_id === sid && !a.retablie_at) || {}).indemnite_payment_id || null;
-      const avecMontant = r => r === 'cession' || r === 'corea';
+      const avecMontant = r => r === 'cession' || r === 'corea' || r === 'coprod';
+      // v1.74 (L8) : coréalisation / coproduction — montant dû d'après l'origine (annulation_du_auto)
+      const duAuto = (sid, reg, origine) => !['corea', 'coprod'].includes(reg) ? null : origine === 'artiste' ? 0
+        : origine === 'organisateur' ? c2(lignes(sid).filter(p => p.kind === 'acompte' && emise(p)).reduce((t, p) => t + Math.max(0, montant(p) - Math.min(avoirHt(p), Math.max(0, montant(p)))), 0)) : null;
+      const auto = (sid, reg, origine, m) => { const a = duAuto(sid, reg, origine); if (a == null) return m;
+        if (m != null && Math.abs(Number(m) - a) > 0.005) err(`Montant dû calculé d'après l'origine de l'annulation (${a} € HT) : ne le saisis pas`); return a; };
       const appliquer = (sid, du) => {
         const ind = indDe(sid), ls = lignes(sid).filter(p => p.id !== ind), fact = c2(ls.filter(emise).reduce((x, p) => x + Math.max(0, montant(p) - Math.min(avoirHt(p), Math.max(0, montant(p)))), 0));
         const reste = Math.max(0, c2(du - fact)), non = ls.filter(p => !emise(p)).sort((a, b) => (a.sort || 0) - (b.sort || 0) || String(a.id).localeCompare(String(b.id)));
@@ -433,7 +438,7 @@
           if (['Annulée', 'Sans Suite'].includes(s.status)) err(`Date déjà en « ${s.status} »`);
           if ((D().annulations || []).some(a => a.show_id === s.id && !a.retablie_at)) err('Cette date a déjà une fiche d\'annulation');
           if (!engagee(s)) err('Date non engagée : elle passe en « Annulée » directement, sans fiche');
-          const reg = regime(s), v = champs(reg, p_montant, p_motif, p_decide_le, p_justificatif);
+          const reg = regime(s), v = champs(reg, auto(s.id, reg, p_origine, p_montant), p_motif, p_decide_le, p_justificatif);
           const initial = { show: { status: s.status, fee_ht: s.fee_ht, vat_rate: s.vat_rate ?? null, contract_type: s.contract_type ?? null, contract_signed: s.contract_signed ?? null, artbo_pct: s.artbo_pct ?? null },
             lignes: (D().show_payments || []).filter(p => p.show_id === s.id).map(p => ({ id: p.id, kind: p.kind, label: p.label, montant_ht: c2(montant(p)), emise: emise(p), invoice_number: p.invoice_number ?? null, paid_at: p.paid_at ?? null })) };
           const a = { id: 'an-' + Math.random().toString(36).slice(2, 10), show_id: s.id, regime: reg, ...v, origine: p_origine, origine_precision: t(p_origine_precision) || null, commission: p_commission,
@@ -447,7 +452,7 @@
           const mc = t(p_motif_correction); if (!mc) err('Motif de la correction obligatoire (1 000 caractères au plus)');
           const a = (D().annulations || []).find(x => x.id === p_id && !x.retablie_at) || err('Fiche d\'annulation introuvable ou rétablie');
           if (p_commission != null && p_commission !== a.commission) err('La commission se change par « Commission… » (fiche d\'annulation)');
-          const v = champs(a.regime, p_montant, p_motif, p_decide_le, p_justificatif), avant = { montant_du_ht: a.montant_du_ht, motif: a.motif, origine: a.origine, commission: a.commission };
+          const v = champs(a.regime, auto(a.show_id, a.regime, p_origine ?? a.origine, p_montant), p_motif, p_decide_le, p_justificatif), avant = { montant_du_ht: a.montant_du_ht, motif: a.motif, origine: a.origine, commission: a.commission };
           if (a.indemnite_ht != null && v.montant_du_ht < Number(a.indemnite_ht) - 0.005) err(`Le montant total dû comprend l'indemnité (${a.indemnite_ht} € HT) : il ne peut pas être plus petit (retire d'abord l'indemnité)`);
           if (avecMontant(a.regime)) { const gardees = (a.lignes || []).filter(l => emise((D().show_payments || []).find(p => p.id === l.payment_id) || {})); defaire(a); a.lignes = [...gardees, ...appliquer(a.show_id, c2(v.montant_du_ht - (Number(a.indemnite_ht) || 0)))]; }
           Object.assign(a, v, { corrige_at: now(), corrige_par: USER, origine: p_origine ?? a.origine, commission: p_commission ?? a.commission,
@@ -494,7 +499,7 @@
         annulation_indemnite: ({ p_id, p_ht = null, p_tva = null, p_motif }) => {
           const m = t(p_motif); if (!m || m.length > 1000) err('Motif obligatoire (1 000 caractères au plus)');
           const a = (D().annulations || []).find(x => x.id === p_id && !x.retablie_at) || err('Fiche d\'annulation introuvable ou rétablie');
-          if (!avecMontant(a.regime)) err('Indemnité : seulement pour une cession ou une coréalisation (montant total dû)');
+          if (!avecMontant(a.regime) || a.montant_du_ht == null) err('Indemnité : seulement sur une date avec un montant total dû (cession, coréalisation, coproduction)');
           const ht = p_ht == null ? null : c2(p_ht);
           if (ht != null && !(ht > 0)) err('Montant de l\'indemnité : plus de 0 € HT');
           if (ht != null && ht > Number(a.montant_du_ht) + 0.005) err(`L'indemnité fait partie du montant total dû (${a.montant_du_ht} € HT) : elle ne peut pas le dépasser (corrige d'abord le montant dû)`);
@@ -528,7 +533,34 @@
           if (p_date === s.date) err('La nouvelle date est la même que la date actuelle');
           const r = { id: 'rep-' + Math.random().toString(36).slice(2, 10), show_id: s.id, date_avant: s.date ?? null, date_apres: p_date, motif: m, avenant_lien: t(p_avenant) || null,
             avenant_at: t(p_avenant) ? now() : null, auteur: USER, at: now() };
-          s.date = p_date; (D().show_reports ||= []).push(r); return r;
+          const fin = s.date_end && s.date ? new Date(Date.parse(s.date_end + 'T12:00:00Z') + (Date.parse(p_date + 'T12:00:00Z') - Date.parse(s.date + 'T12:00:00Z'))).toISOString().slice(0, 10) : s.date_end ?? null;
+          Object.assign(r, { fin_avant: s.date_end ?? null, fin_apres: s.date_end ? fin : null }); s.date = p_date; s.date_end = fin; (D().show_reports ||= []).push(r); return r;
+        },
+        // v1.74 (L5) : restitution de commission versée en trop (production) — mêmes contrôles que la fonction SQL
+        commission_restitution: ({ p_show, p_montant, p_date, p_compte, p_reference }) => {
+          if (!(Number(p_montant) > 0)) err('Montant restitué : plus de 0 €');
+          if (!p_date) err('Date de la restitution obligatoire');
+          if (!['compte', 'artbo', 'artiste', 'autre'].includes(p_compte)) err('Compte de départ obligatoire');
+          if (!t(p_reference)) err('Référence du virement obligatoire (200 caractères au plus)');
+          const a = (D().annulations || []).find(x => x.show_id === p_show && !x.retablie_at) || err('Date sans fiche d\'annulation : rien à restituer');
+          if (['booking', 'coprod'].includes(a.regime)) err('Restitution : seulement pour une commission versée en production (booking : remboursement de la facture de commission)');
+          const c = (D().show_payments || []).filter(p => p.show_id === p_show && p.hors_calcul == null && p.kind === 'artbo').sort((x, y) => (x.sort || 0) - (y.sort || 0))[0] || err('Aucune ligne de commission sur cette date');
+          const cible = a.commission === 'non_due' ? 0 : a.commission === 'maintenue' ? Number(a.commission_retenue_ht) : null;
+          if (cible == null) err('Commission à revoir : décide d\'abord « non due » ou « maintenue »');
+          const tr = (D().commission_transfers || []).filter(x => x.payment_id === c.id), verse = tr.length ? tr.reduce((x, y) => x + Number(y.amount), 0) : c.paid_at ? montant(c) : 0;
+          const rest = (D().commission_restitutions || []).filter(r => r.payment_id === c.id && !r.annule_at).reduce((x, r) => x + Number(r.montant), 0);
+          const reste = c2(verse - rest - cible);
+          if (reste <= 0.005) err('Aucun trop-versé à restituer sur cette date');
+          if (c2(p_montant) > reste + 0.005) err(`Restitution plus grande que le trop-versé restant (${reste} €)`);
+          const r = { id: 'rest-' + Math.random().toString(36).slice(2, 10), show_id: p_show, payment_id: c.id, montant: c2(p_montant), date: p_date, compte: p_compte, reference: t(p_reference),
+            auteur: USER, created_at: now(), annule_at: null, annule_par: null, annule_motif: null };
+          (D().commission_restitutions ||= []).push(r); return r;
+        },
+        commission_restitution_annuler: ({ p_id, p_motif }) => {
+          if (!t(p_motif)) err('Motif obligatoire (1 000 caractères au plus)');
+          const r = (D().commission_restitutions || []).find(x => x.id === p_id) || err('Restitution introuvable');
+          if (r.annule_at) err('Restitution déjà annulée');
+          Object.assign(r, { annule_at: now(), annule_par: USER, annule_motif: t(p_motif) }); return r;
         },
         show_report_avenant: ({ p_report, p_lien }) => {
           if (!t(p_lien)) err('Lien de l\'avenant de report obligatoire (1 000 caractères au plus)');

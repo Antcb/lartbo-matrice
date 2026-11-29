@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.74.2 — 29/11/2026
+- Point 02, décisions du 29/11 : coréalisation et coproduction annulées sans solde, partage ni reversement (montant dû d'après l'origine), restitution de commission enregistrée à la main, report sur plusieurs jours (durée gardée)
+
+
 ## 1.74.1 — 29/11/2026
 - Avenant d'annulation : espace des montants converti comme dans les contrats (alerte CodeQL)
 
