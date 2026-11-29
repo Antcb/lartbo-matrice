@@ -14,6 +14,10 @@ import { r2 } from './utils.js';
 export const regimeAnnulation = s => (s?.prod_mode || 'production') === 'booking' ? 'booking'
   : s?.contract_type === 'Co-Production' ? 'coprod' : s?.contract_type === 'Co-Réalisation' ? 'corea' : 'cession';
 export const REGIME_LABEL = {cession: 'Cession', booking: 'Booking (commission seule)', coprod: 'Coproduction', corea: 'Coréalisation'};
+/** (v1.74, L8) Régimes avec un montant total dû : cession, et coréalisation (minimum garanti retenu) — même règle : base (annulations_montant) */
+export const avecMontant = r => r === 'cession' || r === 'corea';
+/** (v1.74, L6) Libellé de la ligne d'indemnité (base : annulation_indemnite) */
+export const INDEMNITE_LABEL = 'Indemnité d’annulation';
 
 /**
  * Plan d'annulation d'une cession. lignes : [{id, kind (acompte | solde | autre), sort, emise, montant (HT du moment), avoir (HT couvert)}].
@@ -44,7 +48,30 @@ export function relanceImpaye({regime, du, encaisseHt, reclameHt}){
  *  le sens des paiements (saisis à part : montant dû, commission). Même liste côté base : annulations.origine */
 export const ORIGINE_LABEL = {artiste: 'L’artiste', organisateur: 'L’organisateur', commun: 'Décision commune', autre: 'Autre'};
 /** Commission L'ArtBo convenue : à revoir (traitement en L5) ou non due — annulations.commission */
-export const COMMISSION_LABEL = {a_revoir: 'À revoir (lot suivant)', non_due: 'Non due'};
+export const COMMISSION_LABEL = {a_revoir: 'À revoir', non_due: 'Non due', maintenue: 'Maintenue (montant retenu)'};
+
+/**
+ * (v1.74, L5) Commission L'ArtBo d'une date annulée : ce qui est retenu face à ce qui est fait. Même calcul côté base : annulation_suivi.
+ *  - cible : 0 si non due, montant HT retenu si maintenue, null si à revoir (bloque) ;
+ *  - production : versé à L'ArtBo (versements, ou commission marquée versée sans détail) → reste à verser / trop-versé à restituer ;
+ *  - booking : facture de commission nette d'avoirs (émise) → reste à facturer / avoir à émettre ; encaissé → reste à encaisser /
+ *    à rembourser à l'artiste. Écart toléré : 1 centime. Ligne non figée : elle porte déjà le montant retenu (annulation_commission).
+ */
+export function suiviCommission({mode, statut, retenue, factureNetHt = 0, encaisseHt = 0, verse = 0}){
+  const cible = statut === 'non_due' ? 0 : statut === 'maintenue' ? r2(retenue) : null;
+  if (cible == null) return {cible, ecarts: [], bloque: true, motif: 'Commission à revoir : indique « non due » ou « maintenue » (montant)'};
+  // écarts : {k, montant} — affichés par l'application avec eur2 (js/annulation.js), motif en clair pour l'historique et les essais
+  const ecarts = [], ecart = (k, v) => { if (v > TOLERANCE) ecarts.push({k, montant: r2(v)}); };
+  const out = {cible};
+  if (mode === 'booking'){
+    out.factureNetHt = r2(factureNetHt); out.encaisseHt = r2(encaisseHt);
+    ecart('facturer', cible - out.factureNetHt); ecart('avoir', out.factureNetHt - cible); ecart('encaisser', cible - out.encaisseHt); ecart('rembourser', out.encaisseHt - cible);
+  } else { out.verse = r2(verse); ecart('verser', cible - out.verse); ecart('restituer', out.verse - cible); }
+  return {...out, ecarts, bloque: ecarts.length > 0, motif: ecarts.length ? 'Commission : ' + ecarts.map(e => `${ECART_COMMISSION[e.k]} ${e.montant.toFixed(2)} €`).join(' ; ') : ''};
+}
+/** (v1.74, L5) Libellés des écarts de commission (application : montant formaté par eur2) */
+export const ECART_COMMISSION = {facturer: 'facture de commission à émettre :', avoir: 'avoir de commission à émettre :', encaisser: 'à encaisser :',
+  rembourser: 'à rembourser à l’artiste :', verser: 'à verser à L’ArtBo :', restituer: 'versé en trop, à restituer au compte de l’artiste :'};
 
 const ttcDe = (ht, tva) => r2((Number(ht) || 0) * (1 + (Number(tva) || 0) / 100));
 /**
@@ -76,8 +103,8 @@ export function operationsAnnulation({regime, du, tva, tvaUniforme = true, factu
   }
   const c = commission || {};
   if (c.existe){
-    const statut = c.statut === 'non_due' ? ((c.facturee || c.versee) ? 'a_regulariser' : 'non_due') : 'a_revoir';
-    ops.push({type: 'commission', statut, ht: r2(c.montant), versee: r2(c.verse), facturee: !!c.facturee});
+    const statut = c.statut === 'maintenue' ? 'maintenue' : c.statut === 'non_due' ? ((c.facturee || c.versee) ? 'a_regulariser' : 'non_due') : 'a_revoir';
+    ops.push({type: 'commission', statut, ht: r2(c.montant), versee: r2(c.verse), facturee: !!c.facturee, retenue: c.statut === 'maintenue' ? r2(c.retenue) : null});
   }
   return ops;
 }
@@ -97,11 +124,24 @@ export function operationsAnnulation({regime, du, tva, tvaUniforme = true, factu
  */
 export const TOLERANCE = 0.01;
 export function suiviRegularisation({regime, du, tva, tvaUniforme = true, factureBrutHt = 0, avoirsHt = 0, encaisseHt = 0, encaisseTtc = 0,
-  rembourseFaitTtc = 0, rembourseAFaireTtc = 0, factureEmise = false, avoirsARattacher = 0, avenant = {}, commission = {}}){
+  rembourseFaitTtc = 0, rembourseAFaireTtc = 0, factureEmise = false, avoirsARattacher = 0, avenant = {}, commission = {}, resultatCloture = false}){
   const blocages = [], bloque = (code, motif) => blocages.push({code, motif});
-  if (regime !== 'cession' || du == null){
-    bloque('regime', regime === 'booking' ? 'Booking : la régularisation porte sur la commission (lot L5)' : 'Coproduction / coréalisation : régularisation dans le lot L8');
-    return {cession: false, blocages, pret: false};
+  // (v1.74, L5) commission : à revoir, ou écart entre le montant retenu et ce qui est fait (versé, ou facturé et encaissé en booking)
+  const c = commission || {}, com = c.existe && regime !== 'coprod' ? suiviCommission({mode: regime === 'booking' ? 'booking' : 'production', statut: c.statut,
+    retenue: c.retenue, factureNetHt: c.factureNetHt, encaisseHt: c.encaisseHt, verse: c.verse}) : null;
+  if (com?.bloque) bloque('commission', com.motif);
+  const signe = !!(avenant.signe && String(avenant.lien || '').trim());
+  // (v1.74, L5) booking : la régularisation porte sur la seule commission (L'ArtBo n'est pas partie au contrat : pas d'avenant demandé)
+  if (regime === 'booking') return {cession: false, regime, commission: com, blocages, pret: !blocages.length};
+  // (v1.74, L8) coproduction : résultat de la date clôturé (positions et reversement réels, règles existantes) et avenant signé
+  if (regime === 'coprod'){
+    if (!resultatCloture) bloque('resultat', 'Résultat de la coproduction à clôturer (positions et reversement : onglet Budget)');
+    if (!signe) bloque('avenant', 'Avenant signé à renseigner (case et lien)');
+    return {cession: false, regime, resultatCloture: !!resultatCloture, blocages, pret: !blocages.length};
+  }
+  if (!avecMontant(regime) || du == null){
+    bloque('regime', 'Montant total dû à saisir (« Corriger l’annulation »)');
+    return {cession: false, regime, commission: com, blocages, pret: false};
   }
   const d = r2(du), net = r2(factureBrutHt - avoirsHt), duTtc = r2(d * (1 + (Number(tva) || 0) / 100));
   const facturation = {prevu: d, fait: net, reste: Math.max(0, r2(d - net))};
@@ -117,9 +157,6 @@ export function suiviRegularisation({regime, du, tva, tvaUniforme = true, factur
   if (reste(remboursement.resteTtc, remboursement.resteHt)) bloque('remboursement', remboursement.resteTtc == null ? 'Remboursement à faire : TTC à vérifier' : `Reste à rembourser : ${remboursement.resteTtc.toFixed(2)} € TTC`);
   if (avoirsARattacher > 0) bloque('a_rattacher', `${avoirsARattacher} avoir(s) importé(s) à rattacher sur cette date`);
   const dispense = d <= TOLERANCE && !factureEmise;
-  if (!dispense && !(avenant.signe && String(avenant.lien || '').trim())) bloque('avenant', 'Avenant signé à renseigner (case et lien)');
-  const c = commission || {};
-  if (c.existe && c.statut !== 'non_due') bloque('commission', 'Commission à revoir (lot L5)');
-  else if (c.existe && c.statut === 'non_due' && (c.facturee || c.versee)) bloque('commission', 'Commission non due mais déjà facturée ou versée : à régulariser (lot L5)');
-  return {cession: true, du: d, duTtc: tvaUniforme ? duTtc : null, tvaUniforme, facturation, avoir, encaissement, remboursement, avenantDispense: dispense, blocages, pret: !blocages.length};
+  if (!dispense && !signe) bloque('avenant', 'Avenant signé à renseigner (case et lien)');
+  return {cession: true, regime, commission: com, du: d, duTtc: tvaUniforme ? duTtc : null, tvaUniforme, facturation, avoir, encaissement, remboursement, avenantDispense: dispense, blocages, pret: !blocages.length};
 }

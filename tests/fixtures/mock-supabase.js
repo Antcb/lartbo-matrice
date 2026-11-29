@@ -399,8 +399,11 @@
         || (D().commission_transfers || []).some(x => (D().show_payments || []).some(p => p.id === x.payment_id && p.show_id === s.id))
         || (D().budget_lines || []).some(l => l.show_id === s.id && (l.amount != null || l.paid_at || l.reimbursed_at || t(l.doc_number) || l.file_path));
       const regime = s => (s.prod_mode || 'production') === 'booking' ? 'booking' : s.contract_type === 'Co-Production' ? 'coprod' : s.contract_type === 'Co-Réalisation' ? 'corea' : 'cession';
+      // v1.74 (L6) : la ligne d'indemnité de la fiche active n'est ni comptée ni recalculée (annulation_appliquer)
+      const indDe = sid => ((D().annulations || []).find(a => a.show_id === sid && !a.retablie_at) || {}).indemnite_payment_id || null;
+      const avecMontant = r => r === 'cession' || r === 'corea';
       const appliquer = (sid, du) => {
-        const ls = lignes(sid), fact = c2(ls.filter(emise).reduce((x, p) => x + Math.max(0, montant(p) - Math.min(avoirHt(p), Math.max(0, montant(p)))), 0));
+        const ind = indDe(sid), ls = lignes(sid).filter(p => p.id !== ind), fact = c2(ls.filter(emise).reduce((x, p) => x + Math.max(0, montant(p) - Math.min(avoirHt(p), Math.max(0, montant(p)))), 0));
         const reste = Math.max(0, c2(du - fact)), non = ls.filter(p => !emise(p)).sort((a, b) => (a.sort || 0) - (b.sort || 0) || String(a.id).localeCompare(String(b.id)));
         const cible = (non.find(p => p.kind === 'solde') || non[0] || {}).id;
         const plan = non.map(p => ({ payment_id: p.id, kind: p.kind, label: p.label, pct: p.pct ?? null, amount: p.amount ?? null, montant_initial: c2(montant(p)), nouveau: p.id === cible ? reste : 0 }))
@@ -417,9 +420,9 @@
       const champs = (reg, p_montant, p_motif, p_decide_le, p_justificatif) => {
         const m = t(p_motif); if (!m || m.length > 1000) err('Motif obligatoire (1 000 caractères au plus)');
         if (!p_decide_le) err('Date de la décision obligatoire');
-        if (reg === 'cession' && (p_montant == null || !Number.isFinite(Number(p_montant)) || Number(p_montant) < 0 || Number(p_montant) >= 1e8)) err('Montant total dû après annulation à saisir (HT, acompte compris ; 0 = sans frais)');
-        if (reg !== 'cession' && p_montant != null) err('Pas de montant à saisir pour cette date (calcul hors de ce lot)');
-        return { motif: m, decide_le: p_decide_le, justificatif: t(p_justificatif) || null, montant_du_ht: reg === 'cession' ? c2(p_montant) : null };
+        if (avecMontant(reg) && (p_montant == null || !Number.isFinite(Number(p_montant)) || Number(p_montant) < 0 || Number(p_montant) >= 1e8)) err('Montant total dû après annulation à saisir (HT, acompte compris ; 0 = sans frais)');
+        if (!avecMontant(reg) && p_montant != null) err('Pas de montant à saisir pour cette date (calcul hors de ce lot)');
+        return { motif: m, decide_le: p_decide_le, justificatif: t(p_justificatif) || null, montant_du_ht: avecMontant(reg) ? c2(p_montant) : null };
       };
       return {
         show_annuler: ({ p_show, p_montant, p_motif, p_decide_le, p_justificatif, p_origine, p_commission = 'a_revoir', p_origine_precision }) => {
@@ -435,17 +438,18 @@
             lignes: (D().show_payments || []).filter(p => p.show_id === s.id).map(p => ({ id: p.id, kind: p.kind, label: p.label, montant_ht: c2(montant(p)), emise: emise(p), invoice_number: p.invoice_number ?? null, paid_at: p.paid_at ?? null })) };
           const a = { id: 'an-' + Math.random().toString(36).slice(2, 10), show_id: s.id, regime: reg, ...v, origine: p_origine, origine_precision: t(p_origine_precision) || null, commission: p_commission,
             statut_avant: s.status, initial, lignes: [], created_at: now(), created_by: USER, retablie_at: null };
-          if (reg === 'cession') a.lignes = appliquer(s.id, v.montant_du_ht);
+          if (avecMontant(reg)) a.lignes = appliquer(s.id, v.montant_du_ht);
           s.status = 'Annulée'; a.empreinte = empreinte(s.id);
           (D().annulations ||= []).push(a); journal(a, 'annuler', { status: a.statut_avant }, { status: 'Annulée', montant_du_ht: a.montant_du_ht }, v.motif); return a;
         },
         annulation_corriger: ({ p_id, p_montant, p_motif, p_decide_le, p_justificatif, p_motif_correction, p_origine = null, p_commission = null, p_origine_precision = null }) => {
           if (p_origine != null && !ORIGINES.includes(p_origine)) err('Indique qui est à l\'origine de l\'annulation (artiste, organisateur, décision commune ou autre)');
-          if (p_commission != null && !['a_revoir', 'non_due'].includes(p_commission)) err('Commission : « à revoir » ou « non due »');
           const mc = t(p_motif_correction); if (!mc) err('Motif de la correction obligatoire (1 000 caractères au plus)');
           const a = (D().annulations || []).find(x => x.id === p_id && !x.retablie_at) || err('Fiche d\'annulation introuvable ou rétablie');
+          if (p_commission != null && p_commission !== a.commission) err('La commission se change par « Commission… » (fiche d\'annulation)');
           const v = champs(a.regime, p_montant, p_motif, p_decide_le, p_justificatif), avant = { montant_du_ht: a.montant_du_ht, motif: a.motif, origine: a.origine, commission: a.commission };
-          if (a.regime === 'cession') { const gardees = (a.lignes || []).filter(l => emise((D().show_payments || []).find(p => p.id === l.payment_id) || {})); defaire(a); a.lignes = [...gardees, ...appliquer(a.show_id, v.montant_du_ht)]; }
+          if (a.indemnite_ht != null && v.montant_du_ht < Number(a.indemnite_ht) - 0.005) err(`Le montant total dû comprend l'indemnité (${a.indemnite_ht} € HT) : il ne peut pas être plus petit (retire d'abord l'indemnité)`);
+          if (avecMontant(a.regime)) { const gardees = (a.lignes || []).filter(l => emise((D().show_payments || []).find(p => p.id === l.payment_id) || {})); defaire(a); a.lignes = [...gardees, ...appliquer(a.show_id, c2(v.montant_du_ht - (Number(a.indemnite_ht) || 0)))]; }
           Object.assign(a, v, { corrige_at: now(), corrige_par: USER, origine: p_origine ?? a.origine, commission: p_commission ?? a.commission,
             origine_precision: p_origine == null ? a.origine_precision : (t(p_origine_precision) || null) }); a.empreinte = empreinte(a.show_id);
           journal(a, 'corriger', avant, { montant_du_ht: a.montant_du_ht, motif: a.motif, origine: a.origine, commission: a.commission }, mc); return a;
@@ -466,11 +470,81 @@
           Object.assign(a, { cloture_at: now(), cloture_par: USER, reouvert_at: null, reouvert_cause: null });
           journal(a, 'cloturer', {}, {}, null); return a;
         },
+        // v1.74 (L5) : commission — mêmes contrôles et même effet sur la ligne que la fonction SQL (essai SQL v1.74)
+        annulation_commission: ({ p_id, p_statut, p_retenue = null, p_motif }) => {
+          if (!['a_revoir', 'non_due', 'maintenue'].includes(p_statut)) err('Commission : « à revoir », « non due » ou « maintenue »');
+          const m = t(p_motif); if (!m || m.length > 1000) err('Motif obligatoire (1 000 caractères au plus)');
+          if (p_statut === 'maintenue' && !(Number(p_retenue) > 0 && Number(p_retenue) < 1e8)) err('Montant de la commission maintenue à saisir (HT, plus de 0 €)');
+          if (p_statut !== 'maintenue' && p_retenue != null) err('Pas de montant pour une commission à revoir ou non due');
+          const a = (D().annulations || []).find(x => x.id === p_id && !x.retablie_at) || err('Fiche d\'annulation introuvable ou rétablie');
+          if (a.regime === 'coprod') err('Coproduction : pas de commission L\'ArtBo sur cette date');
+          const booking = a.regime === 'booking', fige = c => booking ? emise(c) : !!c.paid_at || (D().commission_transfers || []).some(x => x.payment_id === c.id);
+          const avant = { commission: a.commission, commission_retenue_ht: a.commission_retenue_ht ?? null };
+          if (a.commission_ligne) { const c0 = (D().show_payments || []).find(p => p.id === a.commission_ligne.payment_id); if (c0 && c0.annulation && !fige(c0)) { c0.amount = a.commission_ligne.amount ?? null; c0.annulation = null; } }
+          const c = (D().show_payments || []).filter(p => p.show_id === a.show_id && p.hors_calcul == null && p.kind === 'artbo').sort((x, y) => (x.sort || 0) - (y.sort || 0))[0];
+          let plan = a.commission_ligne || null;
+          if (c && !fige(c)) { plan = null;
+            if (p_statut !== 'a_revoir') { const n = p_statut === 'non_due' ? 0 : c2(p_retenue);
+              plan = { payment_id: c.id, amount: c.amount ?? null, montant_initial: c2(montant(c)), nouveau: n, etat: n > 0 ? 'recalculee' : 'abandonnee' };
+              c.amount = n; c.annulation = plan.etat; } }
+          Object.assign(a, { commission: p_statut, commission_retenue_ht: p_statut === 'maintenue' ? c2(p_retenue) : null, commission_ligne: plan }); a.empreinte = empreinte(a.show_id);
+          journal(a, 'commission', avant, { commission: a.commission, commission_retenue_ht: a.commission_retenue_ht }, m); return a;
+        },
+        // v1.74 (L6) : indemnité — ligne distincte comprise dans le montant dû (essai SQL v1.74)
+        annulation_indemnite: ({ p_id, p_ht = null, p_tva = null, p_motif }) => {
+          const m = t(p_motif); if (!m || m.length > 1000) err('Motif obligatoire (1 000 caractères au plus)');
+          const a = (D().annulations || []).find(x => x.id === p_id && !x.retablie_at) || err('Fiche d\'annulation introuvable ou rétablie');
+          if (!avecMontant(a.regime)) err('Indemnité : seulement pour une cession ou une coréalisation (montant total dû)');
+          const ht = p_ht == null ? null : c2(p_ht);
+          if (ht != null && !(ht > 0)) err('Montant de l\'indemnité : plus de 0 € HT');
+          if (ht != null && ht > Number(a.montant_du_ht) + 0.005) err(`L'indemnité fait partie du montant total dû (${a.montant_du_ht} € HT) : elle ne peut pas le dépasser (corrige d'abord le montant dû)`);
+          if (ht != null && (p_tva == null || !(Number(p_tva) >= 0 && Number(p_tva) <= 100))) err('TVA de l\'indemnité à choisir (traitement fiscal à préciser)');
+          const i = a.indemnite_payment_id ? (D().show_payments || []).find(p => p.id === a.indemnite_payment_id) : null;
+          if (i && emise(i) && (ht !== c2(montant(i)) || Number(p_tva) !== Number(i.vat_rate))) err('Facture d\'indemnité déjà émise : elle ne se modifie plus (avoir à émettre dans Pennylane, puis corrige l\'indemnité)');
+          const avant = { indemnite_ht: a.indemnite_ht ?? null, indemnite_tva: a.indemnite_tva ?? null };
+          const gardees = (a.lignes || []).filter(l => emise((D().show_payments || []).find(p => p.id === l.payment_id) || {})); defaire(a);
+          let iid = i ? i.id : null;
+          if (ht == null) { if (i && !emise(i)) { D().show_payments.splice(D().show_payments.indexOf(i), 1); iid = null; } }
+          else if (i) { if (!emise(i)) Object.assign(i, { amount: ht, vat_rate: Number(p_tva), annulation: 'recalculee' }); }
+          else { iid = 'ind-' + Math.random().toString(36).slice(2, 10);
+            D().show_payments.push({ id: iid, show_id: a.show_id, kind: 'autre', label: 'Indemnité d\'annulation', amount: ht, vat_rate: Number(p_tva), sort: 900, annulation: 'recalculee', hors_calcul: null }); }
+          Object.assign(a, { indemnite_ht: ht, indemnite_tva: ht == null ? null : Number(p_tva), indemnite_payment_id: iid });
+          a.lignes = [...gardees, ...appliquer(a.show_id, c2(Number(a.montant_du_ht) - (ht || 0)))]; a.empreinte = empreinte(a.show_id);
+          journal(a, 'indemnite', avant, { indemnite_ht: a.indemnite_ht, indemnite_tva: a.indemnite_tva }, m); return a;
+        },
+        // v1.74 (L9) : document d'avenant généré gardé sur la fiche
+        annulation_avenant_doc: ({ p_id, p_doc_id }) => {
+          if (!/^[-_A-Za-z0-9]{20,200}$/.test(t(p_doc_id))) err('Identifiant du document généré invalide');
+          const a = (D().annulations || []).find(x => x.id === p_id && !x.retablie_at) || err('Fiche d\'annulation introuvable ou rétablie');
+          const avant = { avenant_doc_id: a.avenant_doc_id ?? null }; Object.assign(a, { avenant_doc_id: t(p_doc_id), avenant_doc_at: now() });
+          journal(a, 'avenant_genere', avant, { avenant_doc_id: a.avenant_doc_id }, null); return a;
+        },
+        // v1.74 (L7) : report d'une date (essai SQL v1.74 : garde, refus, historique)
+        show_reporter: ({ p_show, p_date, p_motif, p_avenant = null }) => {
+          const m = t(p_motif); if (!m || m.length > 1000) err('Motif obligatoire (1 000 caractères au plus)');
+          if (!p_date) err('Nouvelle date de représentation obligatoire');
+          const s = show(p_show) || err('Date introuvable');
+          if (!['Confirmée Salle', 'Confirmée Festival'].includes(s.status)) err('Seule une date confirmée se reporte (date annulée : voir sa fiche d\'annulation)');
+          if (p_date === s.date) err('La nouvelle date est la même que la date actuelle');
+          const r = { id: 'rep-' + Math.random().toString(36).slice(2, 10), show_id: s.id, date_avant: s.date ?? null, date_apres: p_date, motif: m, avenant_lien: t(p_avenant) || null,
+            avenant_at: t(p_avenant) ? now() : null, auteur: USER, at: now() };
+          s.date = p_date; (D().show_reports ||= []).push(r); return r;
+        },
+        show_report_avenant: ({ p_report, p_lien }) => {
+          if (!t(p_lien)) err('Lien de l\'avenant de report obligatoire (1 000 caractères au plus)');
+          const r = (D().show_reports || []).find(x => x.id === p_report) || err('Report introuvable');
+          if (r.avenant_lien) err('Avenant de report déjà joint à ce report');
+          Object.assign(r, { avenant_lien: t(p_lien), avenant_at: now() }); return r;
+        },
         annulation_retablir: ({ p_id, p_motif }) => {
           const m = t(p_motif); if (!m) err('Motif obligatoire (1 000 caractères au plus)');
           const a = (D().annulations || []).find(x => x.id === p_id && !x.retablie_at) || err('Fiche d\'annulation introuvable ou déjà rétablie');
           if (empreinte(a.show_id) !== a.empreinte) err('Une facture, un avoir, un paiement ou un remboursement a été ajouté ou modifié depuis l\'annulation : la date reste à régulariser (rien n\'est rétabli)');
-          defaire(a); show(a.show_id).status = a.statut_avant; Object.assign(a, { retablie_at: now(), retablie_par: USER, retablie_motif: m });
+          defaire(a);
+          // v1.74 : commission remise à son montant d'origine (L5), indemnité non émise retirée (L6)
+          if (a.commission_ligne) { const c = (D().show_payments || []).find(p => p.id === a.commission_ligne.payment_id); if (c && c.annulation) { c.amount = a.commission_ligne.amount ?? null; c.annulation = null; } }
+          if (a.indemnite_payment_id) { const i = (D().show_payments || []).findIndex(p => p.id === a.indemnite_payment_id && !emise(p)); if (i >= 0) D().show_payments.splice(i, 1); }
+          show(a.show_id).status = a.statut_avant; Object.assign(a, { retablie_at: now(), retablie_par: USER, retablie_motif: m });
           journal(a, 'retablir', { status: 'Annulée' }, { status: a.statut_avant }, m); return a;
         },
       };

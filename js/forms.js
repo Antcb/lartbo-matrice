@@ -19,6 +19,7 @@ import { fileRow, remindersSuspendedNote } from './ui/bits.js';
 import { remindersOf, taskDelay } from './reminders.js';
 import { hiddenFields, openModal } from './ui/modal.js';
 import { STATUT_VERROUILLE, annulationRequise, annulerDate, statutVerrouille } from './annulation.js';
+import { reportRequis, reporterDate } from './report.js';
 import { $, capWords, downloadCSV, esc, fmtDate, norm, toast, today, workDay, addDays, pct } from './utils.js';
 import { driveHTML } from './views/production.js';
 import { cancelAutoRelances, closeNoAnswer, deleteProspect, prospectDeleteAsk } from './prospection.js';
@@ -222,6 +223,10 @@ export function editShow(id, projectId, prefill={}){
       if (id && statutVerrouille(s) && v.status !== before){ toast(STATUT_VERROUILLE, true); return false; }
       const viaAnnulation = id && annulationRequise(s, v.status) ? v.status : null;
       if (viaAnnulation) v.status = before;
+      // (v1.74, L7) date confirmée ENGAGÉE dont le jour change : les autres champs s'enregistrent, le jour reste, puis « Reporter la
+      // date » s'ouvre avec le jour demandé (même garde côté base : shows_report_guard)
+      const viaReport = id && !viaAnnulation && reportRequis(s, v.date) ? v.date : null;
+      if (viaReport) v.date = s.date;
       const nowOff = isOff(v.status);
       let showId = id, ok = true;
       if (id){
@@ -233,6 +238,7 @@ export function editShow(id, projectId, prefill={}){
       // date qui passe en confirmée : envoyer la confirmation maintenant ? (une fois cette fenêtre fermée)
       if (becameConfirmed(before, v.status)) setTimeout(() => askConfirmation(showId), 80);
       if (viaAnnulation) setTimeout(() => annulerDate(showId, viaAnnulation), 80);
+      if (viaReport) setTimeout(() => reporterDate(showId, viaReport), 80);
     }
   });
   // Choix d'une structure (organisateur) → son nom comme lieu si le nom est vide, rien d'autre : ni adresse, code postal, ville,

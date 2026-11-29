@@ -16,6 +16,7 @@ import { CONFIRMED_PROD } from '../constants.js';
 import { render } from '../app.js';
 import { templatesList } from '../mail.js';
 import { templateForm } from '../budget-template.js';
+import { AVENANT_BALISES } from '../avenant.js';
 import { FONTS, SIZES, mailFont, rtStyle, rtToolbar } from '../ui/richtext.js';
 
 /** Réglages › Brevo : mode essai (listeEssaiBrevo, même règle que brevo-sync) — adresses réellement retenues, ou tout bloqué */
@@ -68,7 +69,9 @@ export function viewSettings(){
       <div class="steps">
         <label for="set-tcc">Modèle contrat de cession</label><input id="set-tcc" data-setting-text="contract_template_cc" value="${esc(setting('contract_template_cc')||'')}" placeholder="https://docs.google.com/document/d/…">
         <label for="set-tcr">Modèle contrat de co-réalisation</label><input id="set-tcr" data-setting-text="contract_template_cr" value="${esc(setting('contract_template_cr')||'')}" placeholder="https://docs.google.com/document/d/…">
-      </div></div>
+        <label for="set-tav">Modèle avenant d’annulation</label><input id="set-tav" data-setting-text="contract_template_avenant" value="${esc(setting('contract_template_avenant')||'')}" placeholder="https://docs.google.com/document/d/…">
+      </div>
+      <p class="help mt-sm">Avenant d’annulation (fiche d’annulation › « Générer l’avenant… ») : balises du contrat, plus ${AVENANT_BALISES.map(b => `&lt;&lt;${esc(b)}&gt;&gt;`).join(', ')}. Une nouvelle génération crée un nouveau document : rien n’est supprimé ni écrasé dans le Drive.</p></div>
     <div class="panel pad"><h3 class="panel-title">Google : Drive et Gmail</h3>
       <p class="help mb">Le script Google installé sur le compte production@ crée les dossiers Drive des dates et les brouillons Gmail.</p>
       <div class="steps">

@@ -17,6 +17,7 @@ import { commissionPctOf, isCorea } from '../corea.js';
 import { commissionTransferCell, productionBudgetHTML, projectBudgetHTML, showBudgetHTML, textBreakHint } from './budget.js';
 import { isProductionShow } from '../production-budget.js';
 import { ficheAnnulationHTML } from '../annulation.js';
+import { reportsHTML } from '../report.js';
 
 const vatWarn = s => vatConflict(s) ? ' <span class="warn-txt small">Structure administrative de l’artiste non soumise à la TVA : à vérifier (TTC = HT)</span>' : '';
 
@@ -185,7 +186,9 @@ function actionsBar(s, booking){
     <div class="pa-row">
       ${booking ? '' : fiche + contract}
       <span class="pa-item drive">${driveHTML(s)}</span>
+      ${CONFIRMED_PROD.includes(s.status) ? `<span class="pa-item"><button class="btn sm ghost" data-act="reporterDate" data-id="${s.id}" title="Nouvelle date de représentation, même fiche et mêmes montants (avenant de report)">Reporter la date…</button></span>` : ''}
     </div>
+    ${reportsHTML(s)}
   </div>`;
 }
 

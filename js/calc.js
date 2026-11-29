@@ -5,7 +5,7 @@ import { r2, eur2 } from './utils.js';
 import { byId, showCommissionPct } from './selectors.js';
 import { S } from './state.js';
 import { commissionBase } from './corea.js';
-import { operationsAnnulation, planAnnulation, relanceImpaye, suiviRegularisation } from './annulation-regles.js';
+import { avecMontant, operationsAnnulation, planAnnulation, relanceImpaye, suiviRegularisation } from './annulation-regles.js';
 
 /** Lignes financières d'une date QUI COMPTENT : une ligne « hors calcul » (coproduction, import — v1.44) est gardée pour la traçabilité
  *  mais n'entre dans aucun calcul, indicateur, compte, rappel ni opération Pennylane. Même règle côté base : payment_is_emitted, rappels. */
@@ -267,7 +267,7 @@ export const dateEngagee = s => !!s && (filled(s.contract_signed)
   || (S.db.reglements || []).some(r => r.show_id === s.id && r.etat === 'fait' && !r.annule_at)
   || (S.db.budget_lines || []).some(l => l.show_id === s.id && depenseEngagee(l)));
 /** Montant total dû après annulation (HT) d'une cession annulée, sinon null (date active, booking, coproduction, coréalisation) */
-export const montantDuApresAnnulation = s => { const a = s && annulationOf(s.id); return a && a.regime === 'cession' && filled(a.montant_du_ht) ? Number(a.montant_du_ht) : null; };
+export const montantDuApresAnnulation = s => { const a = s && annulationOf(s.id); return a && avecMontant(a.regime) && filled(a.montant_du_ht) ? Number(a.montant_du_ht) : null; };
 
 /**
  * (v1.72, L3) État d'une date annulée (fiche active) : montant dû, facturé net après avoirs, reste à facturer (porté par les lignes
@@ -276,27 +276,39 @@ export const montantDuApresAnnulation = s => { const a = s && annulationOf(s.id)
  */
 export function etatAnnulation(s){
   const a = s && annulationOf(s.id); if (!a) return null;
-  const regime = a.regime, du = regime === 'cession' && filled(a.montant_du_ht) ? Number(a.montant_du_ht) : null, booking = regime === 'booking';
+  // (v1.74, L8) coréalisation : montant dû = minimum garanti retenu, comme une cession ; (L6) l'indemnité a sa propre ligne, hors du
+  // plan des lignes de cession (montant de cession = montant dû − indemnité) — même calcul côté base : annulation_appliquer
+  const regime = a.regime, du = avecMontant(regime) && filled(a.montant_du_ht) ? Number(a.montant_du_ht) : null, booking = regime === 'booking';
   const bill = paymentsOf(s.id).filter(p => ['acompte', 'solde', 'autre'].includes(p.kind));
-  const plan = planAnnulation({du: du ?? 0, lignes: bill.map(p => ({id: p.id, kind: p.kind, sort: p.sort, emise: isInvoiced(p), montant: payAmount(p) || 0, avoir: avoirCouvert(p)}))});
-  const aEmettre = r2(bill.filter(p => !isInvoiced(p) && p.annulation !== 'abandonnee').reduce((t, p) => t + (payAmount(p) || 0), 0));
+  const ind = a.indemnite_payment_id ? bill.find(p => p.id === a.indemnite_payment_id) : null, indHt = filled(a.indemnite_ht) ? Number(a.indemnite_ht) : 0;
+  const billC = bill.filter(p => p !== ind);
+  const plan = planAnnulation({du: Math.max(0, r2((du ?? 0) - indHt)), lignes: billC.map(p => ({id: p.id, kind: p.kind, sort: p.sort, emise: isInvoiced(p), montant: payAmount(p) || 0, avoir: avoirCouvert(p)}))});
+  const aEmettre = r2(billC.filter(p => !isInvoiced(p) && p.annulation !== 'abandonnee').reduce((t, p) => t + (payAmount(p) || 0), 0));
+  // facturé net de TOUTES les lignes (indemnité comprise) face au montant dû total — comme annulation_depasse et annulation_suivi
+  const netTout = r2(bill.filter(isInvoiced).reduce((t, p) => t + Math.max(0, (payAmount(p) || 0) - Math.min(avoirCouvert(p), Math.max(0, payAmount(p) || 0))), 0));
+  const indAFaire = ind && !isInvoiced(ind) ? payAmount(ind) || 0 : 0;
   const encaisse = r2(bill.reduce((t, p) => t + encaisseHt(p), 0));
   // factures relancées (impayé) : celles de la cession, ou la facture de commission en booking
   const relancees = paymentsOf(s.id).filter(p => (booking ? p.kind === 'artbo' : ['acompte', 'solde', 'autre'].includes(p.kind)) && isInvoiced(p) && p.sent_at && !p.paid_at && !p.reminders_paused && !soldeeParAvoir(p));
   const reclame = r2(relancees.reduce((t, p) => t + resteDu(p), 0));
-  const rel = relanceImpaye({regime, du, encaisseHt: encaisse, reclameHt: reclame});
+  const rel = relanceImpaye({regime: avecMontant(regime) ? 'cession' : regime, du, encaisseHt: encaisse, reclameHt: reclame});
   // (v1.72.3) qui doit payer qui : facture à émettre, paiement attendu, avoir à émettre, remboursement TTC, commission (non due → à
   // régulariser si déjà facturée ou versée) — affichage seulement, rien n'est créé (js/annulation-regles.js operationsAnnulation)
   const com = paymentsOf(s.id).find(p => p.kind === 'artbo'), cs = com && !booking ? commissionState(com) : null;
   let comInfo;
   const tvaUniforme = bill.every(p => Number(payVat(p)) === Number(showVat(s)));
-  const ops = operationsAnnulation({regime, du, tva: showVat(s), tvaUniforme, encaisseHt: encaisse, factureNetHt: plan.factureNet,
+  const ops = operationsAnnulation({regime: avecMontant(regime) ? 'cession' : regime, du, tva: showVat(s), tvaUniforme, encaisseHt: encaisse, factureNetHt: netTout,
     factureNetTtc: r2(bill.reduce((t, p) => t + factureNetTtc(p), 0)), encaisseTtc: r2(bill.reduce((t, p) => t + encaisseTtc(p), 0)),
-    rembourseSaisiTtc: r2(bill.reduce((t, p) => t + aRembourserTtc(p), 0)), resteAFacturerHt: du == null ? 0 : plan.resteAFacturer,
+    rembourseSaisiTtc: r2(bill.reduce((t, p) => t + aRembourserTtc(p), 0)), resteAFacturerHt: du == null ? 0 : r2(plan.resteAFacturer + indAFaire),
     commission: comInfo = {existe: !!com && regime !== 'coprod', statut: a.commission, montant: com ? payAmount(com) || 0 : 0, facturee: !!com && !selfPaidCommission(com) && isInvoiced(com),
-      versee: !!com && (booking ? filled(com.paid_at) : (cs.transferred > 0.005 || filled(com.paid_at))), verse: cs ? cs.transferred : (com && filled(com.paid_at) ? payAmount(com) || 0 : 0)}});
-  return {a, regime, du, factureNet: du == null ? null : plan.factureNet, resteAFacturer: du == null ? null : plan.resteAFacturer, aEmettre,
-    resteSansLigne: du == null ? 0 : Math.max(0, r2(plan.resteAFacturer - aEmettre)), depassement: du == null ? 0 : plan.depassement,
+      versee: !!com && (booking ? filled(com.paid_at) : (cs.transferred > 0.005 || filled(com.paid_at))), verse: cs ? cs.transferred : (com && filled(com.paid_at) ? payAmount(com) || 0 : 0),
+      // (v1.74, L5) montant retenu ; booking : facture de commission nette d'avoirs (émise) et encaissé — même calcul : annulation_suivi
+      retenue: filled(a.commission_retenue_ht) ? Number(a.commission_retenue_ht) : null,
+      factureNetHt: com && booking && isInvoiced(com) ? Math.max(0, r2((payAmount(com) || 0) - Math.min(avoirCouvert(com), Math.max(0, payAmount(com) || 0)))) : 0,
+      encaisseHt: com && booking ? encaisseHt(com) : 0}});
+  return {a, regime, du, factureNet: du == null ? null : netTout, resteAFacturer: du == null ? null : r2(plan.resteAFacturer + indAFaire), aEmettre: r2(aEmettre + indAFaire),
+    indemnite: ind ? {ligne: ind, ht: indHt, tva: a.indemnite_tva} : null,
+    resteSansLigne: du == null ? 0 : Math.max(0, r2(plan.resteAFacturer - aEmettre)), depassement: du == null ? 0 : Math.max(0, r2(netTout - du)),
     encaisse, encaisseAuDela: du == null ? 0 : Math.max(0, r2(encaisse - du)), reclame, relancees, relanceGardee: rel.garde, encore: rel.encore, ops,
     // (v1.73, L4) suivi des régularisations et conditions de clôture — même calcul côté base : annulation_suivi
     suivi: suiviRegularisation({regime, du, tva: showVat(s), tvaUniforme,
@@ -304,7 +316,8 @@ export function etatAnnulation(s){
       encaisseHt: encaisse, encaisseTtc: r2(bill.reduce((t, p) => t + encaisseTtc(p), 0)),
       rembourseFaitTtc: r2(bill.reduce((t, p) => t + reglementsOf(p.id).filter(r => r.sens === 'remboursement' && r.etat === 'fait').reduce((x, r) => x + Number(r.montant_ttc), 0), 0)),
       rembourseAFaireTtc: r2(bill.reduce((t, p) => t + aRembourserTtc(p), 0)), factureEmise: bill.some(isInvoiced),
-      avoirsARattacher: avoirsARattacher().filter(x => x.show_id === s.id).length, avenant: {signe: !!a.avenant_signe, lien: a.avenant_lien}, commission: comInfo}),
+      avoirsARattacher: avoirsARattacher().filter(x => x.show_id === s.id).length, avenant: {signe: !!a.avenant_signe, lien: a.avenant_lien}, commission: comInfo,
+      resultatCloture: !!s.result_closed_at}),
     // état du dossier : régularisé (clôturé par la base), prêt à clôturer, ou à régulariser
     get dossier(){ return a.cloture_at ? 'regularise' : this.suivi.pret ? 'pret' : 'a_regulariser'; }};
 }
