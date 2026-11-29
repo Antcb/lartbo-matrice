@@ -22,9 +22,13 @@ async function preparer(page, { status = '' } = {}) {
         { id: 'pr-3', name: 'Suivi', project_ids: ['art-b'], project_id: 'art-b', structure_id: 'st-1', status: 'Interest' },   // autre artiste
         { id: 'pr-4', name: 'Suivi', project_ids: ['art-a'], project_id: 'art-a', structure_id: 'st-1', status: 'Closed' },     // clos, masqué
         { id: 'pr-5', name: 'Suivi', project_ids: ['art-a'], project_id: 'art-a', structure_id: 'st-2', status: 'Mailed' },     // aucun contact
+        // pr-6 : mail d'une date (boucle communication) envoyé depuis la Matrice à Jean → sa ligne, pas le repli
+        { id: 'pr-6', name: 'Suivi', project_ids: ['art-a'], project_id: 'art-a', structure_id: 'st-1', status: 'Mailed' },
       ],
       prospect_logs: [{ id: 'lg-3', prospect_id: 'pr-1', date: '2026-11-02', kind: 'Mail', import_key: 'msgid:<x@example.com>',
-        body: 'Reçu — **Réponse**\n**De :** Jean <jean@example.com> · **À :** Anthony <anthony@lartboristerie.com> · **Cc :** Camille <camille@example.com>\n\nBonjour' }],
+        body: 'Reçu — **Réponse**\n**De :** Jean <jean@example.com> · **À :** Anthony <anthony@lartboristerie.com> · **Cc :** Camille <camille@example.com>\n\nBonjour' },
+        { id: 'lg-4', prospect_id: 'pr-6', date: '2026-11-03', kind: 'Mail', contact_name: 'jean@example.com', body: '**Boucle communication envoyée** · Salle Exemple\n**Objet :** Boucle com\n\nBonjour' },
+        { id: 'lg-5', prospect_id: 'pr-6', date: '2026-11-04', kind: 'Mail', contact_name: 'paul@example.com', body: '**Prospection _(brouillon, pas encore envoyé)_** · Artiste Alpha\n**Objet :** Brouillon' }],
       mail_messages: [{ id: 'mm-1', thread_id: 'th-x', mailbox: 'anthony', prospect_log_id: 'lg-2', to_addrs: ['Camille <camille@example.com>'], cc_addrs: ['PAUL@example.com'] }],
     };
     for (const db of [window.__DB, S.db]) {
@@ -69,7 +73,9 @@ test('Exporter : filtres repris, .xlsx direct, destinataires et copies dédoublo
   expect(t[0]).toEqual(['Nom de la structure', 'Nom du festival ou de la salle', 'Ville', 'Département', 'Pays', 'Statut', 'Personne concernée',
     'Mail de la personne concernée', 'Téléphone de la personne concernée', 'Artiste concerné']);
   const lignes = t.slice(1).map(r => [r[0], r[5], r[6], r[7], r[8], r[9]]);
-  expect(lignes.length, 'pr-3 (autre artiste) et pr-4 (clos) exclus').toBe(4);
+  expect(lignes.length, 'pr-3 (autre artiste) et pr-4 (clos) exclus').toBe(5);
+  // pr-6 : destinataire du mail envoyé depuis la date (Jean) ; le brouillon à Paul ne compte pas
+  expect(lignes.filter(r => r[1] === 'Mail envoyé' && r[0] === 'Salle Exemple')).toEqual([['Salle Exemple', 'Mail envoyé', 'Jean Directeur', 'jean@example.com', '01 00 00 00 02', 'Artiste Alpha']]);
   // Festival Fictif (pr-5) : aucun contact → une ligne, champs de contact vides, structure renseignée
   expect(lignes).toContainEqual(['Festival Fictif', 'Mail envoyé', '', '', '', 'Artiste Alpha']);
   // pr-1 : Paul (À du mail de prospection et Cc du message, deux fois) et Camille (Cc du .eml et À du message) une seule fois chacun ;

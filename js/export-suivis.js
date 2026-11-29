@@ -5,7 +5,7 @@
  *  - Une ligne par personne de la structure réellement destinataire (« À ») ou en copie (« Cc ») d'un mail lié au suivi, une seule
  *    fois par suivi même si elle figure dans plusieurs mails ; deux suivis distincts restent distincts. L'expéditeur ne compte pas.
  *  - Aucune personne de la structure parmi les destinataires ou les copies : une seule ligne, adresse cherchée dans cet ordre strict
- *    (arrêt dès qu'une priorité donne une adresse) : 1. contact étoilé (★) ; 2. programmation ; 3. direction ; 4. première adresse de
+ *    (arrêt dès qu'une priorité donne une adresse) : 1. contact étoilé (★) ; 2. programmation (programmateur, programmatrice, programmation) ; 3. direction ; 4. première adresse de
  *    la fiche structure. Aucune adresse : une ligne, champs de contact vides.
  */
 
@@ -18,18 +18,29 @@ export function destinatairesEntree(body){
   return ligne.split(' · ').filter(s => /^\*\*(À|Cc) :\*\*/.test(s.trim())).flatMap(s => addrsIn(s.replace(/^\s*\*\*(À|Cc) :\*\*/, '')));
 }
 
-const PROGRAMMATION = /programm/i;
+/**
+ * Entrée « Mail » envoyée depuis la Matrice (prospection, relance, mail d'une date : confirmation, boucles…) : ses destinataires « À »
+ * sont dans contact_name (adresses) et, reconnu, dans contact_id ; la copie n'est pas gardée. Jamais une entrée importée ou
+ * synchronisée (import_key : son contact_name peut être l'expéditeur). Brouillon exclu par l'appelant (isDraftLog).
+ */
+export const envoiMatrice = l => l?.kind === 'Mail' && !l.import_key
+  && /^\*\*(Prospection|Relance n°\d+|[^*\n]+ envoyée)\*\*/.test(String(l.body || ''));
+/** Destinataires d'une entrée envoyée depuis la Matrice : adresses de contact_name, et « id:<contact> » pour le contact reconnu */
+export const destinatairesEnvoi = l => [...addrsIn(l.contact_name), ...(l.contact_id ? ['id:' + l.contact_id] : [])];
+
+const PROGRAMMATION = /programmat(eur|rice|ion)/i;
 const DIRECTION = /\bdirect(eur|rice|ion)s?\b/i;
 
 /**
  * contacts : personnes de la structure, dans l'ordre de la fiche — {id, nom, mails: [adresse, adresse 2], tels, fonction, etoile}
- * destinataires : adresses « À » et « Cc » de tous les mails liés au suivi
+ * destinataires : adresses « À » et « Cc » de tous les mails liés au suivi (et « id:<contact> » d'un destinataire reconnu)
  * → personnes destinataires ou en copie, une fois chacune (ordre de la fiche), avec les adresses réellement utilisées
  */
 export function personnesDestinataires(contacts, destinataires){
   const vus = new Set((destinataires || []).map(a => String(a).toLowerCase()));
-  return (contacts || []).map(c => ({c, utilisees: mailsDe(c).filter(m => vus.has(m.toLowerCase()))}))
-    .filter(x => x.utilisees.length).map(x => ({...x.c, mail: x.utilisees.join(', ')}));
+  // « id:<contact> » : destinataire reconnu sans adresse connue (mail envoyé depuis la Matrice) → son adresse principale
+  return (contacts || []).map(c => ({c, utilisees: mailsDe(c).filter(m => vus.has(m.toLowerCase())), parId: vus.has(('id:' + c.id).toLowerCase())}))
+    .filter(x => x.utilisees.length || x.parId).map(x => ({...x.c, mail: (x.utilisees.length ? x.utilisees : mailsDe(x.c).slice(0, 1)).join(', ')}));
 }
 const mailsDe = c => [...new Set((c?.mails || []).map(m => String(m || '').trim()).filter(Boolean))];
 
