@@ -38,13 +38,14 @@ async function preparer(page, { status = '', recherche = '', luc = false } = {})
       // ordre de la fiche : Paul, Jean, Camille
       // directeur technique placé avant le directeur ; programmation retirée (repli « Direction » à départager)
       if (luc && !db.contacts.some(c => c.id === 'ct-4')) {
-        db.contacts.push({ id: 'ct-4', display_name: 'Luc Technique', email: 'luc@example.com', roles: ['Directeur technique'] },
-          { id: 'ct-5', display_name: 'Inès Assistante', email: 'ines@example.com', roles: ['Assistante de direction'] });
-        db.contact_structures.push({ contact_id: 'ct-4', structure_id: 'st-1' }, { contact_id: 'ct-5', structure_id: 'st-1' });
+        db.contacts.push({ id: 'ct-4', display_name: 'Luc Technique', email: 'luc@example.com', roles: ['Directeur adjoint technique'] },
+          { id: 'ct-6', display_name: 'Max Régie', email: 'max@example.com', roles: ['Directeur-technique'] },
+          { id: 'ct-5', display_name: 'Inès Assistante', email: 'ines@example.com', roles: ['Assistante à la direction'] });
+        db.contact_structures.push({ contact_id: 'ct-4', structure_id: 'st-1' }, { contact_id: 'ct-5', structure_id: 'st-1' }, { contact_id: 'ct-6', structure_id: 'st-1' });
         db.contacts.find(c => c.id === 'ct-1').roles = ['Accueil'];
         db.contacts.find(c => c.id === 'ct-3').email = ''; db.contacts.find(c => c.id === 'ct-3').email_2 = '';
       }
-      db.contact_structures.sort((a, b) => ['ct-3', 'ct-4', 'ct-5', 'ct-2', 'ct-1'].indexOf(a.contact_id) - ['ct-3', 'ct-4', 'ct-5', 'ct-2', 'ct-1'].indexOf(b.contact_id));
+      db.contact_structures.sort((a, b) => ['ct-3', 'ct-4', 'ct-5', 'ct-6', 'ct-2', 'ct-1'].indexOf(a.contact_id) - ['ct-3', 'ct-4', 'ct-5', 'ct-6', 'ct-2', 'ct-1'].indexOf(b.contact_id));
     }
     const { touch } = await import('./js/state.js'); for (const t of ['contacts', 'contact_structures', 'prospects', 'prospect_logs']) touch(t);
     S.projects = ['art-a']; S.search.prospects = recherche; S.suiviStatus = st; S.showClosed = false; S.suiviPage = null;
@@ -143,13 +144,13 @@ test('Recherche saisie dans Suivi : reprise dans la fenêtre et appliquée à l�
   expectClean(ctx);
 });
 
-test('Repli « Direction » : ni directeur technique ni assistante de direction ; destinataires, ils restent exportés', async ({ page }) => {
+test('Repli « Direction » : ni « Directeur adjoint technique », ni « Directeur-technique », ni « Assistante à la direction » ; destinataires, ils restent exportés', async ({ page }) => {
   const ctx = await openApp(page);
   const dlg = await preparer(page, { luc: true });
   // pr-6 envoyé à Luc et Inès en plus de Jean : tous trois exportés
   await page.evaluate(async () => {
     const { S, touch } = await import('./js/state.js');
-    for (const db of [window.__DB, S.db]) db.prospect_logs.find(l => l.id === 'lg-4').contact_name = 'jean@example.com, luc@example.com, ines@example.com';
+    for (const db of [window.__DB, S.db]) db.prospect_logs.find(l => l.id === 'lg-4').contact_name = 'jean@example.com, luc@example.com, ines@example.com, max@example.com';
     touch('prospect_logs');
   });
   const telechargement = page.waitForEvent('download');
@@ -157,7 +158,7 @@ test('Repli « Direction » : ni directeur technique ni assistante de direction 
   const t = (await lireXlsx(page, await telechargement)).slice(1);
   // pr-2 (aucun mail, plus de programmation) : le directeur, pas le directeur technique ni l'assistante placés avant lui
   expect(t.filter(r => r[5] === 'Option').map(r => [r[6], r[7]])).toEqual([['Jean Directeur', 'jean@example.com']]);
-  expect(t.filter(r => r[5] === 'Mail envoyé' && r[0] === 'Salle Exemple').map(r => r[6])).toEqual(['Luc Technique', 'Inès Assistante', 'Jean Directeur']);
+  expect(t.filter(r => r[5] === 'Mail envoyé' && r[0] === 'Salle Exemple').map(r => r[6])).toEqual(['Luc Technique', 'Inès Assistante', 'Max Régie', 'Jean Directeur']);
   expectClean(ctx);
 });
 

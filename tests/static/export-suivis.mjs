@@ -81,6 +81,16 @@ r = contactRepli([C('dt', 'Luc', ['luc@lucioles.fr'], 'Directrice technique'), C
 ok(r.priorite === 3 && r.contact.id === 'dir', 'le vrai directeur est retenu après eux');
 r = contactRepli([paul, C('d3', 'Eva', ['eva@lucioles.fr'], 'Directrice technique, Directrice')]);
 ok(r.priorite === 3 && r.contact.id === 'd3', 'aussi directrice : retenue');
+// variantes (décision du 29/11/2026, 20 h 36) : même règle quelle que soit la ponctuation ou la formulation
+for (const f of ['Directeur-technique', 'Directeur adjoint technique', 'Assistante à la direction', 'DIRECTRICE TECHNIQUE', 'Assistant direction', 'Direction (technique)']){
+  r = contactRepli([paul, C('v', 'Var', ['var@lucioles.fr'], f), dir]);
+  ok(r.priorite === 3 && r.contact.id === 'dir', `« ${f} » : pas de repli « Direction »`);
+}
+rows = lignesSuivi(base, [paul, dir, C('v1', 'V1', ['v1@lucioles.fr'], 'Directeur-technique'), C('v2', 'V2', ['v2@lucioles.fr'], 'Directeur adjoint technique'),
+  C('v3', 'V3', ['v3@lucioles.fr'], 'Assistante à la direction')], ['v1@lucioles.fr', 'V2@lucioles.fr', 'v3@lucioles.fr']);
+ok(rows.map(r => r.personne).join() === 'V1,V2,V3', 'les trois variantes destinataires : exportées');
+r = contactRepli([paul, C('da', 'Dir art', ['da@lucioles.fr'], 'Directeur artistique')]);
+ok(r.priorite === 3 && r.contact.id === 'da', 'directeur artistique : reste « Direction »');
 // destinataire ou en copie : exporté quelle que soit sa fonction
 rows = lignesSuivi(base, [paul, dir, lea, C('dt', 'Luc', ['luc@lucioles.fr'], 'Directeur technique'), C('ad', 'Ines', ['ines@lucioles.fr'], 'Assistante de direction')], ['luc@lucioles.fr', 'ines@lucioles.fr']);
 ok(rows.map(r => r.personne).join() === 'Luc,Ines', 'directeur technique et assistante de direction destinataires : exportés');
