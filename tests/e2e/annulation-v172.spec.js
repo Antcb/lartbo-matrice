@@ -176,7 +176,7 @@ test('v1.72 — facture émise au-delà du montant retenu : relance d’impayé 
   expectClean(ctx);
 });
 
-test('v1.72 — « Sans Suite » renvoie vers l’annulation ; date non engagée inchangée ; booking limité à la commission ; coréalisation sans calcul', async ({ page }) => {
+test('v1.72 — « Sans Suite » renvoie vers l’annulation ; date non engagée inchangée ; booking limité à la commission ; coréalisation avec montant dû (v1.74)', async ({ page }) => {
   const ctx = await openApp(page);
   await preparer(page, {
     shows: [date('an-d6'), date('an-d7', { contract_signed: null, contract_sent: null }), date('an-d8', { prod_mode: 'booking' }), date('an-d9', { contract_type: 'Co-Réalisation' })],
@@ -204,19 +204,20 @@ test('v1.72 — « Sans Suite » renvoie vers l’annulation ; date non engagée
   // booking : pas de montant, commission seule ; relance de la facture de commission suspendue (à revoir)
   await annuler(page, 'an-d8', { motif: 'Festival annulé (essai)' });
   await expect(page.locator('#modal [name=montant]')).toHaveCount(0);
-  await expect(page.locator('#modal')).toContainText('écran limité à la commission');
+  await expect(page.locator('#modal')).toContainText('la régularisation porte sur la commission');   // v1.74 (L5)
   await confirmer(page);
   let e = await etat(page, 'an-d8');
   expect(e.lignes).toEqual([{ id: 'an-d8-c', amount: 600, annulation: null, invoice_number: 'F-TEST-B', paid_at: null }]);
   expect(e.relances).toEqual([]);
   await expect(page.locator('#prod-an-d8 [data-a-regulariser]')).toContainText('commission à revoir');
-  // coréalisation : motif, documents et mouvements ; aucune ligne modifiée
-  await annuler(page, 'an-d9', { motif: 'Salle fermée (essai)' });
-  await expect(page.locator('#modal [name=montant]')).toHaveCount(0);
+  // (v1.74, L8) coréalisation : montant dû = minimum garanti retenu, même calcul qu'une cession (1 200 € = l'acompte déjà facturé)
+  await annuler(page, 'an-d9', { motif: 'Salle fermée (essai)', montant: 1200 });
+  await expect(page.locator('#modal [name=montant]')).toHaveCount(1);
   await confirmer(page);
   e = await etat(page, 'an-d9');
-  expect(e.lignes.every(l => l.annulation === null) && e.lignes.find(l => l.id === 'an-d9-s').amount === null).toBe(true);
-  await expect(page.locator('#prod-an-d9 [data-fiche-annulation]')).toContainText('Sans calcul automatique');
+  expect(e.etat.du).toBe(1200);
+  expect(e.lignes.find(l => l.id === 'an-d9-s').annulation).toBe('abandonnee');
+  await expect(page.locator('#prod-an-d9 [data-fiche-annulation]')).toContainText('Minimum garanti retenu');
   expectClean(ctx);
 });
 
@@ -286,7 +287,7 @@ test('v1.72.3 — qui doit payer qui : l’artiste annule (acompte encaissé res
   await expect(f1.locator('[data-operation=remboursement]')).toContainText('1 266,00');
   await expect(f1.locator('[data-operation=remboursement]')).toContainText('(bénéficiaire)');
   await expect(f1.locator('[data-operation=commission][data-statut=a_regulariser]')).toContainText('déjà versée : 180,00');
-  await expect(f1.locator('[data-a-regulariser]')).toContainText('Commission L’ArtBo non due');
+  await expect(f1.locator('[data-a-regulariser]')).toContainText('Commission L’ArtBo (non due) — versé en trop, à restituer au compte de l’artiste : 180,00');   // v1.74 (L5)
   expect(await page.locator('#prod-an-e1 .subtab, #prod-an-e1 [data-tab=annulation]').first().textContent()).toContain('⚠︎');
 
   // 2. acompte facturé mais jamais encaissé, 0 € dus : avoir à émettre, AUCUN remboursement ; relance d'impayé suspendue
@@ -307,6 +308,7 @@ test('v1.72.3 — qui doit payer qui : l’artiste annule (acompte encaissé res
   await expect(f3.locator('[data-operation=facture]')).toContainText('800,00 € HT');
   await expect(f3.locator('[data-operation=paiement]')).toContainText('844,00 € TTC');
 
-  expect(await ecritures(page)).toEqual(['show_annuler', 'show_annuler', 'show_annuler']);   // ni avoir, ni remboursement, ni document
+  // ni avoir, ni remboursement, ni document ; (v1.74, L5) commission « non due » enregistrée sur la fiche (ligne non figée)
+  expect(await ecritures(page)).toEqual(['show_annuler', 'annulation_commission', 'show_annuler', 'show_annuler']);
   expectClean(ctx);
 });

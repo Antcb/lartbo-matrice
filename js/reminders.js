@@ -23,7 +23,7 @@
  */
 import { acompteRetire, annulationOf, commissionState, etatAnnulation, isInvoiced, payAmount, paymentsOf, reglementsOf, soldeeParAvoir } from './calc.js';
 import { CONFIRMED_PROD } from './constants.js';
-import { TOLERANCE } from './annulation-regles.js';
+import { TOLERANCE, avecMontant } from './annulation-regles.js';
 import { addDays, eur2, today, workDay, addMonths, workDayBefore } from './utils.js';
 import { setting } from './selectors.js';
 
@@ -204,7 +204,7 @@ export function remindersOf(s, {all = false, delais} = {}){
   // Même règle côté serveur : reminder_candidates (v1.72, colonnes annul_le / envoi_ok / impaye_ok, règle annulation_facture)
   if (annulee){
     const e = etatAnnulation(s);
-    if (e?.regime !== 'cession') return out;
+    if (!avecMontant(e?.regime)) return out;   // (v1.74, L8) coréalisation comme une cession
     const jour = parisDay(e.a.created_at);
     for (const p of pays.filter(x => x.annulation === 'recalculee' && !isInvoiced(x) && (payAmount(x) || 0) > 0.005))
       rule(p.kind, jour, annulFactureTitle(p), 'annulation_facture');

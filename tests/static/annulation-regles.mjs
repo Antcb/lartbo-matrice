@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 // js/utils.js (r2, fonction officielle) ne se charge pas hors du navigateur : seule son arrondi au centime est repris pour l'essai
 const src = readFileSync(new URL('../../js/annulation-regles.js', import.meta.url), 'utf8')
   .replace("import { r2 } from './utils.js';", "const r2 = n => Math.round((Number(n) || 0) * 100) / 100;");
-const { planAnnulation, regimeAnnulation, relanceImpaye, operationsAnnulation, suiviRegularisation } = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
+const { planAnnulation, regimeAnnulation, relanceImpaye, operationsAnnulation, suiviRegularisation, suiviCommission, avecMontant } = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
 
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const lignes = (soldeEmis = false) => [
@@ -95,7 +95,7 @@ v = sv({ du: 0, factureBrutHt: 1200, avoirsHt: 1200, encaisseHt: 0, encaisseTtc:
 ok(v.pret && !v.blocages.length, 'A : tout réglé, avenant, commission non due jamais versée → prêt à clôturer');
 ok(!sv({ du: 0, factureBrutHt: 1200, avoirsHt: 1200, rembourseFaitTtc: 1266, avenant: { signe: true, lien: ' ' } }).pret, 'avenant coché sans lien : non prêt');
 // A' : commission
-ok(codes(sv({ du: 0, commission: { existe: true, statut: 'non_due', versee: true }, factureEmise: false })) === 'commission', "A' : non due déjà versée → bloque");
+ok(codes(sv({ du: 0, commission: { existe: true, statut: 'non_due', versee: true, verse: 180 }, factureEmise: false })) === 'commission', "A' : non due déjà versée → bloque (v1.74 : trop-versé à restituer)");
 ok(codes(sv({ du: 0, commission: { existe: true, statut: 'a_revoir' }, factureEmise: false })) === 'commission', "A' : à revoir → bloque");
 ok(sv({ du: 0, commission: { existe: false }, factureEmise: false }).pret, 'sans commission : rien ne bloque de ce côté');
 // B : jamais encaissé : avoir, aucun remboursement
@@ -115,7 +115,46 @@ ok(v.remboursement.resteTtc === null && v.remboursement.resteHt === 1200 && v.bl
 // G : dispense ; H : booking
 v = sv({ du: 0, factureEmise: false });
 ok(v.pret && v.avenantDispense, 'G : sans frais, aucune facture émise → avenant dispensé, prêt');
-ok(!suiviRegularisation({ regime: 'booking', du: null }).pret && suiviRegularisation({ regime: 'booking', du: null }).blocages[0].code === 'regime', 'H : booking non clôturable en L4');
+// (v1.74, L5) booking : la régularisation porte sur la seule commission (plus de blocage « régime ») — même règle : essai SQL v1.74 (B)
+ok(suiviRegularisation({ regime: 'booking', du: null }).pret, 'H : booking sans commission : rien à régulariser');
+ok(codes(suiviRegularisation({ regime: 'booking', du: null, commission: { existe: true, statut: 'a_revoir' } })) === 'commission', 'H : booking, commission à revoir → seul blocage (pas d’avenant)');
 // tolérance d'un centime
 ok(sv({ du: 1000, factureBrutHt: 1000, encaisseHt: 1000, encaisseTtc: 1054.99, factureEmise: true, avenant: { signe: true, lien: 'x' } }).pret, 'écart d’un centime toléré');
+// ═══ v1.74 — mêmes figures que l'essai SQL v1.74 ═══
+ok(avecMontant('cession') && avecMontant('corea') && !avecMontant('booking') && !avecMontant('coprod'), 'L8 : montant dû en cession et coréalisation seulement');
+// L5 production : maintenue 300 € ; rien versé → bloque ; 300 versés → réglée ; non due après versement → trop-versé à restituer
+let c = suiviCommission({ mode: 'production', statut: 'maintenue', retenue: 300, verse: 0 });
+ok(c.cible === 300 && c.bloque && /à verser à L’ArtBo : 300\.00 €/.test(c.motif), 'P1 : 300 € retenus, rien versé → 300 € à verser');
+ok(!suiviCommission({ mode: 'production', statut: 'maintenue', retenue: 300, verse: 300 }).bloque, 'P1 : 300 € versés = retenus → réglée');
+c = suiviCommission({ mode: 'production', statut: 'non_due', verse: 300 });
+ok(c.bloque && /restituer/.test(c.motif), 'P1 : non due après versement → trop-versé à restituer, bloque');
+ok(!suiviCommission({ mode: 'production', statut: 'non_due', verse: 0 }).bloque && suiviCommission({ statut: 'a_revoir' }).bloque && suiviCommission({ statut: 'a_revoir' }).cible === null,
+  'P2 : non due jamais versée → réglée ; à revoir → bloque (cible inconnue)');
+ok(!suiviCommission({ mode: 'production', statut: 'maintenue', retenue: 300, verse: 299.995 }).bloque, 'L5 : écart d’un centime toléré');
+// L5 booking : 400 € retenus ; facture non émise → à émettre ; émise non encaissée → à encaisser ; encaissée → réglée ; non due après facture → avoir
+c = suiviCommission({ mode: 'booking', statut: 'maintenue', retenue: 400, factureNetHt: 0, encaisseHt: 0 });
+ok(c.bloque && /facture de commission à émettre : 400\.00 €/.test(c.motif), 'B : facture de commission 400 € HT à émettre');
+c = suiviCommission({ mode: 'booking', statut: 'maintenue', retenue: 400, factureNetHt: 400, encaisseHt: 0 });
+ok(c.bloque && /à encaisser/.test(c.motif) && !/à émettre/.test(c.motif), 'B : facture émise, pas encaissée → à encaisser');
+ok(!suiviCommission({ mode: 'booking', statut: 'maintenue', retenue: 400, factureNetHt: 400, encaisseHt: 400 }).bloque, 'B : facturée et encaissée → réglée');
+c = suiviCommission({ mode: 'booking', statut: 'non_due', factureNetHt: 400, encaisseHt: 400 });
+ok(c.bloque && /avoir de commission/.test(c.motif) && /à rembourser à l’artiste/.test(c.motif), 'B : non due après encaissement → avoir et remboursement à l’artiste');
+v = suiviRegularisation({ regime: 'booking', du: null, commission: { existe: true, statut: 'maintenue', retenue: 400, factureNetHt: 400, encaisseHt: 400 } });
+ok(v.pret && v.commission.cible === 400, 'B : booking prêt à clôturer sur la seule commission');
+// L5 dans une cession : la commission bloque comme les autres rubriques
+v = sv({ du: 0, factureEmise: false, commission: { existe: true, statut: 'maintenue', retenue: 300, verse: 0 } });
+ok(codes(v) === 'commission', 'cession : commission maintenue non versée → bloque la clôture');
+// L8 coproduction : résultat clôturé + avenant ; coréalisation : comme une cession ; coréalisation sans montant : à saisir
+v = suiviRegularisation({ regime: 'coprod', du: null });
+ok(codes(v) === 'avenant,resultat', 'K : coproduction — résultat à clôturer, avenant → bloquent');
+ok(suiviRegularisation({ regime: 'coprod', du: null, resultatCloture: true, avenant: { signe: true, lien: 'https://exemple.test/k' } }).pret, 'K : résultat clôturé + avenant → prêt');
+v = suiviRegularisation({ regime: 'corea', du: 1500, tva: 5.5, factureBrutHt: 1200, encaisseHt: 1200, encaisseTtc: 1266, factureEmise: true, avenant: { signe: true, lien: 'x' } });
+ok(v.cession && v.facturation.reste === 300 && codes(v) === 'encaissement,facturation', 'C : coréalisation 1 500 € dus → 300 € à facturer, comme une cession');
+ok(codes(suiviRegularisation({ regime: 'corea', du: null })) === 'regime', 'C : coréalisation sans montant (fiche d’avant) → montant dû à saisir');
+// L6 : indemnité comprise dans le montant dû — plan des lignes de cession sur montant dû − indemnité (2 000 − 500)
+p = planAnnulation({ du: 2000 - 500, lignes: [{ id: 'a', kind: 'acompte', sort: 1, emise: true, montant: 1200 }, { id: 's', kind: 'solde', sort: 2, emise: false, montant: 2800 }] });
+ok(p.resteAFacturer === 300 && p.plan[0].nouveau === 300, 'I : indemnité 500 € → solde 300 € (2 000 − 500 − 1 200)');
+// commission maintenue dans « qui doit payer qui »
+o = operationsAnnulation({ regime: 'cession', du: 2000, tva: 5.5, commission: { existe: true, statut: 'maintenue', retenue: 300, montant: 600 } });
+ok(o.find(x => x.type === 'commission').statut === 'maintenue' && o.find(x => x.type === 'commission').retenue === 300, 'opérations : commission maintenue, 300 € retenus');
 console.log(`annulation-regles : ${n}/${n} conformes`);

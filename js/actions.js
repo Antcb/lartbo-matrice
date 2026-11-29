@@ -31,6 +31,7 @@ import { callProspect, cancelAutoRelances, closeNoAnswer, deleteProspect, detach
 import { EMP_ACTIONS, editEmployee } from './views/employees.js';
 import { BUDGET_ACTIONS, confirmProvisionalCommission } from './budget-actions.js';
 import { ANNUL_ACTIONS, STATUT_VERROUILLE, annulationRequise, annulerDate, statutVerrouille } from './annulation.js';
+import { REPORT_ACTIONS } from './report.js';
 
 /** Nouveau suivi : créé tout de suite et ouvert dans l'espace de prospection (pas de fenêtre) */
 async function newSuivi(structureId){
@@ -82,6 +83,7 @@ export const ACTIONS = {
   ...TEXT_ACTIONS,
   ...BUDGET_ACTIONS,
   ...ANNUL_ACTIONS,
+  ...REPORT_ACTIONS,
   employeeCard: t => editEmployee(t.dataset.id),
   closeModal: t => (t.dataset.level==='2' ? $('#modal2') : $('#modal')).close(),
   // suppression depuis une fenêtre : fenêtre de dialogue de l'application (Q20) — Annuler, Échap ou clic dehors ne suppriment jamais rien
