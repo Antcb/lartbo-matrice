@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.75.3 — 29/11/2026
+- export des suivis : repli « Direction » — toute fonction de direction technique ou d'assistanat exclue, quelle que soit la formulation (« Directeur-technique », « Directeur adjoint technique », « Assistante à la direction ») — point 06
+
+
 ## 1.75.2 — 29/11/2026
 - export des suivis : recherche saisie dans Suivi reprise ; directeur technique et assistante de direction exclus du repli « Direction » (restent exportés s'ils sont destinataires) — décisions du 29/11, point 06
 

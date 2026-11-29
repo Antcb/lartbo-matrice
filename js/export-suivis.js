@@ -32,7 +32,9 @@ const PROGRAMMATION = /programmat(eur|rice|ion)/i;
 const DIRECTION = /\bdirect(eur|rice|ion)s?\b/i;
 // repli « Direction » seulement (décision d'Anthony du 29/11/2026, 19 h 15) : ni direction technique, ni assistanat de direction ;
 // ces personnes restent exportées si elles sont réellement destinataires ou en copie
-const HORS_DIRECTION = /\bdirect(eur|rice|ion)s?\s+techniques?\b|\bassistant(e)?s?\s+(de\s+(la\s+)?)?direction\b/i;
+// (29/11/2026, 20 h 36 : même règle quelle que soit la ponctuation ou la formulation — « Directeur-technique », « Directeur adjoint
+// technique », « Assistante à la direction ») : une fonction de direction qui parle aussi de technique ou d'assistanat est exclue
+const HORS_DIRECTION = /techni|assistan/i;
 const direction = f => String(f || '').split(/\s*[,;/]\s*/).some(r => DIRECTION.test(r) && !HORS_DIRECTION.test(r));
 
 /**
