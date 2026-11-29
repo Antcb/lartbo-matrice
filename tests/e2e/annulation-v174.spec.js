@@ -192,7 +192,7 @@ test('v1.74 — L7 « Reporter la date » depuis la fenêtre de la date et Produ
   await expect(fiche(page, 'an-h2').locator('[data-avenant-doc]')).toHaveAttribute('href', /1AvenantGenereFictif000000000/);
   const appel = await page.evaluate(() => window.__calls.find(c => c.fn === 'script-google' && c.body?.action === 'contract'));
   expect(appel.body.payload).toMatchObject({ template_id: '1ModeleAvenantFictif0000000000', folder_id: 'dossier-fictif-h2' });
-  expect(appel.body.payload.tags['Montant total dû HT']).toMatch(/^2\s000,00$/);   // espace insécable, comme les contrats
+  expect(appel.body.payload.tags['Montant total dû HT']).toBe('2 000,00');   // espace ordinaire (espace fine convertie, comme les contrats)
   expect(appel.body.payload.name).toMatch(/^Avenant annulation • /);
   expect((await suivi(page, 'an-h2')).codes).toContain('avenant');   // généré ≠ signé
   expectClean(ctx);
