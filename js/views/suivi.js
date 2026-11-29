@@ -9,14 +9,14 @@
 import { LOG_ICON, LOG_KINDS, PROSPECT, PROSPECT_LABEL, PROSPECT_OPTS, isOff, stColor } from '../constants.js';
 import { lingering, summaryRetryAt } from '../data.js';
 import { distKm, routeCached, route } from '../geo.js';
-import { suiviClosed, projFilterOk, byId, isDone, tasksOfStructure, urgency, filesOf, lastExchange, linksOfStructure, logsOf, logRealAt, logWhen, placeOfSuivi, placeText, projIds, projName, projNames, projectOptions, showCoords, showPlace, showPlaceNote, showsOfProject, structName, suiviCoords } from '../selectors.js';
+import { suiviClosed, projFilterOk, byId, isDone, tasksOfStructure, urgency, filesOf, lastExchange, linksOfStructure, logsOf, logRealAt, logWhen, placeOfSuivi, placeText, projIds, projName, projNames, projectOptions, showCoords, suiviCherche, showPlace, showPlaceNote, showsOfProject, structName, suiviCoords } from '../selectors.js';
 import { ENV } from '../config.js';
 import { S, localDel, localGet, localSet } from '../state.js';
 import { inactiveToggle, dropZone, fileRow, fold, projPicker, stSelect, pstBadge, stBadge, tabsBar, curTab, viewHead } from '../ui/bits.js';
 import { cAc, cIn, cSel, projChips } from '../ui/cells.js';
 import { acInput } from '../ui/autocomplete.js';
 import { dateInput } from '../ui/datefield.js';
-import { $, addDays, addMonths, daysBetween, esc, eur, fmtDate, fmtShort, matches, md, period, safeHtml, today, dayOf, fmtTime } from '../utils.js';
+import { $, addDays, addMonths, daysBetween, esc, eur, fmtDate, fmtShort, md, period, safeHtml, today, dayOf, fmtTime } from '../utils.js';
 import { setMapData } from './booking.js';
 import { isDraftLog, relanceHistory } from '../prospection.js';
 import { logSource } from '../mailbox.js';
@@ -29,7 +29,7 @@ export function viewProspects(){
   let rows = S.db.prospects.filter(p => projFilterOk(projIds(p)) && (!st || p.status===st));
   const nClosed = st ? 0 : rows.filter(p=>suiviClosed(p) && !lingering(p.id)).length;
   if (!st && !S.showClosed) rows = rows.filter(p=>!suiviClosed(p) || lingering(p.id));
-  if (q) rows = rows.filter(p => matches(`${structName(p.structure_id)} ${byId('structures',p.structure_id)?.city||''} ${projNames(p)} ${p.summary||''}`, q));
+  if (q) rows = rows.filter(p => suiviCherche(p, q));
   rows = rows.map(p=>({p, last:lastExchange(p)})).sort((a,b)=>(b.last||'').localeCompare(a.last||'') || (b.p.updated_at||'').localeCompare(a.p.updated_at||''));
   return viewHead('Suivi', {
     sub: `${rows.length} suivi${rows.length>1?'s':''}`,

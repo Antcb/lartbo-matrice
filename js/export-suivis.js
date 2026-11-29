@@ -30,6 +30,10 @@ export const destinatairesEnvoi = l => [...addrsIn(l.contact_name), ...(l.contac
 
 const PROGRAMMATION = /programmat(eur|rice|ion)/i;
 const DIRECTION = /\bdirect(eur|rice|ion)s?\b/i;
+// repli « Direction » seulement (décision d'Anthony du 29/11/2026, 19 h 15) : ni direction technique, ni assistanat de direction ;
+// ces personnes restent exportées si elles sont réellement destinataires ou en copie
+const HORS_DIRECTION = /\bdirect(eur|rice|ion)s?\s+techniques?\b|\bassistant(e)?s?\s+(de\s+(la\s+)?)?direction\b/i;
+const direction = f => String(f || '').split(/\s*[,;/]\s*/).some(r => DIRECTION.test(r) && !HORS_DIRECTION.test(r));
 
 /**
  * contacts : personnes de la structure, dans l'ordre de la fiche — {id, nom, mails: [adresse, adresse 2], tels, fonction, etoile}
@@ -47,7 +51,7 @@ const mailsDe = c => [...new Set((c?.mails || []).map(m => String(m || '').trim(
 /** Repli sans destinataire reconnu : {contact, priorite} (1 étoilé, 2 programmation, 3 direction, 4 première adresse) ou null */
 export function contactRepli(contacts){
   const avecMail = (contacts || []).filter(c => mailsDe(c).length);
-  const regles = [c => !!c.etoile, c => PROGRAMMATION.test(c.fonction || ''), c => DIRECTION.test(c.fonction || ''), () => true];
+  const regles = [c => !!c.etoile, c => PROGRAMMATION.test(c.fonction || ''), c => direction(c.fonction), () => true];
   for (let i = 0; i < regles.length; i++){
     const c = avecMail.find(regles[i]);
     if (c) return {contact: {...c, mail: mailsDe(c)[0]}, priorite: i + 1};

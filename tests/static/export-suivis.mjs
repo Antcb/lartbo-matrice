@@ -74,6 +74,16 @@ r = contactRepli([paul, C('p3', 'Ana', ['ana@lucioles.fr'], 'Chargée du program
 ok(r.priorite === 4 && r.contact.id === 'paul', '« programme » n’est pas la programmation');
 r = contactRepli([paul, C('p2', 'Max', ['max@lucioles.fr'], 'Chargé de programmation')]);
 ok(r.priorite === 2 && r.contact.id === 'p2', 'programmation reconnue');
+// repli « Direction » : ni directeur technique, ni assistante de direction (décision du 29/11/2026, 19 h 15)
+r = contactRepli([paul, C('dt', 'Luc', ['luc@lucioles.fr'], 'Directeur technique'), C('ad', 'Ines', ['ines@lucioles.fr'], 'Assistante de direction')]);
+ok(r.priorite === 4 && r.contact.id === 'paul', 'directeur technique et assistante de direction : pas de repli « Direction »');
+r = contactRepli([C('dt', 'Luc', ['luc@lucioles.fr'], 'Directrice technique'), C('ad', 'Ines', ['ines@lucioles.fr'], 'Assistant de la direction'), dir]);
+ok(r.priorite === 3 && r.contact.id === 'dir', 'le vrai directeur est retenu après eux');
+r = contactRepli([paul, C('d3', 'Eva', ['eva@lucioles.fr'], 'Directrice technique, Directrice')]);
+ok(r.priorite === 3 && r.contact.id === 'd3', 'aussi directrice : retenue');
+// destinataire ou en copie : exporté quelle que soit sa fonction
+rows = lignesSuivi(base, [paul, dir, lea, C('dt', 'Luc', ['luc@lucioles.fr'], 'Directeur technique'), C('ad', 'Ines', ['ines@lucioles.fr'], 'Assistante de direction')], ['luc@lucioles.fr', 'ines@lucioles.fr']);
+ok(rows.map(r => r.personne).join() === 'Luc,Ines', 'directeur technique et assistante de direction destinataires : exportés');
 // ni étoilé, ni programmation, ni direction : première adresse de la fiche
 r = contactRepli([C('vide', 'Sans mail', []), paul, C('autre', 'Autre', ['autre@lucioles.fr'])]);
 ok(r.priorite === 4 && r.contact.id === 'paul' && r.contact.mail === 'paul@lucioles.fr', 'première adresse de la fiche');

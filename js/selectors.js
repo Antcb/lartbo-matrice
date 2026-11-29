@@ -7,7 +7,7 @@ import { DEFAULT_DEPARTMENTS, PRIORITY_LABEL, TEAM_NAMES, isOff } from './consta
 import { lingering } from './data.js';
 import { ENV } from './config.js';
 import { S } from './state.js';
-import { addDays, dayOf, daysUntil, fmtDate, norm, today } from './utils.js';
+import { addDays, dayOf, daysUntil, fmtDate, matches, norm, today } from './utils.js';
 import { addrsIn } from './export-suivis.js';
 
 const CACHE = {};
@@ -240,6 +240,8 @@ export const suiviClosed = p => p?.status === 'Closed' || p?.status === 'Confirm
 export function projIds(p){ return (p.project_ids && p.project_ids.length) ? p.project_ids : (p.project_id ? [p.project_id] : []); }
 
 export function projNames(p){ return projIds(p).map(projName).filter(Boolean).join(', '); }
+/** Recherche de l'onglet Suivi (structure, ville, artistes, résumé) — même filtre à l'écran et dans l'export (v1.75) */
+export const suiviCherche = (p, q) => !q || matches(`${structName(p.structure_id)} ${byId('structures', p.structure_id)?.city || ''} ${projNames(p)} ${p.summary || ''}`, q);
 
 export const prospectsOfProject = id => cached('prospects.proj', ['prospects'], () => {
   const m = new Map(); for (const p of S.db.prospects) for (const pid of projIds(p)){ let a = m.get(pid); if (!a) m.set(pid, a=[]); a.push(p); } return m; }).get(id) || [];
