@@ -13,7 +13,7 @@ import { CFG } from './config.js';
 import { CONTACT_ROLES, STRUCT_TAGS, CONFIRMED_PROD, CONTRACTS, EVENT_KINDS, PRICING, PRIORITIES, PRIORITY_OPTS, PROSPECT, PROSPECT_LABEL, PROSPECT_OPTS, STATUSES, TASK_STATUS, TASK_STATUS_OPTS, TEAM_NAMES, TICKETING, isOff } from './constants.js';
 import { archiveShow, deleteShow, insert, reactivateReminders, purgeStored, refreshFor, remove, removeWhere, save, saveLinger, sb, showDeletionState, signedUrl, syncLinks, uploadFiles } from './data.js';
 import { fillCoords, geocode, geoFrance, searchPlaces } from './geo.js';
-import { contactMails, contactsWithMail, prospectionState, defaultCommission, settingAcompte, suiviClosed, attachmentsOf, byId, deptNames, isDone, eventsOfStructure, setting, lastExchange, linkRole, linksOfContact, linksOfStructure, logsOf, placeOfSuivi, projIds, showPlaceNote, projName, projectOptions, prospectTitle, spectaclesOf, defaultSpectacleId } from './selectors.js';
+import { contactMails, contactsWithMail, prospectionState, defaultCommission, settingAcompte, suiviClosed, attachmentsOf, byId, deptNames, isDone, eventsOfStructure, setting, lastExchange, linkRole, linksOfContact, linksOfStructure, logsOf, suiviCherche, placeOfSuivi, projIds, showPlaceNote, projName, projectOptions, prospectTitle, spectaclesOf, defaultSpectacleId } from './selectors.js';
 import { S, touch } from './state.js';
 import { CREATORS } from './ui/autocomplete.js';
 import { fileRow, remindersSuspendedNote } from './ui/bits.js';
@@ -656,7 +656,7 @@ export function editProspect(id){
 
 /**
  * (v1.75, point 06) Export Excel des suivis de prospection — règles : js/export-suivis.js. Fenêtre préremplie avec les filtres actifs
- * de Suivi (artistes, statut, suivis clos affichés) ; choix des artistes, de la période (dernier échange) et des statuts ; le fichier
+ * de Suivi (artistes, statut, suivis clos affichés, recherche saisie) ; choix des artistes, de la période (dernier échange) et des statuts ; le fichier
  * .xlsx se télécharge directement (sélection et dédoublonnage automatiques, sans aperçu). Projet › Suivis : l'artiste du projet.
  */
 export function exportSuivis(projectId){
@@ -664,10 +664,11 @@ export function exportSuivis(projectId){
   const artistes = fixed ? [fixed.id] : S.projects.length ? [...S.projects] : projectOptions(!S.showInactive).map(x => x.id);
   const statuts = !fixed && S.suiviStatus ? [S.suiviStatus] : PROSPECT.filter(x => S.showClosed || !suiviClosed({status: x}));
   openModal({ title: fixed ? `Exporter les suivis — ${fixed.name}` : 'Exporter les suivis', saveLabel:'Télécharger',
-    values:{artistes, statuses: statuts},
+    values:{artistes, statuses: statuts, recherche: fixed ? '' : (S.search.prospects || '')},
     fields:[
       ...(fixed ? [] : [{k:'artistes', label:'Artiste(s)', type:'checks', options:projectOptions(!S.showInactive, artistes).map(x => [x.id, x.name]), full:true}]),
       {k:'statuses', label:'Statuts', type:'checks', options:PROSPECT_OPTS, full:true},
+      ...(fixed ? [] : [{k:'recherche', label:'Recherche (structure, ville, artiste, mot du résumé)', placeholder:'Aucune', full:true}]),
       {k:'from', label:'Dernier échange à partir du', type:'date'}, {k:'to', label:'jusqu’au', type:'date'},
     ],
     onSave: async v => {
@@ -675,7 +676,8 @@ export function exportSuivis(projectId){
       if (!choix.length){ toast('Coche au moins un artiste', true); return false; }
       if (!v.statuses.length){ toast('Coche au moins un statut', true); return false; }
       if (v.from && v.to && v.from > v.to){ toast('La période commence après sa fin', true); return false; }
-      const list = suivisRetenus(S.db.prospects.map(p => ({...p, artistes: projIds(p)})), {artistes: choix, statuts: v.statuses, du: v.from, au: v.to}, lastExchange);
+      const list = suivisRetenus(S.db.prospects.map(p => ({...p, artistes: projIds(p)})), {artistes: choix, statuts: v.statuses, du: v.from, au: v.to}, lastExchange)
+        .filter(p => fixed || suiviCherche(p, String(v.recherche || '').trim()));
       let dest;
       try { dest = await destinatairesSuivis(list); } catch (err) { toast('Mails liés illisibles : ' + err.message, true); return false; }
       const rows = [];

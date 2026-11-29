@@ -5,8 +5,8 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { openApp, expectClean } from './helpers.js';
 
-async function preparer(page, { status = '' } = {}) {
-  await page.evaluate(async st => {
+async function preparer(page, { status = '', recherche = '', luc = false } = {}) {
+  await page.evaluate(async ({ st, recherche, luc }) => {
     const { S } = await import('./js/state.js'); const app = await import('./js/app.js');
     const ajout = {
       // fiche de « Salle Exemple » : Paul (accueil, première adresse), Jean (directeur), Camille (programmation)
@@ -36,13 +36,21 @@ async function preparer(page, { status = '' } = {}) {
       Object.assign(db.prospects.find(p => p.id === 'pr-1'), { mail_to: 'Paul <paul@example.com>', project_ids: ['art-a'] });
       Object.assign(db.contacts.find(c => c.id === 'ct-1'), { phone: '06 00 00 00 01' });
       // ordre de la fiche : Paul, Jean, Camille
-      db.contact_structures.sort((a, b) => ['ct-3', 'ct-2', 'ct-1'].indexOf(a.contact_id) - ['ct-3', 'ct-2', 'ct-1'].indexOf(b.contact_id));
+      // directeur technique placé avant le directeur ; programmation retirée (repli « Direction » à départager)
+      if (luc && !db.contacts.some(c => c.id === 'ct-4')) {
+        db.contacts.push({ id: 'ct-4', display_name: 'Luc Technique', email: 'luc@example.com', roles: ['Directeur technique'] },
+          { id: 'ct-5', display_name: 'Inès Assistante', email: 'ines@example.com', roles: ['Assistante de direction'] });
+        db.contact_structures.push({ contact_id: 'ct-4', structure_id: 'st-1' }, { contact_id: 'ct-5', structure_id: 'st-1' });
+        db.contacts.find(c => c.id === 'ct-1').roles = ['Accueil'];
+        db.contacts.find(c => c.id === 'ct-3').email = ''; db.contacts.find(c => c.id === 'ct-3').email_2 = '';
+      }
+      db.contact_structures.sort((a, b) => ['ct-3', 'ct-4', 'ct-5', 'ct-2', 'ct-1'].indexOf(a.contact_id) - ['ct-3', 'ct-4', 'ct-5', 'ct-2', 'ct-1'].indexOf(b.contact_id));
     }
     const { touch } = await import('./js/state.js'); for (const t of ['contacts', 'contact_structures', 'prospects', 'prospect_logs']) touch(t);
-    S.projects = ['art-a']; S.suiviStatus = st; S.showClosed = false; S.suiviPage = null;
+    S.projects = ['art-a']; S.search.prospects = recherche; S.suiviStatus = st; S.showClosed = false; S.suiviPage = null;
     window.__calls.length = 0;
     app.go('prospects'); app.render();
-  }, status);
+  }, { st: status, recherche, luc });
   await page.locator('[data-act="exportSuivis"]').first().click();
   return page.locator('#modal');
 }
@@ -121,5 +129,46 @@ test('Projet › Suivis › Exporter : artiste du projet, sans choix d’artiste
   const t = await lireXlsx(page, await telechargement);
   // pr-3 (Artiste Bêta) : aucun mail → programmation (Camille)
   expect(t.slice(1).map(r => [r[0], r[5], r[6], r[9]])).toEqual([['Salle Exemple', 'Intérêt', 'Camille Exemple', 'Artiste Bêta']]);
+  expectClean(ctx);
+});
+
+test('Recherche saisie dans Suivi : reprise dans la fenêtre et appliquée à l’export', async ({ page }) => {
+  const ctx = await openApp(page);
+  const dlg = await preparer(page, { recherche: 'bourg-test' });
+  await expect(dlg.locator('[name="recherche"]')).toHaveValue('bourg-test');
+  const telechargement = page.waitForEvent('download');
+  await dlg.getByRole('button', { name: 'Télécharger' }).click();
+  const t = await lireXlsx(page, await telechargement);
+  expect(t.slice(1).map(r => r[0])).toEqual(['Festival Fictif']);
+  expectClean(ctx);
+});
+
+test('Repli « Direction » : ni directeur technique ni assistante de direction ; destinataires, ils restent exportés', async ({ page }) => {
+  const ctx = await openApp(page);
+  const dlg = await preparer(page, { luc: true });
+  // pr-6 envoyé à Luc et Inès en plus de Jean : tous trois exportés
+  await page.evaluate(async () => {
+    const { S, touch } = await import('./js/state.js');
+    for (const db of [window.__DB, S.db]) db.prospect_logs.find(l => l.id === 'lg-4').contact_name = 'jean@example.com, luc@example.com, ines@example.com';
+    touch('prospect_logs');
+  });
+  const telechargement = page.waitForEvent('download');
+  await dlg.getByRole('button', { name: 'Télécharger' }).click();
+  const t = (await lireXlsx(page, await telechargement)).slice(1);
+  // pr-2 (aucun mail, plus de programmation) : le directeur, pas le directeur technique ni l'assistante placés avant lui
+  expect(t.filter(r => r[5] === 'Option').map(r => [r[6], r[7]])).toEqual([['Jean Directeur', 'jean@example.com']]);
+  expect(t.filter(r => r[5] === 'Mail envoyé' && r[0] === 'Salle Exemple').map(r => r[6])).toEqual(['Luc Technique', 'Inès Assistante', 'Jean Directeur']);
+  expectClean(ctx);
+});
+
+test('Recherche : même filtre qu’à l’écran (mot du résumé)', async ({ page }) => {
+  const ctx = await openApp(page);
+  const dlg = await preparer(page, { recherche: 'fictif' });
+  const ecran = await page.locator('[data-search="prospects"]').inputValue();
+  expect(ecran).toBe('fictif');
+  const telechargement = page.waitForEvent('download');
+  await dlg.getByRole('button', { name: 'Télécharger' }).click();
+  // « fictif » : structure Festival Fictif (pr-5) et résumé « Échange fictif » (pr-1), comme la liste de Suivi
+  expect([...new Set((await lireXlsx(page, await telechargement)).slice(1).map(r => r[0] + ' / ' + r[5]))].sort()).toEqual(['Festival Fictif / Mail envoyé', 'Salle Exemple / Intérêt']);
   expectClean(ctx);
 });
