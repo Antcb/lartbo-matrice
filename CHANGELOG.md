@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.76.0 — 29/11/2026
+- export des dates : code postal (texte) et ville du lieu de représentation ; options « Cachet HT » et « Montant HT après déduction de la commission » — point 14
+
+
 ## 1.75.3 — 29/11/2026
 - export des suivis : repli « Direction » — toute fonction de direction technique ou d'assistanat exclue, quelle que soit la formulation (« Directeur-technique », « Directeur adjoint technique », « Assistante à la direction ») — point 06
 
