@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 // js/utils.js (r2, fonction officielle) ne se charge pas hors du navigateur : seule son arrondi au centime est repris pour l'essai
 const src = readFileSync(new URL('../../js/annulation-regles.js', import.meta.url), 'utf8')
   .replace("import { r2 } from './utils.js';", "const r2 = n => Math.round((Number(n) || 0) * 100) / 100;");
-const { planAnnulation, regimeAnnulation, relanceImpaye, operationsAnnulation, suiviRegularisation, suiviCommission, avecMontant } = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
+const { planAnnulation, regimeAnnulation, relanceImpaye, operationsAnnulation, suiviRegularisation, suiviCommission, avecMontant, montantDuAuto } = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
 
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const lignes = (soldeEmis = false) => [
@@ -121,7 +121,16 @@ ok(codes(suiviRegularisation({ regime: 'booking', du: null, commission: { existe
 // tolérance d'un centime
 ok(sv({ du: 1000, factureBrutHt: 1000, encaisseHt: 1000, encaisseTtc: 1054.99, factureEmise: true, avenant: { signe: true, lien: 'x' } }).pret, 'écart d’un centime toléré');
 // ═══ v1.74 — mêmes figures que l'essai SQL v1.74 ═══
-ok(avecMontant('cession') && avecMontant('corea') && !avecMontant('booking') && !avecMontant('coprod'), 'L8 : montant dû en cession et coréalisation seulement');
+ok(avecMontant('cession') && avecMontant('corea') && avecMontant('coprod') && !avecMontant('booking'), 'L8 : montant dû en cession, coréalisation et coproduction');
+// L8 (décision du 29/11/2026, 11 h 40) : montant dû d'après l'origine — même calcul : annulation_du_auto (essai SQL v1.74, C et K)
+ok(montantDuAuto({ regime: 'coprod', origine: 'artiste', acompteFactureNetHt: 1200 }) === 0, 'K : nous annulons → 0 (acompte remboursé)');
+ok(montantDuAuto({ regime: 'corea', origine: 'organisateur', acompteFactureNetHt: 1200 }) === 1200, 'C : l’organisateur annule → acompte gardé');
+ok(montantDuAuto({ regime: 'corea', origine: 'commun', acompteFactureNetHt: 1200 }) === null && montantDuAuto({ regime: 'cession', origine: 'artiste' }) === null,
+  'C : décision commune → montant saisi ; cession : jamais calculé');
+// L5 : restitution — réduit l'écart, partielle laisse ouvert
+const cr = suiviCommission({ mode: 'production', statut: 'non_due', verse: 300, restitue: 100 });
+ok(cr.bloque && cr.verse === 200 && cr.restitue === 100 && cr.ecarts[0].montant === 200, 'R5 : 100 € restitués sur 300 → 200 € encore à restituer');
+ok(!suiviCommission({ mode: 'production', statut: 'non_due', verse: 300, restitue: 300 }).bloque, 'R5 : 300 € restitués → réglée');
 // L5 production : maintenue 300 € ; rien versé → bloque ; 300 versés → réglée ; non due après versement → trop-versé à restituer
 let c = suiviCommission({ mode: 'production', statut: 'maintenue', retenue: 300, verse: 0 });
 ok(c.cible === 300 && c.bloque && /à verser à L’ArtBo : 300\.00 €/.test(c.motif), 'P1 : 300 € retenus, rien versé → 300 € à verser');
@@ -144,10 +153,9 @@ ok(v.pret && v.commission.cible === 400, 'B : booking prêt à clôturer sur la 
 // L5 dans une cession : la commission bloque comme les autres rubriques
 v = sv({ du: 0, factureEmise: false, commission: { existe: true, statut: 'maintenue', retenue: 300, verse: 0 } });
 ok(codes(v) === 'commission', 'cession : commission maintenue non versée → bloque la clôture');
-// L8 coproduction : résultat clôturé + avenant ; coréalisation : comme une cession ; coréalisation sans montant : à saisir
-v = suiviRegularisation({ regime: 'coprod', du: null });
-ok(codes(v) === 'avenant,resultat', 'K : coproduction — résultat à clôturer, avenant → bloquent');
-ok(suiviRegularisation({ regime: 'coprod', du: null, resultatCloture: true, avenant: { signe: true, lien: 'https://exemple.test/k' } }).pret, 'K : résultat clôturé + avenant → prêt');
+// L8 coproduction : comme une cession (montant dû 0 : avoir et remboursement de l'acompte), sans résultat ni reversement attendu
+v = suiviRegularisation({ regime: 'coprod', du: 0, tva: 5.5, factureBrutHt: 1200, encaisseHt: 1200, encaisseTtc: 1266, factureEmise: true, avenant: { signe: true, lien: 'x' } });
+ok(v.cession && codes(v) === 'avoir,remboursement' && v.remboursement.resteTtc === 1266, 'K : nous annulons → avoir 1 200 € HT et remboursement 1 266 € TTC, rien d’autre');
 v = suiviRegularisation({ regime: 'corea', du: 1500, tva: 5.5, factureBrutHt: 1200, encaisseHt: 1200, encaisseTtc: 1266, factureEmise: true, avenant: { signe: true, lien: 'x' } });
 ok(v.cession && v.facturation.reste === 300 && codes(v) === 'encaissement,facturation', 'C : coréalisation 1 500 € dus → 300 € à facturer, comme une cession');
 ok(codes(suiviRegularisation({ regime: 'corea', du: null })) === 'regime', 'C : coréalisation sans montant (fiche d’avant) → montant dû à saisir');

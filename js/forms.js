@@ -226,7 +226,7 @@ export function editShow(id, projectId, prefill={}){
       // (v1.74, L7) date confirmée ENGAGÉE dont le jour change : les autres champs s'enregistrent, le jour reste, puis « Reporter la
       // date » s'ouvre avec le jour demandé (même garde côté base : shows_report_guard)
       const viaReport = id && !viaAnnulation && reportRequis(s, v.date) ? v.date : null;
-      if (viaReport) v.date = s.date;
+      if (viaReport){ v.date = s.date; if ('date_end' in v) v.date_end = s.date_end ?? null; }   // la fin suit le report (même nombre de jours)
       const nowOff = isOff(v.status);
       let showId = id, ok = true;
       if (id){

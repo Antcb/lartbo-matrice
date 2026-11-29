@@ -14,8 +14,20 @@ import { r2 } from './utils.js';
 export const regimeAnnulation = s => (s?.prod_mode || 'production') === 'booking' ? 'booking'
   : s?.contract_type === 'Co-Production' ? 'coprod' : s?.contract_type === 'Co-Réalisation' ? 'corea' : 'cession';
 export const REGIME_LABEL = {cession: 'Cession', booking: 'Booking (commission seule)', coprod: 'Coproduction', corea: 'Coréalisation'};
-/** (v1.74, L8) Régimes avec un montant total dû : cession, et coréalisation (minimum garanti retenu) — même règle : base (annulations_montant) */
-export const avecMontant = r => r === 'cession' || r === 'corea';
+/** (v1.74, L8) Régimes avec un montant total dû : cession, coréalisation, coproduction — même règle : base (annulations_montant) */
+export const avecMontant = r => r === 'cession' || r === 'corea' || r === 'coprod';
+/**
+ * (v1.74, L8 — décision d'Anthony du 29/11/2026, 11 h 40) Coréalisation et coproduction annulées : billets remboursés ; ni solde à
+ * facturer, ni partage de résultat, ni reversement. Montant dû d'après l'origine : nous annulons (« artiste ») → 0 (acompte encaissé
+ * remboursé) ; l'organisateur annule → acompte facturé (net d'avoirs) gardé ; décision commune ou autre → montant saisi (null ici).
+ * Même calcul côté base : annulation_du_auto.
+ */
+export function montantDuAuto({regime, origine, acompteFactureNetHt = 0}){
+  if (regime !== 'corea' && regime !== 'coprod') return null;
+  if (origine === 'artiste') return 0;
+  if (origine === 'organisateur') return r2(acompteFactureNetHt);
+  return null;
+}
 /** (v1.74, L6) Libellé de la ligne d'indemnité (base : annulation_indemnite) */
 export const INDEMNITE_LABEL = 'Indemnité d’annulation';
 
@@ -57,7 +69,7 @@ export const COMMISSION_LABEL = {a_revoir: 'À revoir', non_due: 'Non due', main
  *  - booking : facture de commission nette d'avoirs (émise) → reste à facturer / avoir à émettre ; encaissé → reste à encaisser /
  *    à rembourser à l'artiste. Écart toléré : 1 centime. Ligne non figée : elle porte déjà le montant retenu (annulation_commission).
  */
-export function suiviCommission({mode, statut, retenue, factureNetHt = 0, encaisseHt = 0, verse = 0}){
+export function suiviCommission({mode, statut, retenue, factureNetHt = 0, encaisseHt = 0, verse = 0, restitue = 0}){
   const cible = statut === 'non_due' ? 0 : statut === 'maintenue' ? r2(retenue) : null;
   if (cible == null) return {cible, ecarts: [], bloque: true, motif: 'Commission à revoir : indique « non due » ou « maintenue » (montant)'};
   // écarts : {k, montant} — affichés par l'application avec eur2 (js/annulation.js), motif en clair pour l'historique et les essais
@@ -66,7 +78,10 @@ export function suiviCommission({mode, statut, retenue, factureNetHt = 0, encais
   if (mode === 'booking'){
     out.factureNetHt = r2(factureNetHt); out.encaisseHt = r2(encaisseHt);
     ecart('facturer', cible - out.factureNetHt); ecart('avoir', out.factureNetHt - cible); ecart('encaisser', cible - out.encaisseHt); ecart('rembourser', out.encaisseHt - cible);
-  } else { out.verse = r2(verse); ecart('verser', cible - out.verse); ecart('restituer', out.verse - cible); }
+  } else {
+    // (v1.74) restitutions enregistrées (« Enregistrer une restitution ») : réduisent l'écart, le versement d'origine reste
+    out.restitue = r2(restitue); out.verse = r2(verse - out.restitue); ecart('verser', cible - out.verse); ecart('restituer', out.verse - cible);
+  }
   return {...out, ecarts, bloque: ecarts.length > 0, motif: ecarts.length ? 'Commission : ' + ecarts.map(e => `${ECART_COMMISSION[e.k]} ${e.montant.toFixed(2)} €`).join(' ; ') : ''};
 }
 /** (v1.74, L5) Libellés des écarts de commission (application : montant formaté par eur2) */
@@ -124,21 +139,15 @@ export function operationsAnnulation({regime, du, tva, tvaUniforme = true, factu
  */
 export const TOLERANCE = 0.01;
 export function suiviRegularisation({regime, du, tva, tvaUniforme = true, factureBrutHt = 0, avoirsHt = 0, encaisseHt = 0, encaisseTtc = 0,
-  rembourseFaitTtc = 0, rembourseAFaireTtc = 0, factureEmise = false, avoirsARattacher = 0, avenant = {}, commission = {}, resultatCloture = false}){
+  rembourseFaitTtc = 0, rembourseAFaireTtc = 0, factureEmise = false, avoirsARattacher = 0, avenant = {}, commission = {}}){
   const blocages = [], bloque = (code, motif) => blocages.push({code, motif});
   // (v1.74, L5) commission : à revoir, ou écart entre le montant retenu et ce qui est fait (versé, ou facturé et encaissé en booking)
   const c = commission || {}, com = c.existe && regime !== 'coprod' ? suiviCommission({mode: regime === 'booking' ? 'booking' : 'production', statut: c.statut,
-    retenue: c.retenue, factureNetHt: c.factureNetHt, encaisseHt: c.encaisseHt, verse: c.verse}) : null;
+    retenue: c.retenue, factureNetHt: c.factureNetHt, encaisseHt: c.encaisseHt, verse: c.verse, restitue: c.restitue}) : null;
   if (com?.bloque) bloque('commission', com.motif);
   const signe = !!(avenant.signe && String(avenant.lien || '').trim());
   // (v1.74, L5) booking : la régularisation porte sur la seule commission (L'ArtBo n'est pas partie au contrat : pas d'avenant demandé)
   if (regime === 'booking') return {cession: false, regime, commission: com, blocages, pret: !blocages.length};
-  // (v1.74, L8) coproduction : résultat de la date clôturé (positions et reversement réels, règles existantes) et avenant signé
-  if (regime === 'coprod'){
-    if (!resultatCloture) bloque('resultat', 'Résultat de la coproduction à clôturer (positions et reversement : onglet Budget)');
-    if (!signe) bloque('avenant', 'Avenant signé à renseigner (case et lien)');
-    return {cession: false, regime, resultatCloture: !!resultatCloture, blocages, pret: !blocages.length};
-  }
   if (!avecMontant(regime) || du == null){
     bloque('regime', 'Montant total dû à saisir (« Corriger l’annulation »)');
     return {cession: false, regime, commission: com, blocages, pret: false};

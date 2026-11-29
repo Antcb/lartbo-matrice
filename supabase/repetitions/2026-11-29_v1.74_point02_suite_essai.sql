@@ -2,12 +2,13 @@
 -- essais v1.70, v1.71, v1.72 et v1.73 (fonctions pg_temp.ok, date_fictive, lignes_fictives, suivi, codes, rappels déjà en place).
 -- Données FICTIVES (« Lune Ardente », Nantes, cession 4 000 € HT, TVA 5,5 %, commission 15 %). Contrôle : gardes d'empreinte ;
 -- migration rejouable ; L5 commission (maintenue, non due, figée, booking jusqu'à la clôture, rétablir) ; L6 indemnité (ligne
--- distincte, TVA choisie, recalcul, retrait, refus) ; L7 report (garde, report, avenant, refus, rappel du solde) ; L8 coréalisation
--- (montant dû) et coproduction (résultat clôturé, réouverture) ; L9 document d'avenant ; droits.
+-- distincte, TVA choisie, recalcul, retrait, refus) ; L5 restitution (partielle, refus, annulation) ; L7 report (garde, report,
+-- plusieurs jours, avenant, refus, rappel du solde) ; L8 coréalisation et coproduction (montant dû d'après l'origine : nous annulons,
+-- l'organisateur annule, décision commune) ; L9 document d'avenant ; droits.
 \set ON_ERROR_STOP 1
 set request.jwt.claims = '{"email":"equipe@exemple.test"}';
 -- colonne de production absente de la base d'essai (structure seulement ; production : v1.51)
-alter table public.shows add column if not exists result_closed_at timestamptz;
+alter table public.shows add column if not exists date_end date;
 
 -- ═══ gardes ═══
 create table pg_temp.dep_v173 as select pg_get_functiondef('public.annulation_depasse(uuid)'::regprocedure) d;
@@ -21,7 +22,7 @@ do $$ begin execute (select d from pg_temp.dep_v173); end $$;
 select pg_temp.ok(md5((select prosrc from pg_proc where oid = 'public.annulation_depasse(uuid)'::regprocedure)) = '6d37f1b4186f1be890694505f6d9956c', 'annulation_depasse v1.72 remise');
 \i supabase/migrations/2026-11-29_v1.74_point02_suite.sql
 \i supabase/migrations/2026-11-29_v1.74_point02_suite.sql
-select pg_temp.ok((select count(*) from pg_proc where prosrc like '%v1.74 (%') = 16, 'migration appliquée deux fois (rejouable) : 16 fonctions v1.74');
+select pg_temp.ok((select count(*) from pg_proc where prosrc like '%v1.74 (%') = 18, 'migration appliquée deux fois (rejouable) : 18 fonctions v1.74');
 
 create or replace function pg_temp.sid(n text) returns uuid language sql as $$ select ('00000000-0000-0000-0000-0000000' || n)::uuid $$;
 create or replace function pg_temp.annul(n text) returns uuid language sql as $$ select id from public.annulations where show_id = pg_temp.sid(n) and retablie_at is null $$;
@@ -50,6 +51,28 @@ select pg_temp.ok(position('commission' in pg_temp.codes('d3001')) = 0, 'P1 : 30
 select public.annulation_commission(pg_temp.annul('d3001'), 'non_due', null, 'Finalement non due');
 select pg_temp.ok((pg_temp.ligne('d3001', 'artbo')).amount = 300 and position('commission' in pg_temp.codes('d3001')) > 0, 'P1 : ligne figée (versement) gardée ; non due → trop-versé à restituer, bloque');
 select pg_temp.ok((select count(*) = 2 from public.annulations_journal where annulation_id = pg_temp.annul('d3001') and action = 'commission'), 'P1 : deux décisions dans l''historique');
+-- L5 : restitution du trop-versé (300 €), déjà faite, enregistrée à la main
+do $$ begin
+  begin perform public.commission_restitution(pg_temp.sid('d3001'), 400, current_date, 'artbo', 'VIR-R1'); raise exception 'restitution > trop-versé acceptée';
+  exception when others then if sqlerrm not like 'Restitution plus grande que le trop-versé restant%' then raise; end if; end;
+  begin perform public.commission_restitution(pg_temp.sid('d3001'), 100, current_date, 'artbo', ' '); raise exception 'sans référence acceptée';
+  exception when others then if sqlerrm not like 'Référence du virement obligatoire%' then raise; end if; end;
+  begin perform public.commission_restitution(pg_temp.sid('d3001'), 100, current_date, null, 'VIR-R1'); raise exception 'sans compte acceptée';
+  exception when others then if sqlerrm not like 'Compte de départ obligatoire%' then raise; end if; end;
+end $$;
+select pg_temp.ok(true, 'R5 : refus — restitution au-delà du trop-versé, sans référence, sans compte');
+select public.commission_restitution(pg_temp.sid('d3001'), 100, current_date, 'artbo', 'VIR-R1');
+select pg_temp.ok(position('commission' in pg_temp.codes('d3001')) > 0 and (pg_temp.suivi('d3001') #>> '{commission,restitue}')::numeric = 100
+  and (select sum(amount) = 300 from public.commission_transfers where payment_id = (pg_temp.ligne('d3001', 'artbo')).id), 'R5 : restitution partielle (100 €) → écart ouvert, versement d''origine gardé');
+select public.commission_restitution_annuler((select id from public.commission_restitutions where reference = 'VIR-R1'), 'Saisie en double');
+select pg_temp.ok((pg_temp.suivi('d3001') #>> '{commission,restitue}')::numeric = 0, 'R5 : restitution annulée (gardée, motif) → plus comptée');
+select public.commission_restitution(pg_temp.sid('d3001'), 300, current_date, 'artbo', 'VIR-R2');
+select pg_temp.ok(position('commission' in pg_temp.codes('d3001')) = 0, 'R5 : 300 € restitués → commission réglée');
+do $$ begin
+  begin perform public.commission_restitution(pg_temp.sid('d3001'), 1, current_date, 'artbo', 'VIR-R3'); raise exception 'restitution sans trop-versé acceptée';
+  exception when others then if sqlerrm not like 'Aucun trop-versé à restituer%' then raise; end if; end;
+end $$;
+select pg_temp.ok(true, 'R5 : plus de trop-versé → restitution refusée');
 
 select pg_temp.date_fictive(pg_temp.sid('d3002'), 'L5 non due'); select pg_temp.lignes_fictives(pg_temp.sid('d3002'), 'p2');
 select public.show_annuler(pg_temp.sid('d3002'), 1200, 'Acompte gardé', current_date, null, 'organisateur', 'a_revoir');
@@ -117,26 +140,36 @@ select public.annulation_retablir(pg_temp.annul('d3004'), 'Erreur');
 select pg_temp.ok((select count(*) = 0 from public.show_payments where show_id = pg_temp.sid('d3004') and label = 'Indemnité d''annulation') and (pg_temp.ligne('d3004', 'solde')).amount is null,
   'I : rétablir retire l''indemnité non émise et remet le solde');
 
--- ═══ L8 : coréalisation (montant dû = minimum garanti retenu) et coproduction (résultat clôturé) ═══
+-- ═══ L8 : coréalisation et coproduction — montant dû d'après l'origine (ni solde, ni partage, ni reversement) ═══
+-- l'organisateur annule : acompte facturé (1 200 €) gardé, solde « ne doit plus être émis »
 select pg_temp.date_fictive(pg_temp.sid('d3005'), 'L8 coréalisation', 'production', 'Co-Réalisation'); select pg_temp.lignes_fictives(pg_temp.sid('d3005'), 'p5');
-select public.show_annuler(pg_temp.sid('d3005'), 1500, 'MG retenu', current_date, null, 'organisateur', 'a_revoir');
-select pg_temp.ok((select regime = 'corea' and montant_du_ht = 1500 from public.annulations where id = pg_temp.annul('d3005')) and (pg_temp.suivi('d3005') ->> 'cession')::boolean
-  and (pg_temp.ligne('d3005', 'solde')).amount = 300, 'C : coréalisation — montant dû 1 500 €, solde 300 €, même suivi qu''une cession');
-select pg_temp.ok((select count(*) = 1 from public.reminder_candidates(pg_temp.sid('d3005')) where r = 'annulation_facture'), 'C : « Facture à faire » comme une cession');
-select pg_temp.date_fictive(pg_temp.sid('d3006'), 'L8 coproduction', 'production', 'Co-Production');
-update public.shows set contract_signed = current_date - 10 where id = pg_temp.sid('d3006');
 do $$ begin
-  begin perform public.show_annuler(pg_temp.sid('d3006'), 100, 'x', current_date, null, 'organisateur'); raise exception 'montant accepté en coproduction';
-  exception when others then if sqlerrm not like 'Pas de montant à saisir%' then raise; end if; end;
+  begin perform public.show_annuler(pg_temp.sid('d3005'), 1500, 'x', current_date, null, 'organisateur'); raise exception 'montant saisi accepté';
+  exception when others then if sqlerrm not like 'Montant dû calculé d''après l''origine%' then raise; end if; end;
 end $$;
-select public.show_annuler(pg_temp.sid('d3006'), null, 'Salle fermée', current_date, null, 'organisateur');
-select pg_temp.ok(pg_temp.codes('d3006') like '%resultat%' and pg_temp.codes('d3006') like '%avenant%', 'K : coproduction — résultat à clôturer et avenant → bloquent');
-update public.shows set result_closed_at = now() where id = pg_temp.sid('d3006');
-select public.annulation_avenant(pg_temp.annul('d3006'), true, 'https://exemple.test/avenant-k');
-select pg_temp.ok((pg_temp.suivi('d3006') ->> 'pret')::boolean, 'K : résultat clôturé + avenant → prêt');
-select public.annulation_cloturer(pg_temp.annul('d3006'));
-update public.shows set result_closed_at = null where id = pg_temp.sid('d3006');
-select pg_temp.ok((select cloture_at is null and reouvert_cause like 'Résultat de la date rouvert%' from public.annulations where id = pg_temp.annul('d3006')), 'K : résultat rouvert → dossier rouvert, cause dans l''historique');
+select public.show_annuler(pg_temp.sid('d3005'), null, 'L''organisateur annule', current_date, null, 'organisateur', 'a_revoir');
+select pg_temp.ok((select regime = 'corea' and montant_du_ht = 1200 from public.annulations where id = pg_temp.annul('d3005')) and (pg_temp.suivi('d3005') ->> 'cession')::boolean
+  and (pg_temp.ligne('d3005', 'solde')).annulation = 'abandonnee' and (pg_temp.suivi('d3005') ->> 'reste_facturer_ht')::numeric = 0,
+  'C : l''organisateur annule → acompte gardé (1 200 €), aucun solde, montant saisi refusé');
+-- nous annulons (coproduction) : montant dû 0, acompte encaissé à rembourser (avoir et remboursement, suivi L4)
+select pg_temp.date_fictive(pg_temp.sid('d3006'), 'L8 coproduction', 'production', 'Co-Production'); select pg_temp.lignes_fictives(pg_temp.sid('d3006'), 'p6');
+select public.show_annuler(pg_temp.sid('d3006'), null, 'Nous annulons', current_date, null, 'artiste');
+select pg_temp.ok((select regime = 'coprod' and montant_du_ht = 0 from public.annulations where id = pg_temp.annul('d3006'))
+  and pg_temp.codes('d3006') like '%avoir%' and pg_temp.codes('d3006') like '%remboursement%' and pg_temp.codes('d3006') not like '%resultat%',
+  'K : nous annulons → 0 € dû ; avoir et remboursement de l''acompte ; aucun résultat ni reversement attendu');
+select pg_temp.ok((pg_temp.suivi('d3006') ->> 'rembourser_ttc')::numeric = 1266, 'K : acompte encaissé à rembourser 1 266 € TTC');
+-- décision commune : montant saisi obligatoire
+select pg_temp.date_fictive(pg_temp.sid('d3009'), 'L8 commun', 'production', 'Co-Réalisation'); select pg_temp.lignes_fictives(pg_temp.sid('d3009'), 'p9');
+do $$ begin
+  begin perform public.show_annuler(pg_temp.sid('d3009'), null, 'x', current_date, null, 'commun'); raise exception 'sans montant accepté';
+  exception when others then if sqlerrm not like 'Montant total dû après annulation à saisir%' then raise; end if; end;
+end $$;
+select public.show_annuler(pg_temp.sid('d3009'), 600, 'Accord commun', current_date, null, 'commun');
+select pg_temp.ok((select montant_du_ht = 600 from public.annulations where id = pg_temp.annul('d3009')) and (pg_temp.suivi('d3009') ->> 'avoir_reste_ht')::numeric = 600,
+  'C : décision commune → montant saisi (600 €) ; avoir de 600 € sur l''acompte');
+-- correction : l'origine passe à « organisateur » → montant recalculé (acompte gardé)
+select public.annulation_corriger(pg_temp.annul('d3009'), null, 'Accord commun', current_date, null, 'Origine revue', 'organisateur', null, null);
+select pg_temp.ok((select montant_du_ht = 1200 from public.annulations where id = pg_temp.annul('d3009')), 'C : correction de l''origine → montant recalculé (1 200 €)');
 do $$ begin
   begin perform public.annulation_commission(pg_temp.annul('d3006'), 'non_due', null, 'x'); raise exception 'commission acceptée en coproduction';
   exception when others then if sqlerrm not like 'Coproduction%' then raise; end if; end;
@@ -145,6 +178,7 @@ select pg_temp.ok(true, 'K : pas de commission en coproduction');
 
 -- ═══ L7 : report ═══
 select pg_temp.date_fictive(pg_temp.sid('d3007'), 'L7 report'); select pg_temp.lignes_fictives(pg_temp.sid('d3007'), 'p7');
+update public.shows set date_end = date + 2 where id = pg_temp.sid('d3007');   -- trois jours
 create table pg_temp.solde_avant as select raw from public.reminder_candidates(pg_temp.sid('d3007'), true) where r = 'solde_envoi';
 do $$ begin
   begin update public.shows set date = current_date + 120 where id = pg_temp.sid('d3007'); raise exception 'changement direct accepté';
@@ -159,6 +193,9 @@ select public.show_reporter(pg_temp.sid('d3007'), current_date + 120, 'Salle en 
 select pg_temp.ok((select date = current_date + 120 from public.shows where id = pg_temp.sid('d3007'))
   and (select date_avant = current_date + 90 and date_apres = current_date + 120 and avenant_lien is null from public.show_reports where show_id = pg_temp.sid('d3007')),
   'R : date reportée, historique (avant / après), avenant à joindre');
+select pg_temp.ok((select date_end = current_date + 122 from public.shows where id = pg_temp.sid('d3007'))
+  and (select fin_avant = current_date + 92 and fin_apres = current_date + 122 from public.show_reports where show_id = pg_temp.sid('d3007')),
+  'R : plusieurs jours → fin décalée d''autant (durée gardée), historique de la fin');
 select pg_temp.ok((select amount = 1200 and invoice_number = 'F-X-p7-A' and paid_at = current_date - 50 from public.show_payments where id = md5('p7a')::uuid), 'R : acompte inchangé (facture et paiement)');
 select pg_temp.ok((select raw = (select raw from pg_temp.solde_avant) + 30 from public.reminder_candidates(pg_temp.sid('d3007'), true) where r = 'solde_envoi')
   or (select raw > (select raw from pg_temp.solde_avant) from public.reminder_candidates(pg_temp.sid('d3007'), true) where r = 'solde_envoi'), 'R : rappel du solde décalé avec la nouvelle date');

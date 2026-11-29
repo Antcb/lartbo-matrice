@@ -74,7 +74,9 @@ const valider = async page => { await page.locator('#modal button[type=submit]')
 
 test('v1.74 — L5 commission maintenue (production) puis non due ; L6 indemnité sur sa propre ligne, TVA choisie, retirée', async ({ page }) => {
   const ctx = await openApp(page);
-  await preparer(page, { shows: [date('an-f1'), date('an-f2')], payments: [...lignes('an-f1'), ...lignes('an-f2')] });
+  await preparer(page, { shows: [date('an-f1'), date('an-f2'), date('an-f3')], payments: [...lignes('an-f1'), ...lignes('an-f2'), ...lignes('an-f3')] });
+  await page.evaluate(async () => { const { S } = await import('./js/state.js');
+    for (const db of [S.db, window.__DB]){ (db.commission_transfers ||= []).push({ id: 'tr-f3', payment_id: 'an-f3-c', amount: 180, transferred_at: new Date().toISOString().slice(0, 10) }); db.commission_restitutions ||= []; } });
   // L5 : commission maintenue dès l'annulation (300 € HT) → la ligne non versée prend 300 €, le suivi attend le versement
   await annuler(page, 'an-f1', { montant: 2000, commission: 'maintenue' });
   await page.locator('#modal [name=commission_retenue]').fill('300');
@@ -117,13 +119,32 @@ test('v1.74 — L5 commission maintenue (production) puis non due ; L6 indemnit�
   expect(e.lignes.length).toBe(3);
   expect(e.lignes.find(l => l.id === 'an-f2-s').amount).toBe(800);
   await expect(fiche(page, 'an-f2').locator('[data-indemnite]')).toContainText('aucune');
+  // L5 : 180 € déjà versés, commission non due → « Enregistrer une restitution » (partielle, puis le reste) ; le versement d'origine reste
+  await annuler(page, 'an-f3', { montant: 2000, commission: 'non_due' });
+  await confirmer(page);
+  await expect(fiche(page, 'an-f3').locator('[data-suivi=commission]')).toContainText('versé en trop, à restituer au compte de l’artiste : 180,00');
+  await fiche(page, 'an-f3').locator('[data-act=annulationRestitution]').click();
+  await expect(page.locator('#modal [name=montant]')).toHaveValue('180');
+  await page.locator('#modal [name=montant]').fill('80');
+  await page.locator('#modal [name=reference]').fill('VIR-TEST-1');
+  await valider(page);
+  s = await suivi(page, 'an-f3');
+  expect(s.sv.commission).toMatchObject({ verse: 100, restitue: 80 });
+  expect(s.codes).toContain('commission');
+  await fiche(page, 'an-f3').locator('[data-act=annulationRestitution]').click();
+  await page.locator('#modal [name=reference]').fill('VIR-TEST-2');
+  await valider(page);
+  s = await suivi(page, 'an-f3');
+  expect(s.codes).not.toContain('commission');
+  expect(await page.evaluate(async () => (await import('./js/state.js')).S.db.commission_transfers.filter(x => x.payment_id === 'an-f3-c').map(x => x.amount))).toEqual([180]);
+  await expect(fiche(page, 'an-f3').locator('[data-restitution]')).toHaveCount(2);
   expectClean(ctx);
 });
 
-test('v1.74 — L5 booking clôturé sur la seule commission ; L8 coproduction close par son résultat', async ({ page }) => {
+test('v1.74 — L5 booking clôturé sur la seule commission ; L8 coproduction : montant dû d’après l’origine, ni solde ni reversement', async ({ page }) => {
   const ctx = await openApp(page);
   await preparer(page, { shows: [date('an-g1', { prod_mode: 'booking' }), date('an-g2', { contract_type: 'Co-Production' })],
-    payments: [{ id: 'an-g1-c', show_id: 'an-g1', kind: 'artbo', label: 'Facture commission (artiste)', amount: 600, sort: 1 }] });
+    payments: [{ id: 'an-g1-c', show_id: 'an-g1', kind: 'artbo', label: 'Facture commission (artiste)', amount: 600, sort: 1 }, ...lignes('an-g2').filter(p => p.kind !== 'artbo')] });
   await annuler(page, 'an-g1', { motif: 'Festival annulé (essai)' });
   await confirmer(page);
   await expect(fiche(page, 'an-g1').locator('[data-suivi-regularisation]')).toContainText('la seule commission');
@@ -141,24 +162,25 @@ test('v1.74 — L5 booking clôturé sur la seule commission ; L8 coproduction c
   await fiche(page, 'an-g1').locator('[data-act=annulationCloturer]').click();
   await page.locator('dialog.ask button', { hasText: 'Clôturer' }).click();
   await expect(fiche(page, 'an-g1').locator('[data-dossier=regularise]')).toHaveCount(1);
-  // coproduction : aucun montant ; résultat à clôturer et avenant bloquent ; résultat clôturé + avenant → prêt
-  await annuler(page, 'an-g2', { motif: 'Salle fermée (essai)' });
-  await expect(page.locator('#modal [name=montant]')).toHaveCount(0);
+  // coproduction, nous annulons : montant dû 0 calculé (acompte encaissé à rembourser) ; une saisie différente est refusée
+  await annuler(page, 'an-g2', { motif: 'Nous annulons (essai)', origine: 'artiste' });
+  await expect(page.locator('#modal [data-du-auto]')).toContainText('0,00');
   await expect(page.locator('#modal [name=commission]')).toHaveCount(0);
+  await page.locator('#modal [name=montant]').fill('500');
+  await page.locator('#modal button[type=submit]').click();
+  await expect(page.locator('.toast').last()).toContainText('laisse le champ vide');
+  await page.locator('#modal [name=montant]').fill('');
   await confirmer(page);
-  expect((await suivi(page, 'an-g2')).codes).toEqual(['avenant', 'resultat']);
-  await expect(fiche(page, 'an-g2').locator('[data-resultat=ouvert]')).toContainText('à clôturer');
-  await modifier(page, 'shows', 'an-g2', { result_closed_at: new Date().toISOString() });
-  const a = await page.evaluate(async () => (await import('./js/state.js')).S.db.annulations.find(x => x.show_id === 'an-g2').id);
-  await modifier(page, 'annulations', a, { avenant_signe: true, avenant_lien: 'https://exemple.test/avenant-g2' });
-  expect((await suivi(page, 'an-g2')).dossier).toBe('pret');
-  await expect(fiche(page, 'an-g2').locator('[data-pret]')).toHaveCount(1);
+  const g2 = await suivi(page, 'an-g2');
+  expect(g2.sv.du).toBe(0);
+  expect(g2.codes).toEqual(['avenant', 'avoir', 'remboursement']);   // ni solde, ni résultat, ni reversement
+  expect((await etat(page, 'an-g2')).lignes.find(l => l.id === 'an-g2-s').annulation).toBe('abandonnee');
   expectClean(ctx);
 });
 
 test('v1.74 — L7 « Reporter la date » depuis la fenêtre de la date et Production ; L9 avenant généré', async ({ page }) => {
   const ctx = await openApp(page);
-  await preparer(page, { shows: [date('an-h1', { drive_folder_id: 'dossier-fictif-h1' }), date('an-h2', { drive_folder_id: 'dossier-fictif-h2' })], payments: [...lignes('an-h1'), ...lignes('an-h2')] });
+  await preparer(page, { shows: [date('an-h1', { drive_folder_id: 'dossier-fictif-h1', date_end: `${Y}-03-13` }), date('an-h2', { drive_folder_id: 'dossier-fictif-h2' })], payments: [...lignes('an-h1'), ...lignes('an-h2')] });
   // date confirmée engagée : changer le jour dans la fenêtre → les autres champs s'enregistrent, puis « Reporter la date » s'ouvre
   const avant = (await page.evaluate(async () => (await import('./js/state.js')).S.db.shows.find(x => x.id === 'an-h1').date));
   await page.evaluate(async () => { (await import('./js/forms.js')).editShow('an-h1'); });
@@ -171,6 +193,7 @@ test('v1.74 — L7 « Reporter la date » depuis la fenêtre de la date et Produ
   await valider(page);
   const r = await page.evaluate(async () => { const { S } = await import('./js/state.js'); return { date: S.db.shows.find(x => x.id === 'an-h1').date, reports: (S.db.show_reports || []).filter(x => x.show_id === 'an-h1') }; });
   expect(r.date).toBe(`${Y}-05-20`);
+  expect(await page.evaluate(async () => (await import('./js/state.js')).S.db.shows.find(x => x.id === 'an-h1').date_end)).toBe(`${Y}-05-22`);   // durée gardée
   expect(r.reports).toMatchObject([{ date_avant: avant, date_apres: `${Y}-05-20`, motif: 'Salle en travaux (essai)', avenant_lien: null }]);
   const e = await etat(page, 'an-h1');
   expect(e.lignes.find(l => l.id === 'an-h1-a')).toMatchObject({ amount: 1200, invoice_number: 'F-TEST-an-h1-A' });   // acompte inchangé

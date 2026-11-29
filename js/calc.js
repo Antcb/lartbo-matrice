@@ -305,7 +305,8 @@ export function etatAnnulation(s){
       // (v1.74, L5) montant retenu ; booking : facture de commission nette d'avoirs (émise) et encaissé — même calcul : annulation_suivi
       retenue: filled(a.commission_retenue_ht) ? Number(a.commission_retenue_ht) : null,
       factureNetHt: com && booking && isInvoiced(com) ? Math.max(0, r2((payAmount(com) || 0) - Math.min(avoirCouvert(com), Math.max(0, payAmount(com) || 0)))) : 0,
-      encaisseHt: com && booking ? encaisseHt(com) : 0}});
+      encaisseHt: com && booking ? encaisseHt(com) : 0,
+      restitue: com && !booking ? r2((S.db.commission_restitutions || []).filter(r => r.payment_id === com.id && !r.annule_at).reduce((t, r) => t + Number(r.montant || 0), 0)) : 0}});
   return {a, regime, du, factureNet: du == null ? null : netTout, resteAFacturer: du == null ? null : r2(plan.resteAFacturer + indAFaire), aEmettre: r2(aEmettre + indAFaire),
     indemnite: ind ? {ligne: ind, ht: indHt, tva: a.indemnite_tva} : null,
     resteSansLigne: du == null ? 0 : Math.max(0, r2(plan.resteAFacturer - aEmettre)), depassement: du == null ? 0 : Math.max(0, r2(netTout - du)),
@@ -316,8 +317,7 @@ export function etatAnnulation(s){
       encaisseHt: encaisse, encaisseTtc: r2(bill.reduce((t, p) => t + encaisseTtc(p), 0)),
       rembourseFaitTtc: r2(bill.reduce((t, p) => t + reglementsOf(p.id).filter(r => r.sens === 'remboursement' && r.etat === 'fait').reduce((x, r) => x + Number(r.montant_ttc), 0), 0)),
       rembourseAFaireTtc: r2(bill.reduce((t, p) => t + aRembourserTtc(p), 0)), factureEmise: bill.some(isInvoiced),
-      avoirsARattacher: avoirsARattacher().filter(x => x.show_id === s.id).length, avenant: {signe: !!a.avenant_signe, lien: a.avenant_lien}, commission: comInfo,
-      resultatCloture: !!s.result_closed_at}),
+      avoirsARattacher: avoirsARattacher().filter(x => x.show_id === s.id).length, avenant: {signe: !!a.avenant_signe, lien: a.avenant_lien}, commission: comInfo}),
     // état du dossier : régularisé (clôturé par la base), prêt à clôturer, ou à régulariser
     get dossier(){ return a.cloture_at ? 'regularise' : this.suivi.pret ? 'pret' : 'a_regulariser'; }};
 }

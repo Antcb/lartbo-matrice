@@ -13,6 +13,7 @@ export const TABLES = ['structures','contacts','contact_structures','projects','
   'factures_remplacees', 'virements_groupes', 'rattachements_journal',   // rattachements manuels (v1.71, L2b ; lecture seule, absents tant que la migration n'est pas appliquée)
   'annulations', 'annulations_journal',   // fiches d'annulation des dates engagées (v1.72, L3 ; lecture seule, écritures par les fonctions serveur)
   'show_reports',   // historique des reports de dates (v1.74, L7 ; lecture seule, écritures par show_reporter ; absent tant que la migration n'est pas appliquée)
+  'commission_restitutions',   // restitutions de commission versée en trop (v1.74, L5 ; lecture seule, écritures par commission_restitution)
   'pennylane_virements',   // virements Pennylane déjà comptés comme encaissement, jamais deux fois (v1.69, lecture seule)
   'spectacles',   // spectacles d'un artiste, chacun son budget type (v1.57)
   'show_deletions',   // journal des suppressions de dates (v1.60.3, lecture seule ; absent tant que la migration n'est pas appliquée)
