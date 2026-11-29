@@ -534,7 +534,7 @@ Les factures de l'artiste sur les dates booking n'entrent dans **aucun** des tro
 - **Décision** par « Commission… » (fiche d'annulation, ou à l'annulation) : **à revoir**, **non due** ou **maintenue** (montant HT retenu), **motif obligatoire**, trace avant / après (`annulation_commission`, journal `commission`). Coproduction : pas de commission.
 - **Ligne de commission** : si elle n'est **pas figée** (production : aucun versement ni date de versement ; booking : facture non émise), elle prend le montant retenu (non due → 0 € et « ne doit plus être émise », versement refusé par la base) ; montant d'origine gardé dans la fiche (`annulations.commission_ligne`), remis par « Rétablir la date ». Ligne **figée** : montant jamais modifié ; l'écart reste à régulariser.
 - **Suivi** (`suiviCommission`, SQL `annulation_suivi`) : cible = 0 (non due) ou montant retenu (maintenue) ; **production** : versé à L'ArtBo face à la cible → « à verser » / « versé en trop, à restituer au compte de l'artiste » ; **booking** : facture de commission nette d'avoirs et encaissé face à la cible → facture ou avoir de commission à émettre, à encaisser ou à rembourser à l'artiste. Tout écart au-delà d'1 centime **bloque la clôture** (§6.27) ; « à revoir » bloque.
-- **Booking** : le dossier se clôture sur la **seule commission** ; **pas d'avenant demandé** (L'ArtBo n'est pas partie au contrat artiste ↔ organisateur) — choix à confirmer.
+- **Booking** : le dossier se clôture sur la **seule commission** (date booking sans ligne de commission : rien à régulariser) ; **pas d'avenant demandé** (L'ArtBo n'est pas partie au contrat artiste ↔ organisateur) — choix à confirmer.
 - **Proposition de montant** (« taux × montant dû ») : non affichée tant qu'Anthony n'a pas tranché (question 1 du 29/11/2026).
 - **À trancher** : comment enregistrer une **restitution** de commission de production versée en trop (les versements sont positifs et jamais modifiés, §6.3) ; d'ici là le dossier reste « à régulariser ».
 
@@ -544,6 +544,7 @@ Les factures de l'artiste sur les dates booking n'entrent dans **aucun** des tro
 
 ### 6.30 Report d'une date [DÉCIDÉ 28/11/2026, 14 h 31, point 02 ; EN PLACE v1.74, lot L7]
 - **« Reporter la date… »** (Production, ou en changeant le jour dans la fenêtre de la date) : même fiche, nouvelle date de représentation, **motif obligatoire**, lien de l'**avenant de report** (ajoutable plus tard, une seule fois, jamais écrasé : `show_report_avenant`) ; agenda de l'artiste vérifié comme à l'enregistrement. Historique `show_reports` (date avant / après, motif, avenant, auteur), affiché en haut de la date.
+- **Date sur plusieurs jours** : seule la date de début change ; la fin s'ajuste ensuite dans la fenêtre de la date (règle à confirmer).
 - **Effets** : facture d'acompte due à son échéance initiale (paiement gardé) ; seule la **date prévue de facturation du solde** suit la nouvelle date (rappel J-7), comme les boucles ; étapes du contrat inchangées ; montants et conditions identiques ; aucun avoir, remboursement ni réémission. Dossier Drive : nom non changé (outil de renommage de Réglages › Google).
 - **Garde** (proposition A, à confirmer) : le jour d'une date **confirmée engagée** ne change que par « Reporter la date » (`shows_report_guard`, `reportRequis`) ; date non engagée : changement direct comme avant.
 
