@@ -572,6 +572,7 @@
           const m = t(p_motif); if (!m) err('Motif obligatoire (1 000 caractères au plus)');
           const a = (D().annulations || []).find(x => x.id === p_id && !x.retablie_at) || err('Fiche d\'annulation introuvable ou déjà rétablie');
           if (empreinte(a.show_id) !== a.empreinte) err('Une facture, un avoir, un paiement ou un remboursement a été ajouté ou modifié depuis l\'annulation : la date reste à régulariser (rien n\'est rétabli)');
+          if ((D().commission_restitutions || []).some(r => r.show_id === a.show_id && !r.annule_at)) err('Une restitution de commission est enregistrée depuis l\'annulation : la date ne se rétablit plus (annule d\'abord la restitution)');
           defaire(a);
           // v1.74 : commission remise à son montant d'origine (L5), indemnité non émise retirée (L6)
           if (a.commission_ligne) { const c = (D().show_payments || []).find(p => p.id === a.commission_ligne.payment_id); if (c && c.annulation) { c.amount = a.commission_ligne.amount ?? null; c.annulation = null; } }

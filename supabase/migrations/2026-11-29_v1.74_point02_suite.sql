@@ -211,6 +211,9 @@ begin
   end if;
   perform set_config('matrice.annulation', 'on', true);
   perform public.annulation_defaire(a);
+  -- v1.74 (L5) : restitution de commission enregistrée depuis l'annulation (mouvement réel) → pas de rétablissement (§6.27)
+  if exists (select 1 from public.commission_restitutions r where r.show_id = a.show_id and r.annule_at is null) then
+    raise exception 'Une restitution de commission est enregistrée depuis l''annulation : la date ne se rétablit plus (annule d''abord la restitution)'; end if;
   -- v1.74 (L5) : ligne de commission fixée par « Commission… » remise à son montant d'avant ; (L6) indemnité non émise retirée
   if a.commission_ligne is not null then
     update public.show_payments x set amount = case when a.commission_ligne ->> 'amount' is not null then (a.commission_ligne ->> 'amount')::numeric end, annulation = null
@@ -527,7 +530,7 @@ alter table public.show_reports enable row level security;
 drop policy if exists team_read on public.show_reports;
 create policy team_read on public.show_reports for select to authenticated using (public.is_team());
 revoke all on public.show_reports from anon;
-revoke insert, update, delete on public.show_reports from authenticated;
+revoke insert, update, delete, truncate on public.show_reports from authenticated;
 do $$ begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
      and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'show_reports') then
@@ -651,7 +654,7 @@ alter table public.commission_restitutions enable row level security;
 drop policy if exists team_read on public.commission_restitutions;
 create policy team_read on public.commission_restitutions for select to authenticated using (public.is_team());
 revoke all on public.commission_restitutions from anon;
-revoke insert, update, delete on public.commission_restitutions from authenticated;
+revoke insert, update, delete, truncate on public.commission_restitutions from authenticated;
 do $$ begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
      and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'commission_restitutions') then
