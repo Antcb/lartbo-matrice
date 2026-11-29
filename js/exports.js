@@ -4,10 +4,13 @@
  * qui s'ouvre aussi dans Numbers et Google Sheets.
  */
 import { STATUSES, isOff } from './constants.js';
-import { projName, structName } from './selectors.js';
+import { montantsHT } from './export-dates.js';
+import { venueSource } from './fiche-fields.js';
+import { payAmount, paymentsOf } from './calc.js';
+import { byId, projName, structName } from './selectors.js';
 import { S } from './state.js';
 import { openModal } from './ui/modal.js';
-import { downloadCSV, fmtDate, toast, today } from './utils.js';
+import { downloadCSV, fmtDate, r2, toast, today } from './utils.js';
 
 const BRAND = 'FF283C63', TINT = 'FFE8ECF3';
 let EXCEL = null;
@@ -66,6 +69,9 @@ export async function exportTable({name, title, subtitle = '', columns, rows, fo
       const cell = row.getCell(i + 1); let v = r[c.key];
       if (c.type === 'date' && v && /^\d{4}-\d{2}-\d{2}$/.test(v)){ v = new Date(v + 'T12:00:00'); cell.numFmt = 'dd/mm/yyyy'; }
       if (c.type === 'eur' && v != null && v !== ''){ v = Number(v); cell.numFmt = '#,##0 €;-#,##0 €'; }
+      // montants comptables : centimes toujours affichés (§2.2) ; code (code postal) : texte, zéros initiaux gardés (v1.76)
+      if (c.type === 'eur2' && v != null && v !== ''){ v = Number(v); cell.numFmt = '#,##0.00 €;-#,##0.00 €'; }
+      if (c.type === 'code'){ v = v == null || v === '' ? null : String(v); cell.numFmt = '@'; }
       if (c.type === 'number' && v != null && v !== '') v = Number(v);
       cell.value = v ?? null;
       cell.font = {name: 'Geist', size: 10};
@@ -86,19 +92,24 @@ export const FORMAT_FIELD = {k:'format', label:'Format', type:'select', blank:fa
 
 // ─────────────── Dates (Booking) ───────────────
 
+/** Code postal et ville du lieu de représentation (vides s'ils manquent : jamais ceux d'un organisateur non confirmé comme lieu) */
+const lieu = s => { const src = venueSource(s, byId('structures', s.structure_id)); return {cp: src.postal_code || null, ville: src.city || null}; };
+
 export function exportShows(){
   const y = new Date().getFullYear();
   const years = [...new Set(S.db.shows.map(s => (s.date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
   if (!years.includes(String(y))) years.unshift(String(y));
   openModal({title: 'Exporter les dates', saveLabel: 'Télécharger',
-    values: {project: S.project || '', mode: 'year', year: String(S.year || y), statuses: STATUSES.filter(st => !isOff(st)), price: false, structure: false, format: 'xlsx'},
+    values: {project: S.project || '', mode: 'year', year: String(S.year || y), statuses: STATUSES.filter(st => !isOff(st)), price: false, net: false, structure: false, format: 'xlsx'},
     fields: [
       {k:'project', label:'Artiste', type:'project', full:true},
       {k:'mode', label:'Période', type:'select', blank:false, options:[['year','Une année complète'], ['range','Des dates précises']]},
       {k:'year', label:'Année', type:'select', blank:false, options: years},
       {k:'from', label:'Du', type:'date'}, {k:'to', label:'Au', type:'date'},
       {k:'statuses', label:'Statuts', type:'checks', options: STATUSES.map(x => [x, x]), full:true},
-      {k:'price', label:'Inclure les cachets', type:'checkbox'},
+      // v1.76 (point 14) : deux options indépendantes (l'une, les deux en colonnes séparées, ou aucune)
+      {k:'price', label:'Cachet HT', type:'checkbox'},
+      {k:'net', label:'Montant HT après déduction de la commission', type:'checkbox'},
       {k:'structure', label:'Inclure la structure', type:'checkbox'},
       FORMAT_FIELD,
     ],
@@ -111,16 +122,20 @@ export function exportShows(){
          v.statuses.includes(s.status) && s.date && s.date >= from && s.date <= to)
         .sort((a, b) => a.date.localeCompare(b.date));
       const artist = projName(v.project).replace(/\s*•.*$/, '');
-      // Jour, date, lieu, département / pays, statut ; cachet et structure si cochés
+      // Jour, date, lieu, code postal et ville du LIEU DE REPRÉSENTATION (venueSource : jamais l'organisateur non confirmé comme lieu ;
+      // v1.76, point 14), département / pays, statut ; structure, cachet HT, montant HT après commission si cochés
       const columns = [
         {header:'Jour', key:'day', width:11}, {header:'Date', key:'date', type:'date', width:12},
-        {header:'Salle / festival / événement', key:'venue', width:36}, {header:'Dépt / pays', key:'department', width:11},
+        {header:'Salle / festival / événement', key:'venue', width:36}, {header:'Code postal', key:'cp', type:'code', width:10},
+        {header:'Ville', key:'ville', width:18}, {header:'Dépt / pays', key:'department', width:11},
         {header:'Statut', key:'status', width:20},
         ...(v.structure ? [{header:'Structure', key:'structure', width:28}] : []),
-        ...(v.price ? [{header:'Cachet HT', key:'fee_ht', type:'eur', width:13}] : []),
+        ...(v.price ? [{header:'Cachet HT', key:'cachet', type:'eur2', width:14}] : []),
+        ...(v.net ? [{header:'Montant HT après déduction de la commission', key:'net', type:'eur2', width:18}] : []),
       ];
       const rows = list.map(s => ({...s, venue: String(s.venue || '').replace(/\*\*/g, '').replace(/\s*•\s*[A-Z/]{1,5}(\s*\([^)]*\))?\s*$/, ''),
-        day: new Date(s.date + 'T12:00:00').toLocaleDateString('fr-FR', {weekday: 'long'}).replace(/^./, c => c.toUpperCase()), structure: structName(s.structure_id)}));
+        day: new Date(s.date + 'T12:00:00').toLocaleDateString('fr-FR', {weekday: 'long'}).replace(/^./, c => c.toUpperCase()), structure: structName(s.structure_id),
+        ...lieu(s), ...montantsHT(s.fee_ht, paymentsOf(s.id).filter(p => p.kind === 'artbo').map(payAmount), r2)}));
       const period = v.mode === 'year' ? `année ${v.year}` : `du ${from.split('-').reverse().join('/')} au ${to.split('-').reverse().join('/')}`;
       try { await exportTable({name: `Tour ${artist} ${v.mode === 'year' ? v.year : `${from} au ${to}`}`, title: `${artist} — Dates`,
         subtitle: `${list.length} date${list.length > 1 ? 's' : ''} · ${period}`, columns, rows, format: v.format}); }

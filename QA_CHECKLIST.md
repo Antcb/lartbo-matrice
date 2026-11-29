@@ -140,6 +140,7 @@ Contrôles : V n · É n · NA n · NV n
 | N6 | **Recherche de structure** (Q29) : taper le nom d'un contact dans chaque sélecteur de structure (tâche, date, suivi, contact, liste) propose sa structure ; les noms qui commencent par la saisie restent en tête. |
 | N7 | Liste de plus de 300 lignes : 300 affichées + message. |
 | N8 | **Export des suivis** (C §6.33) : filtres actifs et recherche saisie repris ; .xlsx téléchargé sans aperçu ; une ligne par personne destinataire ou en copie (une fois par suivi) ; sinon une ligne de repli : étoilé → programmation → direction (hors technique et assistanat) → première adresse ; aucune adresse → champs vides ; colonnes dans l'ordre. |
+| N9 | **Export des dates** (C §6.34) : code postal (texte, zéro initial) et ville du lieu de représentation, jamais de l'organisateur domicilié ailleurs ; « Cachet HT » et « Montant HT après commission » indépendants ; commission 0 → net = cachet ; donnée manquante → vide. |
 
 ## G. Règles métier et cohérence des données (C §6)
 | ID | Contrôle |
