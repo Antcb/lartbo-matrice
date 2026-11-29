@@ -127,8 +127,10 @@
     const conf = l => l.filter(s => s.status.startsWith('Confirmée') && viaArtbo(s)).reduce((a, s) => a + (Number(s.fee_ht) || 0), 0);
     const arch = conf(filtered({ archived: true }).filter(s => s.archived_at)), total = conf(sh) + arch;
     const { esc, NUM } = X();
-    return `<dl class="bk-stats" aria-label="Indicateurs ${B.year}">
-      <div class="bks"><dt>Intérêts</dt><dd class="bks-v">${n('Intérêt')}</dd></div><div class="bks"><dt>Options</dt><dd class="bks-v">${n('Option')}</dd></div><div class="bks"><dt>Confirmées</dt><dd class="bks-v">${n('Confirmée')}</dd></div>
+    const ni = n('Intérêt'), no = n('Option'), nc = n('Confirmée'), tot = ni + no + nc || 1, pc = v => `${(v / tot * 100).toFixed(1)}%`;
+    const pipe = `<div class="bk-pipe" role="img" aria-label="Répartition ${B.year} : ${ni} intérêt${ni > 1 ? 's' : ''}, ${no} option${no > 1 ? 's' : ''}, ${nc} confirmée${nc > 1 ? 's' : ''}">${[['int', ni], ['opt', no], ['conf', nc]].filter(([, v]) => v).map(([k, v]) => `<span class="bk-pipe-${k}" data-w="${pc(v)}"></span>`).join('')}</div>`;
+    return pipe + `<dl class="bk-stats" aria-label="Indicateurs ${B.year}">
+      <div class="bks" data-sg="int"><dt>Intérêts</dt><dd class="bks-v">${ni}</dd></div><div class="bks" data-sg="opt"><dt>Options</dt><dd class="bks-v">${no}</dd></div><div class="bks" data-sg="conf"><dt>Confirmées</dt><dd class="bks-v">${nc}</dd></div>
       <div class="bks bks-fee"><dt>Cachets confirmés</dt><dd class="bks-v">${esc(NUM.format(total))}<span class="u">€</span></dd>${arch ? `<dd class="bk-sub">dont ${esc(NUM.format(arch))} € de dates archivées</dd>` : ''}</div></dl>`;
   }
   const counts = () => ({ off: filtered().filter(s => isOff(s.status)).length, arch: DB.shows.filter(s => s.archived_at && projOk(s.project_id)).length });
@@ -221,6 +223,8 @@
   const allCollapsed = () => { const k = tree().map(g => g.key); return k.length > 0 && k.every(x => B.collapsed.has(x)); };
   const toggleBtn = (g, lvl) => `<button class="grp-t" type="button" data-act="bkGrp" data-k="${X().esc(g.key)}" aria-expanded="${!B.collapsed.has(g.key)}">${X().icon('chevron-down', 'sm grp-chev')}<span class="grp-m ${g.kind === 'artist' ? 'is-a' : ''}">${X().esc(g.label)}</span></button><span class="grp-c">${X().esc(g.text)}</span>`;
 
+  const stage = st => (X().D.STATUSES.find(x => x.s === st) || {}).stage || 'off';   // V9.1 : famille du statut (intérêt, option, confirmée, hors jeu)
+  const artHue = id => Math.max(0, PROJECTS.findIndex(p => p.id === id)) % 5;          // V9.1 : repère de couleur par artiste (affichage seulement)
   const dayCell = s => { const { esc, day, dWeek } = X();
     return `<span class="bk-day"><b>${String(day(s.date).getDate()).padStart(2, '0')}</b><span>${esc(dWeek(s.date))}.</span></span>${s.date_end && s.date_end !== s.date ? `<span class="bk-end">→ ${esc(fmtMed(s.date_end))}</span>` : ''}`; };
   const statusSel = s => { const { esc, marker } = X();
@@ -232,9 +236,9 @@
       case 'date': return dayCell(s);
       case 'venue': return `<span class="bk-venue">${esc(s.venue)}</span>`;
       case 'city': return locMissing(s) ? `<span class="warn-l">${icon('map-pin', 'sm')}${s.city ? esc(cityLine(s)) + ' · ' : ''}Localisation manquante</span>` : esc(cityLine(s)) || '<span class="muted">—</span>';
-      case 'artist': return `${esc(p?.name)}${p && !p.active ? ' <span class="tag">inactif</span>' : ''}`;
+      case 'artist': return `<span class="bk-art" data-ah="${artHue(s.project_id)}">${esc(p?.name)}</span>${p && !p.active ? ' <span class="tag">inactif</span>' : ''}`;
       case 'status': return statusSel(s);
-      case 'fee': return s.fee_ht ? esc(eur(s.fee_ht)) : '<span class="muted">—</span>';
+      case 'fee': return s.fee_ht ? `<span class="bk-fee">${esc(eur(s.fee_ht))}</span>` : '<span class="muted">—</span>';
       case 'contract': return esc(s.contract_type || '—');
       case 'route': return pickBtns(s);
       case 'structure': return esc(struct(s.structure_id)?.name || '') || '<span class="muted">—</span>';
@@ -248,7 +252,7 @@
   }
   function rowsHTML(list, cols, L){
     const { esc } = X(); let i = 0;
-    return list.map(it => it.s ? `<tr class="bk-row ${i++ % 2 ? 'alt' : ''} ${B.open === it.s.id ? 'sel' : ''} ${isOff(it.s.status) ? 'is-off' : ''} ${lingering(it.s.id) && isOff(it.s.status) ? 'leaving' : ''}" data-id="${it.s.id}" tabindex="0"
+    return list.map(it => it.s ? `<tr class="bk-row ${i++ % 2 ? 'alt' : ''} ${B.open === it.s.id ? 'sel' : ''} ${isOff(it.s.status) ? 'is-off' : ''} ${lingering(it.s.id) && isOff(it.s.status) ? 'leaving' : ''}" data-id="${it.s.id}" data-sg="${stage(it.s.status)}" tabindex="0"
         aria-label="${esc(`${X().dLong(it.s.date)}, ${it.s.venue}, ${cityLine(it.s)}, ${projName(it.s.project_id)}, ${it.s.status}`)}">${cols.map(k => `<td class="c-${k} ${colDef(k).num ? 'num' : ''} ${L.pin.includes(k) ? 'pin' : ''}">${cell(k, it.s)}</td>`).join('')}</tr>`
       : calRow(it.c, cols.length)).join('');
   }
@@ -273,11 +277,11 @@
   function phoneRows(list){
     const { esc, icon, eur, marker } = X();
     return list.map(it => { if (it.c) return calRow(it.c, 0); const s = it.s;
-      return `<div class="bkm-row ${B.open === s.id ? 'sel' : ''} ${isOff(s.status) ? 'is-off' : ''} ${lingering(s.id) && isOff(s.status) ? 'leaving' : ''}">
+      return `<div class="bkm-row ${B.open === s.id ? 'sel' : ''} ${isOff(s.status) ? 'is-off' : ''} ${lingering(s.id) && isOff(s.status) ? 'leaving' : ''}" data-sg="${stage(s.status)}">
         <button class="bkm-main" type="button" data-act="bkOpen" data-id="${s.id}" aria-label="${esc(`${X().dLong(s.date)}, ${s.venue}, ${cityLine(s)}, ${projName(s.project_id)}, ${s.status}. Ouvrir la date`)}">
           ${dayCell(s)}<span class="bkm-b" aria-hidden="true"><span class="bkm-l1"><b>${esc(s.venue)}</b></span>
-          <span class="bkm-l2">${esc([cityLine(s) || 'Localisation manquante', projName(s.project_id)].join(' · '))}</span>
-          <span class="bkm-l3"><span class="st">${marker(s.status)}<span>${esc(s.status)}</span></span><span class="mono">${esc([s.fee_ht ? eur(s.fee_ht) : '', s.contract_type].filter(Boolean).join(' · '))}</span></span></span></button>
+          <span class="bkm-l2">${esc(cityLine(s) || 'Localisation manquante')} · <span class="bk-art" data-ah="${artHue(s.project_id)}">${esc(projName(s.project_id))}</span></span>
+          <span class="bkm-l3"><span class="st">${marker(s.status)}<span>${esc(s.status)}</span></span><span class="bkm-fee">${s.fee_ht ? `<b class="bk-fee">${esc(eur(s.fee_ht))}</b>` : ''}${s.contract_type ? `<span class="hint">${esc(s.contract_type)}</span>` : ''}</span></span></span></button>
         <button class="bkm-more" type="button" data-act="bkRowMenu" data-id="${s.id}" aria-label="Actions rapides : ${esc(s.venue)}">${icon('ellipsis', 'sm')}</button></div>`; }).join('');
   }
   function phoneList(){
@@ -686,6 +690,6 @@
     discard: () => { B.dirty = false; B.draft = null; B.isNew = false; if (B.open){ B.open = null; X().$$('.bk-row.sel,.bkm-row.sel,.bk-mrow.sel').forEach(r => r.classList.remove('sel')); } },
   });
   // Partagé avec Suivi (js/suivi.js) et lu par les tests automatisés : mêmes données, mêmes règles, mêmes fenêtres
-  window.MATRICE_BOOKING = { GROUPS, DB, B, COLS, CAL, chains, route, hav, PROJECTS, STRUCTS, CITY, SPECTACLES, isOff, byId, proj, projName, struct, fmtD, fmtMed, cityLine, locMissing,
+  window.MATRICE_BOOKING = { GROUPS, DB, B, COLS, CAL, chains, route, hav, PROJECTS, STRUCTS, stage, artHue, CITY, SPECTACLES, isOff, byId, proj, projName, struct, fmtD, fmtMed, cityLine, locMissing,
     statusSel, openShow, OUTLINE, PRJ, MW, MH, TODAY };
 })();

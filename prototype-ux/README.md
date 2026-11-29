@@ -1,4 +1,4 @@
-# MATRICE — prototype UX/UI V9 « Booking, Suivi et Structures »
+# MATRICE — prototype UX/UI V9.1 « Booking, Suivi et Structures »
 
 Branche `ux/refonte-uxui`, créée depuis `main` au commit `ee1f806` (v1.68.3, 26/11/2026). `main` inchangée depuis.
 Référentiel graphique sur cette branche : **cahier des charges UX/UI v1.0** (arbitrage A2). `DESIGN_SYSTEM.md` reste celui de `main`.
@@ -21,6 +21,13 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Aucune connexion : ni Supabase, ni Google, ni Pennylane, ni Brevo. Aucun appel réseau.
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
+
+## V9.1 (29/11/2026) — une signature visuelle par module
+- Couleur propre à chaque module (cuivre Booking, sarcelle Suivi, bleu ardoise Structures) : pastille d'icône devant le titre, onglet et navigation actifs. Clair et sombre.
+- Booking : barre de répartition intérêts / options / confirmées, mois en intertitres, jour en grand, rail de couleur du statut sur chaque date, repère de couleur par artiste, montants affirmés, dates hors jeu barrées.
+- Suivi : bandeau « À traiter » (En retard, Cette semaine, Sans nouvelles), prochaine tâche sous chaque structure, ancienneté du dernier échange (« il y a 12 j » + jauge), statuts teintés.
+- Structures : monogramme, ville repérée, contact principal ; fiche avec en-tête d'identité (adresse, carte de situation), bandeau relation (dates confirmées, prochaine date, dernier échange, contacts) et historique (dates + échanges).
+- Tableaux trop larges (ex. 901 px) : bord estompé et bouton « n colonnes à droite ». Captures avant/après : `captures/v9-1-avant-apres/`.
 
 ## V9 (29/11/2026) — Répertoire › Structures
 - Nouvel écran `js/structures.js` repris de `js/views/structures.js` de main (lecture seule) : liste (Structure, Ville, Département · région, Jauge, Contacts, Suivi ; colonnes communes `MX_GRID`), recherche sur nom, festivals, adresse, ville, département, région, pays, types **et contacts (nom, mails, téléphones)** avec mention « Contact : … », types en OU, « Autour de » (20–300 km, structures localisées), structures inactives masquées par défaut.

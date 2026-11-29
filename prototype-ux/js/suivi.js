@@ -101,7 +101,7 @@
   const SVMK = { Mailed: ['t-art', 'dash'], Interest: ['t-int', ''], Option: ['t-opt', 'dot'], Confirmed: ['t-conf', 'fill'], Closed: ['t-ss', 'ss'] };
   const svMarker = (st, size = 12) => { const [tone, f] = SVMK[st] || SVMK.Mailed;
     return `<svg class="mk ${tone} ${f === 'fill' ? 'fill' : ''} ${f === 'dash' ? 'dash' : ''}" width="${size}" height="${size}" viewBox="0 0 12 12" aria-hidden="true"><circle class="shape" cx="6" cy="6" r="4.3"/>${f === 'dot' ? '<circle cx="6" cy="6" r="1.7" fill="currentColor"/>' : f === 'ss' ? '<path class="shape" d="M3.6 6h4.8"/>' : ''}</svg>`; };
-  const stPill = st => `<span class="st">${svMarker(st)}<span>${X().esc(LABEL[st])}</span></span>`;
+  const stPill = st => `<span class="st sv-st" data-st="${st}">${svMarker(st)}<span>${X().esc(LABEL[st])}</span></span>`;
   const stSelect = (p, id = 'sv-status') => `<label class="sv-stsel"><span class="sr">Statut du suivi</span>${svMarker(p.status)}<select class="input" id="${id}" data-svst="${p.id}">${PROSPECT.map(x => `<option value="${x}" ${x === p.status ? 'selected' : ''}>${LABEL[x]}</option>`).join('')}</select></label>`;
   const urgency = t => { if (!t.deadline || isDone(t)) return null; const d = daysBetween(TODAY, t.deadline);
     return d < 0 ? { cls: 'late', l: `En retard de ${-d} j` } : d === 0 ? { cls: 'today', l: 'Aujourd’hui' } : d <= 3 ? { cls: 'soon', l: `Dans ${d} j` } : { cls: '', l: `Le ${BK().fmtMed(t.deadline)}` }; };
@@ -141,6 +141,21 @@
       || (b.last || '').localeCompare(a.last || '') || (b.p.updated_at || '').localeCompare(a.p.updated_at || ''));
     return { l, nClosed };
   }
+  // V9.1 : priorités — prochaine tâche ouverte d'un suivi, ancienneté du dernier échange, bandeau « À traiter » (données existantes, aucune règle nouvelle)
+  const nextTask = p => DB.tasks.filter(t => t.prospect_id === p.id && !isDone(t) && t.deadline).sort((a, b) => a.deadline.localeCompare(b.deadline))[0] || null;
+  const ageOf = last => last ? Math.max(0, daysBetween(last, TODAY)) : null;
+  const ageTxt = d => d == null ? '' : d === 0 ? 'aujourd’hui' : d === 1 ? 'hier' : `il y a ${d} j`;
+  function focus(){
+    const { esc, icon, device } = X(), phone = device() === 'phone', cap = phone ? 2 : 3, act = DB.prospects.filter(p => projOk(p) && !suiviClosed(p)), name = p => stOf(p.structure_id)?.name || 'Sans structure';
+    const tasks = act.map(p => ({ p, t: nextTask(p) })).filter(x => x.t).map(x => ({ ...x, d: daysBetween(TODAY, x.t.deadline), u: urgency(x.t) }));
+    const late = tasks.filter(x => x.d < 0).sort((a, b) => a.d - b.d), soon = tasks.filter(x => x.d >= 0 && x.d <= 7).sort((a, b) => a.d - b.d);
+    const quiet = act.map(p => ({ p, a: ageOf(lastExchange(p)) })).filter(x => x.a != null && !tasks.some(t => t.p === x.p && t.d <= 7)).sort((a, b) => b.a - a.a).slice(0, 3);
+    const item = (p, l1, l2, cls) => `<li><button class="sv-fi ${cls}" type="button" data-act="svOpen" data-id="${p.id}"><b>${esc(name(p))}</b><span class="sv-fi-t">${esc(l1)}</span><span class="sv-fi-u">${esc(l2)}</span></button></li>`;
+    const col = (cls, ic, h, n, list, none) => `<section class="sv-fc ${cls}" aria-label="${esc(h)}"><h2>${icon(ic, 'sm')}${esc(h)}<span class="count">${n}</span></h2>${list.length ? `<ul>${list.join('')}</ul>` : `<p class="hint">${esc(none)}</p>`}</section>`;
+    return `<div class="sv-focus">${col('is-late', 'triangle-alert', 'En retard', late.length, late.slice(0, cap).map(x => item(x.p, x.t.title, x.u.l, 'late')), 'Aucune tâche en retard.')}
+      ${col('is-soon', 'calendar-days', 'Cette semaine', soon.length, soon.slice(0, cap).map(x => item(x.p, x.t.title, x.u.l, x.u.cls)), 'Rien de prévu dans les 7 jours.')}
+      ${phone ? '' : col('is-quiet', 'inbox', 'Sans nouvelles', quiet.length, quiet.map(x => item(x.p, `${LABEL[x.p.status]} · ${projNames(x.p) || 'artiste à choisir'}`, `Dernier échange ${ageTxt(x.a)}`, '')), 'Tous les suivis ont une action prévue.')}</div>`;   // iPhone : retards et semaine seulement (l'ancienneté reste sur chaque carte)
+  }
   const plain = t => String(t || '').replace(/\*\*/g, '').replace(/^- /gm, '').replace(/\n/g, ' · ');
   function stats(){
     const act = DB.prospects.filter(p => projOk(p) && !suiviClosed(p));
@@ -176,10 +191,11 @@
   function cell(k, p, last){
     const { esc } = X(), st = stOf(p.structure_id);
     switch (k){
-      case 'structure': return `<b class="sv-name">${esc(st?.name || 'Sans structure')}</b><span class="sv-sub">${esc([st?.city, st?.dep && `(${st.dep})`].filter(Boolean).join(' '))}</span>`;
+      case 'structure': { const t = nextTask(p), u = t && urgency(t);
+        return `<b class="sv-name">${esc(st?.name || 'Sans structure')}</b><span class="sv-sub">${esc([st?.city, st?.dep && `(${st.dep})`].filter(Boolean).join(' '))}</span>${t ? `<span class="sv-next ${u?.cls || ''}">${X().icon('list-checks', 'sm')}<span>${esc(t.title)} · <b>${esc(u?.l || '')}</b></span></span>` : ''}`; }
       case 'artists': return esc(projNames(p)) || '<span class="muted">—</span>';
       case 'status': return stPill(p.status);
-      case 'last': return last ? `<span class="mono">${esc(fmtD(last))}</span>` : '<span class="muted">—</span>';
+      case 'last': { const a = ageOf(last); return last ? `<span class="sv-age"><span class="mono">${esc(fmtD(last))}</span><span class="sv-age-t">${esc(ageTxt(a))}</span><span class="sv-age-b" data-w="${Math.min(100, a / 60 * 100).toFixed(0)}%" aria-hidden="true"></span></span>` : '<span class="muted">—</span>'; }
       case 'modified': return `<span class="mono">${esc(fmtD(p.updated_at))}</span>`;
       case 'created': return `<span class="mono">${esc(fmtD(p.created_at))}</span>`;
       case 'journal': return String(logsOf(p.id).length || '');
@@ -202,8 +218,8 @@
     const list = l.length ? `<div class="bkm svm">${l.map(({ p, last }) => { const st = stOf(p.structure_id);
       return `<div class="bkm-row ${lingering(p.id) ? 'leaving' : ''}"><button class="bkm-main" type="button" data-act="svOpen" data-id="${p.id}" aria-label="${esc(`${st?.name || 'Sans structure'}, ${projNames(p)}, ${LABEL[p.status]}. Ouvrir le suivi`)}">
         <span class="bkm-b" aria-hidden="true"><span class="bkm-l1"><b>${esc(st?.name || 'Sans structure')}</b><span class="mono">${['modified', 'created'].includes(s.key) ? esc(BK().fmtMed(sortVal(p, s.key))) : last ? esc(BK().fmtMed(last)) : ''}</span></span>
-        <span class="bkm-l2 ${X().P.svWrap ? 'wrap' : ''}">${esc([st?.city, projNames(p)].filter(Boolean).join(' · '))}</span><span class="bkm-l3">${stPill(p.status)}</span></span></button></div>`; }).join('')}</div>` : empty;
-    return pageHead(t, { acts }) + stats() + toolbar(nClosed) + activeRow() + undoBar() + (phone ? list : table);
+        <span class="bkm-l2 ${X().P.svWrap ? 'wrap' : ''}">${esc([st?.city, projNames(p)].filter(Boolean).join(' · '))}</span><span class="bkm-l3">${stPill(p.status)}${last ? `<span class="sv-age-t">${esc(ageTxt(ageOf(last)))}</span>` : ''}</span>${(t => t ? `<span class="sv-next ${urgency(t)?.cls || ''}">${icon('list-checks', 'sm')}<span>${esc(t.title)} · <b>${esc(urgency(t)?.l || '')}</b></span></span>` : '')(nextTask(p))}</span></button></div>`; }).join('')}</div>` : empty;
+    return pageHead(t, { acts }) + stats() + focus() + toolbar(nClosed) + activeRow() + undoBar() + (phone ? list : table);
   }
   const undoBar = () => { const u = SV.undo; if (!u || u.until < Date.now()) return '';
     return `<p class="sv-undo" role="status">${X().icon('circle-check', 'sm')}<span>${X().esc(u.msg)}</span><button class="btn sm" type="button" data-act="svUndo">Annuler</button></p>`; };
@@ -216,7 +232,7 @@
     if (SV.target === undefined || SV.targetFor !== p.id){ SV.targetFor = p.id;
       SV.target = (linked.find(s => s.date >= TODAY && !BK().isOff(s.status) && (!proj || s.project_id === proj)) || linked.find(s => !BK().isOff(s.status)))?.date || null; }
     const head = `<div class="sv-top"><button class="btn ghost sm" type="button" data-act="svBack">${icon('arrow-left', 'sm')}Suivi</button></div>
-      <div class="page-head"><div class="grow"><h1>${esc(st?.name || 'Nouveau suivi')}</h1><p class="sub"><span>${esc([st?.city, st?.dep && `(${st.dep})`].filter(Boolean).join(' '))}</span><span class="chip">Données fictives</span></p></div>
+      <div class="page-head"><div class="grow"><h1><span class="mod-mark" aria-hidden="true">${icon('target')}</span>${esc(st?.name || 'Nouveau suivi')}</h1><p class="sub"><span>${esc([st?.city, st?.dep && `(${st.dep})`].filter(Boolean).join(' '))}</span><span class="chip">Données fictives</span></p></div>
       <div class="acts">${[st ? ['', 'svSim', 'building-2', 'Fiche structure', 'data-m="Fiche structure : ouverture dans Répertoire (non simulée ici)"'] : null, ['', 'svTaskNew', 'list-checks', 'Nouvelle tâche', ''],
         ['primary', 'svShowNew', 'plus', 'Poser une date', st ? '' : 'disabled title="Choisis d’abord la structure"']].filter(Boolean).map(([c, a, ic, l, x]) =>   // iPhone : icônes seules, nom accessible conservé
           `<button class="btn sm ${c} ${phone ? 'icon' : ''}" type="button" data-act="${a}" ${x} ${phone ? `aria-label="${l}" title="${l}"` : ''}>${icon(ic, 'sm')}${phone ? '' : l}</button>`).join('')}</div></div>`;

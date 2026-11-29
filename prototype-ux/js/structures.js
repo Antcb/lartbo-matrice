@@ -37,6 +37,15 @@
   const lingering = id => (ST.linger[id] || 0) > Date.now();
   const touchLinger = id => { ST.linger[id] = Date.now() + 5000; setTimeout(() => { if (X().S.tab === 'structures') X().renderMain(); }, 5050); };
   const sim = m => X().toast(m, 'info');
+  // V9.1 : identité (monogramme), localisation (carte de repère), relation (dates, échanges)
+  const initials = n => (String(n).replace(/[’']/g, ' ').split(/[\s-]+/).filter(w => w && !/^(le|la|les|l|de|des|du|d|et|à|au|aux)$/i.test(w)).slice(0, 2).map(w => w[0]).join('') || String(n)[0] || '?').toUpperCase();
+  const mono = (s, big = false) => `<span class="stc-mono ${big ? 'big' : ''} ${isInactive(s) ? 'off' : ''}" aria-hidden="true">${X().esc(initials(s.name))}</span>`;
+  const principal = s => { const cs = linksOfStructure(s.id); return cs.find(c => (c.roles || []).includes('★')) || cs[0] || null; };
+  function miniMap(s){
+    const { OUTLINE, PRJ, MW, MH } = BK(), x = lng => ((lng - PRJ.lng0) * PRJ.k).toFixed(2), y = lat => (PRJ.lat0 - lat).toFixed(2);
+    const dot = s.lat != null ? `<circle class="stc-map-halo" cx="${x(s.lng)}" cy="${y(s.lat)}" r="0.9"/><circle class="stc-map-dot" cx="${x(s.lng)}" cy="${y(s.lat)}" r="0.38"/>` : '';
+    return `<svg class="stc-map" viewBox="0 0 ${MW.toFixed(2)} ${MH.toFixed(2)}" role="img" aria-label="${X().esc(s.lat != null ? `Situation : ${s.city}${s.country !== 'France' ? `, ${s.country}` : ''}` : 'Structure non localisée')}"><path class="stc-map-fr" d="M${OUTLINE.map(([la, lo]) => `${x(lo)} ${y(la)}`).join('L')}Z"/>${dot}</svg>`;
+  }
   const fmtD = iso => iso ? BK().fmtD(iso) : '';
 
   // ───────────────────────── Liste : recherche (nom, événements, adresse, ville, département, région, pays, types, CONTACTS : nom, mails, téléphones)
@@ -63,18 +72,18 @@
     return { l, via, dist, nInactive: R().STRUCTURES.filter(isInactive).length };
   }
   const COLS = [{ k: 'name', l: 'Structure', w: 300 }, { k: 'city', l: 'Ville', w: 170 }, { k: 'dep', l: 'Département · région', w: 230 }, { k: 'capacity', l: 'Jauge', w: 96, num: true },
-    { k: 'contacts', l: 'Contacts', w: 96, num: true }, { k: 'suivi', l: 'Suivi', w: 200 }];
+    { k: 'contacts', l: 'Contacts', w: 170 }, { k: 'suivi', l: 'Suivi', w: 200 }];
   const GR = window.MX_GRID.make({ p: 'stc', cols: COLS, pref: 'stCols', locked: ['name'], defPin: ['name'] });
   const tagChips = (s, act = true) => s.tags.length ? `<span class="stc-tags">${s.tags.map(t => act ? `<button class="tag stc-tag" type="button" data-act="stcTagOnly" data-tag="${X().esc(t)}" title="Toutes les structures « ${X().esc(t)} »">${X().esc(t)}</button>` : `<span class="tag">${X().esc(t)}</span>`).join('')}</span>` : '';
   const suiviPills = s => prospectsOf(s.id).map(p => SVM().stPill(p.status)).join('');
   function cell(k, s, r){
     const { esc } = X();
     switch (k){
-      case 'name': return `<b class="stc-name">${esc(s.name)}</b>${isInactive(s) ? ' <span class="tag stc-off">Inactive</span>' : ''}${r.via.get(s.id) ? `<span class="stc-via">${X().icon('contact', 'sm')}Contact : ${esc(r.via.get(s.id).display_name)}</span>` : ''}${tagChips(s)}`;
-      case 'city': return `${esc(s.city)}${ST.near ? ` <span class="muted">· ${Math.round(r.dist.get(s.id))} km</span>` : ''}${s.country !== 'France' ? `<span class="sv-sub">${esc(s.country)}</span>` : ''}`;
+      case 'name': return `<span class="stc-id">${mono(s)}<span class="stc-idt"><b class="stc-name">${esc(s.name)}</b>${isInactive(s) ? ' <span class="tag stc-off">Inactive</span>' : ''}${r.via.get(s.id) ? `<span class="stc-via">${X().icon('contact', 'sm')}Contact : ${esc(r.via.get(s.id).display_name)}</span>` : ''}${tagChips(s)}</span></span>`;
+      case 'city': return `<span class="stc-city">${X().icon('map-pin', 'sm')}${esc(s.city)}</span>${ST.near ? ` <span class="muted">· ${Math.round(r.dist.get(s.id))} km</span>` : ''}${s.country !== 'France' ? `<span class="sv-sub">${esc(s.country)}</span>` : ''}`;
       case 'dep': return `${esc(s.department_code ? `${s.department_code} ${s.department_name}` : '')}<span class="sv-sub">${esc(s.region)}</span>`;
       case 'capacity': return esc([...new Set(eventsOfStructure(s.id).map(e => e.capacity).filter(Boolean))].map(n => X().NUM.format(n)).join(' / '));
-      case 'contacts': return String(linksOfStructure(s.id).length || '');
+      case 'contacts': { const n = linksOfStructure(s.id).length, c = principal(s); return n ? `<span class="stc-cc"><span class="stc-cn">${esc(c.display_name)}</span>${n > 1 ? `<span class="hint">+ ${n - 1}</span>` : ''}</span>` : '<span class="muted">—</span>'; }
       case 'suivi': return `<span class="stc-pills">${suiviPills(s)}</span>`;
     }
     return '';
@@ -109,7 +118,7 @@
       ${r.l.length > 300 ? '<p class="hint">300 premiers résultats affichés — affine la recherche.</p>' : ''}</div>` : empty;
     const cards = list.length ? `<div class="bkm stm">${list.map(s => { const n = linksOfStructure(s.id).length, v = r.via.get(s.id);
       return `<div class="bkm-row ${isInactive(s) ? 'is-off' : ''}"><button class="bkm-main" type="button" data-act="stcOpen" data-id="${s.id}" aria-label="${esc(`${s.name}, ${s.city}${isInactive(s) ? ', inactive' : ''}. Ouvrir la fiche`)}">
-        <span class="bkm-b" aria-hidden="true"><span class="bkm-l1"><b>${esc(s.name)}</b>${ST.near ? `<span class="mono">${Math.round(r.dist.get(s.id))} km</span>` : ''}</span>
+        ${mono(s)}<span class="bkm-b" aria-hidden="true"><span class="bkm-l1"><b>${esc(s.name)}</b>${ST.near ? `<span class="mono">${Math.round(r.dist.get(s.id))} km</span>` : ''}</span>
         <span class="bkm-l2">${esc([s.city, s.department_code && `(${s.department_code})`, n ? `${n} contact${n > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · '))}${isInactive(s) ? ' · inactive' : ''}</span>
         ${v ? `<span class="stc-via">${X().icon('contact', 'sm')}Contact : ${esc(v.display_name)}</span>` : ''}
         <span class="bkm-l3">${tagChips(s, false)}<span class="stc-pills">${suiviPills(s)}</span></span></span></button></div>`; }).join('')}</div>` : empty;
@@ -162,9 +171,19 @@
       <button class="btn sm" type="button" data-act="stcActive" data-on="0">Réactiver</button></p>` : '';
     const tabs = `<nav class="stc-tabs" aria-label="Fiche ${esc(s.name)}">${TABS.map(([k, l]) => `<button type="button" class="${k === tab ? 'on' : ''}" data-act="stcTab" data-tab="${k}" aria-current="${k === tab ? 'page' : 'false'}">${esc(l)}${c[k] ? ` <span class="count">${c[k]}</span>` : ''}</button>`).join('')}</nav>`;
     const body = tab === 'suivi' ? suiviTab(s) : tab === 'dates' ? datesTab(s) : tab === 'tasks' ? tasksTab(s) : tab === 'events' ? eventsTab(s) : tab === 'admin' ? adminTab(s) : homeTab(s);
+    const shows = showsOf(s.id), conf = shows.filter(x => /^Confirm/.test(x.status)), next = shows.filter(x => x.date >= TODAY && !BK().isOff(x.status)).sort((a, b) => a.date.localeCompare(b.date))[0];
+    const lastEx = prospectsOf(s.id).map(p => SVM().lastExchange(p)).filter(Boolean).sort().pop(), pc = principal(s), nC = linksOfStructure(s.id).length;
+    const rel = [['Dates confirmées', String(conf.length), shows.length ? `sur ${shows.length} date${shows.length > 1 ? 's' : ''}` : 'aucune date'],
+      ['Prochaine date', next ? BK().fmtD(next.date) : '—', next ? `${BK().projName(next.project_id)} · ${next.status}` : 'aucune à venir'],
+      ['Dernier échange', lastEx ? fmtD(lastEx) : '—', lastEx ? (d => d === 0 ? 'aujourd’hui' : `il y a ${d} j`)(Math.round((X().day(TODAY) - X().day(lastEx)) / 864e5)) : 'aucun suivi'],
+      ['Contacts', String(nC), pc ? `${pc.display_name}${(pc.roles || []).includes('★') ? ' ★' : ''}` : 'aucun contact']];
+    const ident = `<header class="stc-hero ${isInactive(s) ? 'is-off' : ''}">${mono(s, true)}<div class="stc-hero-t"><h1>${esc(s.name)}</h1>
+        <p class="stc-loc">${icon('map-pin', 'sm')}<span>${esc([s.address, [s.postal_code, s.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') || s.city || 'Adresse non renseignée')}</span></p>
+        <p class="sub"><span>${esc(sub)}</span>${isInactive(s) ? '<span class="tag stc-off">Inactive</span>' : ''}<span class="chip">Données fictives</span></p>${tagChips(s, false)}</div>
+      ${miniMap(s)}<div class="acts stc-hero-a">${acts}</div></header>
+      <dl class="stc-rel" aria-label="Relation avec ${esc(s.name)}">${rel.map(([k, v, h]) => `<div><dt>${esc(k)}</dt><dd class="v">${esc(v)}</dd><dd class="h">${esc(h)}</dd></div>`).join('')}</dl>`;
     return `<div class="sv-top"><button class="btn ghost sm" type="button" data-act="stcBack">${icon('arrow-left', 'sm')}Structures</button></div>
-      <div class="page-head"><div class="grow"><h1>${esc(s.name)}</h1><p class="sub"><span>${esc(sub)}</span>${isInactive(s) ? '<span class="tag stc-off">Inactive</span>' : ''}<span class="chip">Données fictives</span></p></div><div class="acts">${acts}</div></div>
-      ${inactiveNote}${tabs}<div class="stc-body">${body}</div>`;
+      ${ident}${inactiveNote}${tabs}<div class="stc-body">${body}</div>`;
   }
   const evDates = e => e.date_start ? `${BK().fmtMed(e.date_start)}${e.date_end && e.date_end !== e.date_start ? ` → ${BK().fmtMed(e.date_end)}` : ''} ${e.date_start.slice(0, 4)}` : (e.period || '');
   function homeTab(s){
@@ -184,8 +203,21 @@
         <datalist id="stc-allc">${others.map(c => `<option value="${esc(c.display_name)} — ${esc(c.email)}">`).join('')}</datalist></label>
       ${cs.length ? `<ul class="stc-contacts">${cs.map(c => contactRow(c, s)).join('')}</ul>` : '<p class="muted">Aucun contact lié.</p>'}</section>`;
     const t = tasksOf(s.id).filter(x => !isDone(x) || lingering(x.id));
-    return `<div class="stc-home">${card}${contacts}</div><section class="sv-card" aria-labelledby="stc-t-h"><div class="sv-hrow"><h2 class="sv-h" id="stc-t-h">Tâches <span class="count">${t.filter(x => !isDone(x)).length}</span></h2>
+    return `<div class="stc-home">${card}${contacts}</div>${history(s)}<section class="sv-card" aria-labelledby="stc-t-h"><div class="sv-hrow"><h2 class="sv-h" id="stc-t-h">Tâches <span class="count">${t.filter(x => !isDone(x)).length}</span></h2>
       <button class="btn sm" type="button" data-act="stcTaskNew">${icon('plus', 'sm')}Nouvelle tâche</button></div>${taskList(t)}</section>`;
+  }
+  // V9.1 : historique de la relation — dates (Booking) et échanges (journal des suivis), du plus récent au plus ancien
+  function history(s){
+    const { esc, icon } = X();
+    const ev = [...showsOf(s.id).map(x => ({ d: x.date, k: 'date', sg: BK().stage(x.status), t: `${BK().projName(x.project_id)} — ${x.status}`, h: [x.venue !== s.name ? x.venue : '', x.fee_ht ? X().eur(x.fee_ht) : '', x.archived_at ? 'date archivée' : ''].filter(Boolean).join(' · '), act: `data-act="stcShow" data-id="${x.id}"` })),
+      ...prospectsOf(s.id).flatMap(p => SVM().logsOf(p.id).filter(l => l.date).map(l => ({ d: l.date, k: 'log', t: `${l.kind}${l.contact_name ? ` · ${l.contact_name}` : ''}`, h: String(l.body || '').replace(/\*\*/g, '').split('\n')[0].slice(0, 110), act: `data-act="stcSuiviOpen" data-id="${p.id}"` })))]
+      .sort((a, b) => b.d.localeCompare(a.d));
+    if (!ev.length) return '';
+    const shown = ST.histAll ? ev : ev.slice(0, 6);
+    return `<section class="sv-card stc-hist" aria-labelledby="stc-h-h"><h2 class="sv-h" id="stc-h-h">Historique <span class="count">${ev.length}</span></h2>
+      <ol class="stc-tl">${shown.map(e => `<li class="${e.k} ${e.d > TODAY ? 'is-future' : ''}" ${e.sg ? `data-sg="${e.sg}"` : ''}><button type="button" ${e.act}><span class="stc-tl-d mono">${esc(BK().fmtD(e.d))}</span>
+        <span class="stc-tl-b">${icon(e.k === 'date' ? 'calendar-days' : /appel|téléphone/i.test(e.t) ? 'phone' : 'mail', 'sm')}<b>${esc(e.t)}</b>${e.h ? `<span class="hint">${esc(e.h)}</span>` : ''}</span></button></li>`).join('')}</ol>
+      ${ev.length > 6 ? `<button class="btn ghost sm" type="button" data-act="stcHist">${ST.histAll ? 'Réduire' : `Tout l’historique (${ev.length})`}</button>` : ''}</section>`;
   }
   function contactRow(c, s){
     const { esc, icon } = X(), own = linkRole(c.id, s.id), ref = refRoles(c), key = `${c.id}|${s.id}`, also = linksOfContact(c.id).filter(o => o.id !== s.id);
@@ -292,6 +324,7 @@
   const ACTS = {
     stcOpen: b => open(b.dataset.id),
     stcBack: () => { ST.open = null; rr('#stc-q'); },
+    stcHist: () => { ST.histAll = !ST.histAll; rr('[data-act="stcHist"]'); },
     stcTab: b => { ST.tab = b.dataset.tab; ST.editRole = null; rr(`[data-act="stcTab"][data-tab="${b.dataset.tab}"]`); },
     stcNew: () => structForm(null),
     stcEdit: () => structForm(cur()),

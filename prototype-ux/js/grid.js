@@ -86,7 +86,17 @@
       X().$$('col[data-col]', tbl).forEach(c => { c.style.width = widthOf(c.dataset.col) + 'px'; });
       tbl.style.width = ks.reduce((a, k) => a + widthOf(k), 0) + 'px';
       let left = 0; ks.filter(k => L.pin.includes(k)).forEach((k, i, arr) => { X().$$(`.c-${k}.pin`, tbl).forEach(el => { el.style.left = left + 'px'; el.classList.toggle('pin-last', i === arr.length - 1); }); left += widthOf(k); });
-      const tw = tbl.closest('.bk-tw'); if (tw){ const upd = () => tw.classList.toggle('scrolled', tw.scrollLeft > 0); tw.addEventListener('scroll', upd, { passive: true }); upd(); }
+      const tw = tbl.closest('.bk-tw'); if (!tw) return;
+      // V9.1 : colonnes hors de la largeur visible → bord estompé et bouton « n colonnes à droite » (défilement horizontal)
+      let wrap = tw.parentNode.classList.contains('tw-wrap') ? tw.parentNode : null;
+      if (!wrap){ wrap = document.createElement('div'); wrap.className = 'tw-wrap'; tw.before(wrap); wrap.append(tw); }
+      let more = wrap.querySelector('.tw-more');
+      if (!more){ more = document.createElement('button'); more.type = 'button'; more.className = 'btn sm tw-more'; wrap.append(more);
+        more.addEventListener('click', () => tw.scrollBy({ left: Math.max(200, tw.clientWidth * .6), behavior: X().motionMs?.(1) ? 'smooth' : 'auto' })); }
+      const upd = () => { const r = tw.getBoundingClientRect().right, hid = X().$$('thead th', tbl).filter(th => th.getBoundingClientRect().left + 24 > r).length;
+        tw.classList.toggle('scrolled', tw.scrollLeft > 0); wrap.classList.toggle('more-r', hid > 0);
+        more.hidden = !hid; more.innerHTML = `${hid} colonne${hid > 1 ? 's' : ''} à droite${X().icon('chevron-right', 'sm')}`; more.setAttribute('aria-label', `Faire défiler le tableau : ${hid} colonne${hid > 1 ? 's' : ''} à droite`); };
+      tw.addEventListener('scroll', upd, { passive: true }); if (window.ResizeObserver) new ResizeObserver(upd).observe(tw); upd();
     }
     // redimensionnement à la souris / au doigt
     document.addEventListener('pointerdown', e => {

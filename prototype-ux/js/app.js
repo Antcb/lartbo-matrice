@@ -175,7 +175,8 @@
     const pinned = P.shortcuts.includes(t.id);
     const tabs = t.module.tabs.filter(allowed);
     const strip = tabs.length > 1 ? `<nav class="subtabs" aria-label="${esc(t.module.label)}">${tabs.map(x => `<a href="#${x.id}" data-go="${x.id}" ${x.id === t.id ? 'aria-current="page"' : ''}>${esc(x.label)}</a>`).join('')}</nav>` : '';
-    return `<div class="page-head"><div class="grow"><h1>${esc(t.label)}</h1><p class="sub">${sub}<span class="chip">Données fictives</span></p></div>
+    const mark = EXT.pages[t.id] ? `<span class="mod-mark" aria-hidden="true">${icon(t.icon)}</span>` : '';   // V9.1 : repère coloré du module
+    return `<div class="page-head"><div class="grow"><h1>${mark}${esc(t.label)}</h1><p class="sub">${sub}<span class="chip">Données fictives</span></p></div>
       <div class="acts">${acts}<button class="btn ghost icon tool" type="button" data-act="pin" data-id="${t.id}" aria-pressed="${pinned}" aria-label="${pinned ? 'Retirer des raccourcis' : 'Ajouter aux raccourcis'}" title="${pinned ? 'Retirer des raccourcis' : 'Ajouter aux raccourcis'}">${icon('star', 'sm')}</button></div></div>${strip}`;
   }
 
@@ -183,6 +184,7 @@
     const t = tabById(S.tab), main = $('#main'), keep = main.dataset.tab === S.tab ? main.scrollTop : 0;
     main.dataset.tab = S.tab;
     const ext = EXT.pages[S.tab];
+    document.documentElement.dataset.mod = ext ? S.tab : '';   // V9.1 : couleur propre au module (barre latérale, onglets, repères)
     main.innerHTML = `<div class="page ${ext ? 'page-' + S.tab : ''}">${S.tab === 'tableau-de-bord' ? dashboard() : S.tab === 'preferences' ? prefsPage() : ext ? ext() : placeholder(t)}</div>`;
     main.scrollTop = keep;
     applyVars(main);
