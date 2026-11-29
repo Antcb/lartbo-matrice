@@ -266,7 +266,7 @@ export async function corrigerAnnulation(annulId){
 /** Rétablir : seulement si rien n'a été ajouté ni modifié depuis l'annulation (contrôle de la base) ; motif obligatoire */
 export async function retablirDate(annulId){
   const a = (S.db.annulations || []).find(x => x.id === annulId && !x.retablie_at); if (!a) return;
-  const motif = await askText({title: 'Rétablir la date ?', text: `La date reprend le statut « ${a.statut_avant} » et ses lignes non émises leur état d’avant l’annulation. Refusé si une facture, un avoir, un paiement ou un remboursement a été ajouté ou modifié depuis : la date reste alors à régulariser. La fiche reste dans l’historique.`,
+  const motif = await askText({title: 'Rétablir la date ?', text: `La date reprend le statut « ${a.statut_avant} » et ses lignes non émises leur état d’avant l’annulation. Refusé si une facture, un avoir, un paiement, un remboursement ou une restitution de commission a été ajouté ou modifié depuis : la date reste alors à régulariser. La fiche reste dans l’historique.`,
     label: 'Motif', ok: 'Rétablir la date', check: v => String(v || '').trim() ? '' : 'Motif obligatoire'});
   if (motif == null) return;
   const {error} = await sb.rpc('annulation_retablir', {p_id: a.id, p_motif: motif});

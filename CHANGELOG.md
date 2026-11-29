@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.74.3 — 29/11/2026
+- Rétablir une date annulée : refusé si une restitution de commission est enregistrée ; pas de TRUNCATE sur les nouvelles tables (relecture)
+
+
 ## 1.74.2 — 29/11/2026
 - Point 02, décisions du 29/11 : coréalisation et coproduction annulées sans solde, partage ni reversement (montant dû d'après l'origine), restitution de commission enregistrée à la main, report sur plusieurs jours (durée gardée)
 

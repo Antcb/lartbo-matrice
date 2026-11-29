@@ -138,6 +138,12 @@ test('v1.74 — L5 commission maintenue (production) puis non due ; L6 indemnit�
   expect(s.codes).not.toContain('commission');
   expect(await page.evaluate(async () => (await import('./js/state.js')).S.db.commission_transfers.filter(x => x.payment_id === 'an-f3-c').map(x => x.amount))).toEqual([180]);
   await expect(fiche(page, 'an-f3').locator('[data-restitution]')).toHaveCount(2);
+  // restitution enregistrée : « Rétablir la date » refusé, la date reste annulée (relecture B1)
+  await fiche(page, 'an-f3').locator('[data-act=annulationRetablir]').click();
+  await page.locator('dialog.ask input, dialog.ask textarea').first().fill('Essai de rétablissement');
+  await page.locator('dialog.ask button', { hasText: 'Rétablir la date' }).click();
+  await expect(page.locator('.toast').last()).toContainText('restitution de commission est enregistrée');
+  expect(await page.evaluate(async () => (await import('./js/state.js')).S.db.shows.find(x => x.id === 'an-f3').status)).toBe('Annulée');
   expectClean(ctx);
 });
 

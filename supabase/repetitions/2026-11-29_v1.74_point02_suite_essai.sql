@@ -73,6 +73,13 @@ do $$ begin
   exception when others then if sqlerrm not like 'Aucun trop-versé à restituer%' then raise; end if; end;
 end $$;
 select pg_temp.ok(true, 'R5 : plus de trop-versé → restitution refusée');
+do $$ begin
+  begin perform public.annulation_retablir(pg_temp.annul('d3001'), 'Essai'); raise exception 'rétablissement accepté après restitution';
+  exception when others then if sqlerrm not like 'Une restitution de commission est enregistrée depuis l''annulation%' then raise; end if; end;
+end $$;
+select pg_temp.ok((select status = 'Annulée' from public.shows where id = pg_temp.sid('d3001')), 'R5 : restitution enregistrée → « Rétablir la date » refusé (relecture B1)');
+select pg_temp.ok(not has_table_privilege('authenticated', 'public.commission_restitutions', 'truncate') and not has_table_privilege('authenticated', 'public.show_reports', 'truncate'),
+  'droits : pas de TRUNCATE sur les nouvelles tables');
 
 select pg_temp.date_fictive(pg_temp.sid('d3002'), 'L5 non due'); select pg_temp.lignes_fictives(pg_temp.sid('d3002'), 'p2');
 select public.show_annuler(pg_temp.sid('d3002'), 1200, 'Acompte gardé', current_date, null, 'organisateur', 'a_revoir');
