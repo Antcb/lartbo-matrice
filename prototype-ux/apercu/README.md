@@ -1,7 +1,7 @@
-# MATRICE — aperçu du prototype UX/UI (V9.1)
+# MATRICE — aperçu du prototype UX/UI (V9.2)
 
 Aperçu statique, lisible sans JavaScript : captures Mac (1440 × 900) et iPhone (393 × 852) de chaque écran, puis le texte affiché.
-Données fictives. Branche `ux/refonte-uxui`, commit `d09aa84`, généré le 29/11/2026 16:05:27.
+Données fictives. Branche `ux/refonte-uxui`, commit `f80eafd`, généré le 29/11/2026 19:50:28.
 Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code : https://github.com/Antcb/lartbo-matrice/tree/ux/refonte-uxui/prototype-ux
 
 ## Écrans
@@ -280,13 +280,13 @@ Date
 	
 Lieu / festival
 	
-Ville
-	
 Artiste
 	
 Statut
 	
 Cachet HT
+	
+Ville
 	
 Contrat
 	
@@ -297,7 +297,7 @@ Février 2026
 
 13
 VEN.
-	La Vapeur	Dijon (21)	Lune Ardente	
+	La Vapeur	Lune Ardente	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -309,13 +309,13 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	2 600 €	Cession	
+	2 600 €	Dijon (21)	Cession	
 A
 B
 
 14
 SAM.
-	Le Moulin	Besançon (25)	Lune Ardente	
+	Le Moulin	Lune Ardente	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -327,7 +327,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	2 400 €	Cession	
+	2 400 €	Besançon (25)	Cession	
 A
 B
 
@@ -336,7 +336,7 @@ Mars 2026
 
 20
 VEN.
-	Le Grand Kiosque	Rennes (35)	Frères Cobalt	
+	Le Grand Kiosque	Frères Cobalt	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -348,7 +348,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	1 800 €	Co-Réalisation	
+	1 800 €	Rennes (35)	Co-Réalisation	
 A
 B
 
@@ -357,7 +357,7 @@ Mai 2026
 
 29
 VEN.
-→ 31 mai	Festival Les Ondes	Annecy (74)	Orchestre de Minuit	
+→ 31 mai	Festival Les Ondes	Orchestre de Minuit	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -369,7 +369,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	6 200 €	Cession	
+	6 200 €	Annecy (74)	Cession	
 A
 B
 
@@ -378,7 +378,7 @@ Juin 2026
 
 20
 SAM.
-	Médiathèque Jean-Moulin	Amiens (80)	Lune Ardente	
+	Médiathèque Jean-Moulin	Lune Ardente	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -390,7 +390,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	1 500 €	Cession	
+	1 500 €	Amiens (80)	Cession	
 A
 B
 
@@ -399,7 +399,7 @@ Juillet 2026
 
 18
 SAM.
-	Festival des Marais	Niort (79)	Frères Cobalt	
+	Festival des Marais	Frères Cobalt	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -411,13 +411,13 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	3 500 €	Cession	
+	3 500 €	Niort (79)	Cession	
 A
 B
 
 19
 DIM.
-	Les Nuits de l’Estuaire	La Rochelle (17)	Frères Cobalt	
+	Les Nuits de l’Estuaire	Frères Cobalt	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -429,7 +429,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	3 800 €	Cession	
+	3 800 €	La Rochelle (17)	Cession	
 A
 B
 
@@ -438,7 +438,7 @@ Novembre 2026
 
 28
 SAM.
-	Le Hangar Bleu	Nantes (44)	Lune Ardente	
+	Le Hangar Bleu	Lune Ardente	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -450,7 +450,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	3 200 €	Cession	
+	3 200 €	Nantes (44)	Cession	
 A
 B
 
@@ -459,7 +459,7 @@ Décembre 2026
 
 03
 JEU.
-	La Cale Sèche	Brest (29)	Frères Cobalt	
+	La Cale Sèche	Frères Cobalt	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -471,13 +471,13 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	2 400 €	Co-Réalisation	
+	2 400 €	Brest (29)	Co-Réalisation	
 A
 B
 
 05
 SAM.
-	Théâtre du Rempart	Dijon (21)	Nadia Ferrant Trio	
+	Théâtre du Rempart	Nadia Ferrant Trio	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -489,7 +489,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	4 100 €	Cession	
+	4 100 €	Dijon (21)	Cession	
 A
 B
 
@@ -501,7 +501,7 @@ Google
 
 12
 SAM.
-	Salle Paul-Verdier	Lyon (69)	Lune Ardente	
+	Salle Paul-Verdier	Lune Ardente	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -513,14 +513,13 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	2 800 €	N.C	
+	2 800 €	Lyon (69)	N.C	
 A
 B
 
 18
 VEN.
-	Soirée privée — Domaine des Cèdres	
-Localisation manquante	Orchestre de Minuit	
+	Soirée privée — Domaine des Cèdres	Orchestre de Minuit	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -532,7 +531,8 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	—	Production	
+	—	
+Localisation manquante	Production	
 A
 B
 1 colonne à droite
@@ -584,13 +584,13 @@ Date
 	
 Lieu / festival
 	
-Ville
-	
 Artiste
 	
 Statut
 	
 Cachet HT
+	
+Ville
 	
 Contrat
 	
@@ -604,7 +604,7 @@ MARS 2026
 
 20
 VEN.
-	Le Grand Kiosque	Rennes (35)	Frères Cobalt	
+	Le Grand Kiosque	Frères Cobalt	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -616,7 +616,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	1 800 €	Co-Réalisation	
+	1 800 €	Rennes (35)	Co-Réalisation	
 A
 B
 
@@ -625,7 +625,7 @@ JUILLET 2026
 
 18
 SAM.
-	Festival des Marais	Niort (79)	Frères Cobalt	
+	Festival des Marais	Frères Cobalt	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -637,13 +637,13 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	3 500 €	Cession	
+	3 500 €	Niort (79)	Cession	
 A
 B
 
 19
 DIM.
-	Les Nuits de l’Estuaire	La Rochelle (17)	Frères Cobalt	
+	Les Nuits de l’Estuaire	Frères Cobalt	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -655,7 +655,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	3 800 €	Cession	
+	3 800 €	La Rochelle (17)	Cession	
 A
 B
 
@@ -664,7 +664,7 @@ DÉCEMBRE 2026
 
 03
 JEU.
-	La Cale Sèche	Brest (29)	Frères Cobalt	
+	La Cale Sèche	Frères Cobalt	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -676,7 +676,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	2 400 €	Co-Réalisation	
+	2 400 €	Brest (29)	Co-Réalisation	
 A
 B
 
@@ -688,7 +688,7 @@ FÉVRIER 2026
 
 13
 VEN.
-	La Vapeur	Dijon (21)	Lune Ardente	
+	La Vapeur	Lune Ardente	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -700,13 +700,13 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	2 600 €	Cession	
+	2 600 €	Dijon (21)	Cession	
 A
 B
 
 14
 SAM.
-	Le Moulin	Besançon (25)	Lune Ardente	
+	Le Moulin	Lune Ardente	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -718,7 +718,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	2 400 €	Cession	
+	2 400 €	Besançon (25)	Cession	
 A
 B
 
@@ -727,7 +727,7 @@ JUIN 2026
 
 20
 SAM.
-	Médiathèque Jean-Moulin	Amiens (80)	Lune Ardente	
+	Médiathèque Jean-Moulin	Lune Ardente	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -739,7 +739,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	1 500 €	Cession	
+	1 500 €	Amiens (80)	Cession	
 A
 B
 
@@ -748,7 +748,7 @@ NOVEMBRE 2026
 
 28
 SAM.
-	Le Hangar Bleu	Nantes (44)	Lune Ardente	
+	Le Hangar Bleu	Lune Ardente	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -760,7 +760,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	3 200 €	Cession	
+	3 200 €	Nantes (44)	Cession	
 A
 B
 
@@ -775,7 +775,7 @@ Google
 
 12
 SAM.
-	Salle Paul-Verdier	Lyon (69)	Lune Ardente	
+	Salle Paul-Verdier	Lune Ardente	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -787,7 +787,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	2 800 €	N.C	
+	2 800 €	Lyon (69)	N.C	
 A
 B
 
@@ -799,7 +799,7 @@ DÉCEMBRE 2026
 
 05
 SAM.
-	Théâtre du Rempart	Dijon (21)	Nadia Ferrant Trio	
+	Théâtre du Rempart	Nadia Ferrant Trio	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -811,7 +811,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	4 100 €	Cession	
+	4 100 €	Dijon (21)	Cession	
 A
 B
 
@@ -823,7 +823,7 @@ MAI 2026
 
 29
 VEN.
-→ 31 mai	Festival Les Ondes	Annecy (74)	Orchestre de Minuit	
+→ 31 mai	Festival Les Ondes	Orchestre de Minuit	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -835,7 +835,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	6 200 €	Cession	
+	6 200 €	Annecy (74)	Cession	
 A
 B
 
@@ -844,8 +844,7 @@ DÉCEMBRE 2026
 
 18
 VEN.
-	Soirée privée — Domaine des Cèdres	
-Localisation manquante	Orchestre de Minuit	
+	Soirée privée — Domaine des Cèdres	Orchestre de Minuit	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -857,7 +856,8 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	—	Production	
+	—	
+Localisation manquante	Production	
 A
 B
 1 colonne à droite
@@ -909,13 +909,13 @@ Date
 	
 Lieu / festival
 	
-Ville
-	
 Artiste
 	
 Statut
 	
 Cachet HT
+	
+Ville
 	
 Contrat
 	
@@ -929,7 +929,7 @@ MARS 2026
 
 20
 VEN.
-	Le Grand Kiosque	Rennes (35)	Frères Cobalt	
+	Le Grand Kiosque	Frères Cobalt	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -941,7 +941,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	1 800 €	Co-Réalisation	
+	1 800 €	Rennes (35)	Co-Réalisation	
 A
 B
 
@@ -950,7 +950,7 @@ JUILLET 2026
 
 18
 SAM.
-	Festival des Marais	Niort (79)	Frères Cobalt	
+	Festival des Marais	Frères Cobalt	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -962,13 +962,13 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	3 500 €	Cession	
+	3 500 €	Niort (79)	Cession	
 A
 B
 
 19
 DIM.
-	Les Nuits de l’Estuaire	La Rochelle (17)	Frères Cobalt	
+	Les Nuits de l’Estuaire	Frères Cobalt	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -980,7 +980,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	3 800 €	Cession	
+	3 800 €	La Rochelle (17)	Cession	
 A
 B
 
@@ -989,7 +989,7 @@ DÉCEMBRE 2026
 
 03
 JEU.
-	La Cale Sèche	Brest (29)	Frères Cobalt	
+	La Cale Sèche	Frères Cobalt	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -1001,7 +1001,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	2 400 €	Co-Réalisation	
+	2 400 €	Brest (29)	Co-Réalisation	
 A
 B
 
@@ -1013,7 +1013,7 @@ FÉVRIER 2026
 
 13
 VEN.
-	La Vapeur	Dijon (21)	Lune Ardente	
+	La Vapeur	Lune Ardente	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -1025,13 +1025,13 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	2 600 €	Cession	
+	2 600 €	Dijon (21)	Cession	
 A
 B
 
 14
 SAM.
-	Le Moulin	Besançon (25)	Lune Ardente	
+	Le Moulin	Lune Ardente	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -1043,7 +1043,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	2 400 €	Cession	
+	2 400 €	Besançon (25)	Cession	
 A
 B
 
@@ -1052,7 +1052,7 @@ JUIN 2026
 
 20
 SAM.
-	Médiathèque Jean-Moulin	Amiens (80)	Lune Ardente	
+	Médiathèque Jean-Moulin	Lune Ardente	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -1064,7 +1064,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	1 500 €	Cession	
+	1 500 €	Amiens (80)	Cession	
 A
 B
 
@@ -1073,7 +1073,7 @@ NOVEMBRE 2026
 
 28
 SAM.
-	Le Hangar Bleu	Nantes (44)	Lune Ardente	
+	Le Hangar Bleu	Lune Ardente	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -1085,7 +1085,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	3 200 €	Cession	
+	3 200 €	Nantes (44)	Cession	
 A
 B
 
@@ -1100,7 +1100,7 @@ Google
 
 12
 SAM.
-	Salle Paul-Verdier	Lyon (69)	Lune Ardente	
+	Salle Paul-Verdier	Lune Ardente	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -1112,7 +1112,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	2 800 €	N.C	
+	2 800 €	Lyon (69)	N.C	
 A
 B
 
@@ -1124,7 +1124,7 @@ DÉCEMBRE 2026
 
 05
 SAM.
-	Théâtre du Rempart	Dijon (21)	Nadia Ferrant Trio	
+	Théâtre du Rempart	Nadia Ferrant Trio	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -1136,7 +1136,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	4 100 €	Cession	
+	4 100 €	Dijon (21)	Cession	
 A
 B
 
@@ -1148,7 +1148,7 @@ MAI 2026
 
 29
 VEN.
-→ 31 mai	Festival Les Ondes	Annecy (74)	Orchestre de Minuit	
+→ 31 mai	Festival Les Ondes	Orchestre de Minuit	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -1160,7 +1160,7 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	6 200 €	Cession	
+	6 200 €	Annecy (74)	Cession	
 A
 B
 
@@ -1169,8 +1169,7 @@ DÉCEMBRE 2026
 
 18
 VEN.
-	Soirée privée — Domaine des Cèdres	
-Localisation manquante	Orchestre de Minuit	
+	Soirée privée — Domaine des Cèdres	Orchestre de Minuit	
 Intérêt Festival
 Option Festival
 Confirmée Festival
@@ -1182,10 +1181,11 @@ Confirmée Artiste
 Annulée
 Sans Suite
 Sans statut
-	—	Production	
+	—	
+Localisation manquante	Production	
 A
 B
-3 colonnes à droite
+2 colonnes à droite
 
 --- Panneau ouvert ---
 DATE
@@ -1468,8 +1468,8 @@ Dans 3 j
 Le Café des Rives
 Relance téléphone — Le Café des Rives
 Le 3 déc.
-Sans nouvelles
-3
+Sans relance planifiée
+6
 Salle Paul-Verdier
 Intérêt · Lune Ardente
 Dernier échange il y a 37 j
@@ -1479,6 +1479,7 @@ Dernier échange il y a 22 j
 Festival des Tilleuls
 Option · Nadia Ferrant Trio
 Dernier échange il y a 19 j
+Voir les 6
 Statuts
 Artistes
 Affichage
@@ -1618,6 +1619,79 @@ DONNÉES FICTIVES
 Fiche structure
 Nouvelle tâche
 Poser une date
+Statut
+Statut du suivi
+Mail envoyé
+Intérêt
+Option
+Confirmé
+Clos
+Frères Cobalt
+Dernier échange
+il y a 3 j
+24/11/2026 · Appel · Morgane Le Gall
+Prochaine action
+Envoyer la fiche technique
+Dans 1 j · 28/11/2026
+
+Prospection envoyée le 01/09/2026
+Relance
+
+HISTORIQUE DES ÉCHANGES 2· 1 pièce jointe
+24/11/2026
+· Morgane Le Gall
+Modifier
+
+Confirmation attendue la semaine prochaine ; hébergement réservé de leur côté.
+
+24/11/2026
+Pièce jointe
+
+Contrat de co-réalisation — projet.pdf
+182 Ko
+
+01/09/2026
+08:55
+· Morgane Le Gall
+Modifier
+
+Prospection — Frères Cobalt, décembre 2026
+
+Ajouter un échange
+Date
+Type
+Appel
+Mail
+RDV
+Note
+Interlocuteur
+Notes de l’échange
+Ajouter au journal
+Pièces jointes et mails
+Glisse ici des fichiers ou des mails (depuis Mail ou en .eml) : un mail s’ajoute aussi au journal, avec ses pièces jointes.
+Ajouter un fichier
+Retrouver un mail
+TÂCHES 1
+Nouvelle tâche
+Marquer « Envoyer la fiche technique » comme faite
+Envoyer la fiche technique
+Dans 1 j
+Détails
+RÉSUMÉ DES ÉCHANGES
+Mettre à jour avec l’IA
+Modifier
+Copier pour ChatGPT
+Contexte : Morgane Le Gall.
+Date : 3 décembre 2026 en option.
+Offre financière : co-réalisation, minimum garanti 2 400 € HT.
+Accueil : catering et hébergement pris en charge.
+Prochaine action : confirmation attendue.
+AUTRES NOTES
+Modifier
+
+—
+
+Supprimer le suivi…
 STRUCTURE ET LIEU
 Structure
 Choisir la structure…
@@ -1652,72 +1726,6 @@ Lieu du concert (si différent de la structure)
 
 Sans lieu choisi, la carte part de la structure.
 
-Frères Cobalt
-Statut du suivi
-Mail envoyé
-Intérêt
-Option
-Confirmé
-Clos
-Dernier échange : 24/11/2026
-
-Prospection envoyée le 01/09/2026
-Relance
-
-RÉSUMÉ DES ÉCHANGES
-Mettre à jour avec l’IA
-Modifier
-Copier pour ChatGPT
-Contexte : Morgane Le Gall.
-Date : 3 décembre 2026 en option.
-Offre financière : co-réalisation, minimum garanti 2 400 € HT.
-Accueil : catering et hébergement pris en charge.
-Prochaine action : confirmation attendue.
-TÂCHES 1
-Nouvelle tâche
-Marquer « Envoyer la fiche technique » comme faite
-Envoyer la fiche technique
-Dans 1 j
-Détails
-JOURNAL DES ÉCHANGES 2· 1 pièce jointe
-Date
-Type
-Appel
-Mail
-RDV
-Note
-Interlocuteur
-Notes de l’échange
-Ajouter au journal
-Pièces jointes et mails
-Glisse ici des fichiers ou des mails (depuis Mail ou en .eml) : un mail s’ajoute aussi au journal, avec ses pièces jointes.
-Ajouter un fichier
-Retrouver un mail
-24/11/2026
-· Morgane Le Gall
-Modifier
-
-Confirmation attendue la semaine prochaine ; hébergement réservé de leur côté.
-
-24/11/2026
-Pièce jointe
-
-Contrat de co-réalisation — projet.pdf
-182 Ko
-
-01/09/2026
-08:55
-· Morgane Le Gall
-Modifier
-
-Prospection — Frères Cobalt, décembre 2026
-
-AUTRES NOTES
-Modifier
-
-—
-
-Supprimer le suivi…
 DATES DE CE SUIVI 1
 3 déc.
 2026
@@ -1804,6 +1812,79 @@ DONNÉES FICTIVES
 Fiche structure
 Nouvelle tâche
 Poser une date
+Statut
+Statut du suivi
+Mail envoyé
+Intérêt
+Option
+Confirmé
+Clos
+Frères Cobalt
+Dernier échange
+il y a 3 j
+24/11/2026 · Appel · Morgane Le Gall
+Prochaine action
+Envoyer la fiche technique
+Dans 1 j · 28/11/2026
+
+Prospection envoyée le 01/09/2026
+Relance
+
+HISTORIQUE DES ÉCHANGES 2· 1 pièce jointe
+24/11/2026
+· Morgane Le Gall
+Modifier
+
+Confirmation attendue la semaine prochaine ; hébergement réservé de leur côté.
+
+24/11/2026
+Pièce jointe
+
+Contrat de co-réalisation — projet.pdf
+182 Ko
+
+01/09/2026
+08:55
+· Morgane Le Gall
+Modifier
+
+Prospection — Frères Cobalt, décembre 2026
+
+Ajouter un échange
+Date
+Type
+Appel
+Mail
+RDV
+Note
+Interlocuteur
+Notes de l’échange
+Ajouter au journal
+Pièces jointes et mails
+Glisse ici des fichiers ou des mails (depuis Mail ou en .eml) : un mail s’ajoute aussi au journal, avec ses pièces jointes.
+Ajouter un fichier
+Retrouver un mail
+TÂCHES 1
+Nouvelle tâche
+Marquer « Envoyer la fiche technique » comme faite
+Envoyer la fiche technique
+Dans 1 j
+Détails
+RÉSUMÉ DES ÉCHANGES
+Mettre à jour avec l’IA
+Modifier
+Copier pour ChatGPT
+Contexte : Morgane Le Gall.
+Date : 3 décembre 2026 en option.
+Offre financière : co-réalisation, minimum garanti 2 400 € HT.
+Accueil : catering et hébergement pris en charge.
+Prochaine action : confirmation attendue.
+AUTRES NOTES
+Modifier
+
+—
+
+Supprimer le suivi…
 STRUCTURE ET LIEU
 Structure
 Choisir la structure…
@@ -1838,72 +1919,6 @@ Lieu du concert (si différent de la structure)
 
 Sans lieu choisi, la carte part de la structure.
 
-Frères Cobalt
-Statut du suivi
-Mail envoyé
-Intérêt
-Option
-Confirmé
-Clos
-Dernier échange : 24/11/2026
-
-Prospection envoyée le 01/09/2026
-Relance
-
-RÉSUMÉ DES ÉCHANGES
-Mettre à jour avec l’IA
-Modifier
-Copier pour ChatGPT
-Contexte : Morgane Le Gall.
-Date : 3 décembre 2026 en option.
-Offre financière : co-réalisation, minimum garanti 2 400 € HT.
-Accueil : catering et hébergement pris en charge.
-Prochaine action : confirmation attendue.
-TÂCHES 1
-Nouvelle tâche
-Marquer « Envoyer la fiche technique » comme faite
-Envoyer la fiche technique
-Dans 1 j
-Détails
-JOURNAL DES ÉCHANGES 2· 1 pièce jointe
-Date
-Type
-Appel
-Mail
-RDV
-Note
-Interlocuteur
-Notes de l’échange
-Ajouter au journal
-Pièces jointes et mails
-Glisse ici des fichiers ou des mails (depuis Mail ou en .eml) : un mail s’ajoute aussi au journal, avec ses pièces jointes.
-Ajouter un fichier
-Retrouver un mail
-24/11/2026
-· Morgane Le Gall
-Modifier
-
-Confirmation attendue la semaine prochaine ; hébergement réservé de leur côté.
-
-24/11/2026
-Pièce jointe
-
-Contrat de co-réalisation — projet.pdf
-182 Ko
-
-01/09/2026
-08:55
-· Morgane Le Gall
-Modifier
-
-Prospection — Frères Cobalt, décembre 2026
-
-AUTRES NOTES
-Modifier
-
-—
-
-Supprimer le suivi…
 DATES DE CE SUIVI 1
 3 déc.
 2026
@@ -1991,7 +2006,8 @@ Structures
 Contacts
 Tous les types
 Affichage
-Colonnes
+Fiches
+Tableau
 Autour de quelle ville
 20 km
 50 km
@@ -2001,247 +2017,257 @@ Autour de quelle ville
 300 km
 Chercher autour
 21 structures
-Structure
-	
-Ville
-	
-Département · région
-	
-Jauge
-	
-Contacts
-	
-Suivi
-
 AC
+
+AGENT TOURNEUR · PRODUCTEUR DE SPECTACLES
+
 Agence Contre-Champ
-Agent tourneur
-Producteur de Spectacles
-	
-Paris	75 Paris
-Île-de-France
-		
+
+Paris Paris (75) · Île-de-France
+
 Jules Arnaud
-	
-
+Booker
+Aucune date
 AO
+
+ASSOCIATION · FESTIVAL
+
 Association Ondes Vives
-Association
-Festival
-	
-Annecy	74 Haute-Savoie
-Auvergne-Rhône-Alpes
-	800	
-Lucie Fabre
-	
 
+Annecy Haute-Savoie (74) · Auvergne-Rhône-Alpes
+
+Lucie Fabre
+Coordination
+Dernière date 29/05/2026
 CC
+
+SALLE
+
 Centre culturel Le Phare
-Salle
-	
-Bruxelles
-Belgique
-	
-Région de Bruxelles-Capitale
-		—	
 
+Bruxelles Région de Bruxelles-Capitale · Belgique
+
+Aucun contact
+Aucune date
 FM
+
+FESTIVAL · MAIRIE / COLLECTIVITÉ
+
 Festival des Marais
-Festival
-Mairie / Collectivité
-	
-Niort	79 Deux-Sèvres
-Nouvelle-Aquitaine
-	3 000	
+
+Niort Deux-Sèvres (79) · Nouvelle-Aquitaine
+
 Inès Carrel
-	
+Direction
+Dernière date 18/07/2026
 Intérêt
-
+échange il y a 11 j
 FT
+
+FESTIVAL · ASSOCIATION
+
 Festival des Tilleuls
-Festival
-Association
-	
-Auch	32 Gers
-Occitanie
-	1 200	
+
+Auch Gers (32) · Occitanie
+
 Lucie Fabre
-	
+Production
+Prochaine date 10 juil. · Nadia Ferrant Trio
 Option
-
+échange il y a 19 j
 CS
+
+SALLE · CAFÉ CONCERT
+
 La Cale Sèche
-Salle
-Café Concert
-	
-Brest	29 Finistère
-Bretagne
-	220	
-Morgane Le Gall
-+ 1
-	
-Option
 
+Brest Finistère (29) · Bretagne
+
+Morgane Le Gall★
+Programmateur·rice · + 1 contact
+Prochaine date 3 déc. · Frères Cobalt
+Option
+échange il y a 3 j
 FS
+
+SCÈNE DE MUSIQUES ACTUELLES · SALLE
+
 La Fabrique Sonore
-Scène de Musiques Actuelles
-Salle
-	
-Lille	59 Nord
-Hauts-de-France
-		—	
-Confirmé
 
+Lille Nord (59) · Hauts-de-France
+
+Aucun contact
+Prochaine date 6 févr. · Frères Cobalt
+échange il y a 30 j
 V
+
+SCÈNE DE MUSIQUES ACTUELLES
+
 La Vapeur
-Scène de Musiques Actuelles
-	
-Dijon	21 Côte-d’Or
-Bourgogne-Franche-Comté
-		
-Hugo Ménard
-	
 
+Dijon Côte-d’Or (21) · Bourgogne-Franche-Comté
+
+Hugo Ménard
+Régie générale
+Dernière date 13/02/2026
 CR
+
+CAFÉ CONCERT · BAR / CLUB
+
 Le Café des Rives
-Café Concert
-Bar / Club
-	
-Angers	49 Maine-et-Loire
-Pays de la Loire
-		
+
+Angers Maine-et-Loire (49) · Pays de la Loire
+
 Paul Ledoux
-	
+Direction
+Aucune date
 Mail envoyé
-
+échange il y a 8 j
 GK
+
+SALLE · CAFÉ CONCERT
+
 Le Grand Kiosque
-Salle
-Café Concert
-	
-Rennes	35 Ille-et-Vilaine
-Bretagne
-	300	
-Camille Rouet
-	
-Mail envoyé
 
+Rennes Ille-et-Vilaine (35) · Bretagne
+
+Camille Rouet★
+Programmateur·rice
+Dernière date 20/03/2026
+Mail envoyé
+échange il y a 14 j
 HB
+
+SALLE · SCÈNE DE MUSIQUES ACTUELLES
+
 Le Hangar Bleu
-Salle
-Scène de Musiques Actuelles
-	
-Nantes	44 Loire-Atlantique
-Pays de la Loire
-	450	
+
+Nantes Loire-Atlantique (44) · Pays de la Loire
+
 Paul Ternier
-+ 1
-	
-Confirmé
-
+Président·e · + 1 contact
+Prochaine date 28 nov. · Lune Ardente
+échange il y a 168 j
 M
+
+SALLE
+
 Le Moulin
-Salle
-	
-Besançon	25 Doubs
-Bourgogne-Franche-Comté
-		—	
 
+Besançon Doubs (25) · Bourgogne-Franche-Comté
+
+Aucun contact
+Dernière date 14/02/2026
 P
+
+ASSOCIATION · SALLE
+
 Le Préau
-Association
-Salle
-	
-Tours	37 Indre-et-Loire
-Centre-Val de Loire
-		—	
+
+Tours Indre-et-Loire (37) · Centre-Val de Loire
+
+Aucun contact
+Prochaine date 16 janv. · Orchestre de Minuit
 Mail envoyé
-
+échange il y a 56 j
 R
+
+SALLE · BAR / CLUB
+
 Le Rocher
-Salle
-Bar / Club
-	
-Marseille	13 Bouches-du-Rhône
-Provence-Alpes-Côte d’Azur
-		
+
+Marseille Bouches-du-Rhône (13) · Provence-Alpes-Côte d’Azur
+
 Sarah Benali
-	
+Programmateur·rice
+Prochaine date 12 mars · Lune Ardente
 Option
-
+échange il y a 9 j
 NL
+
+FESTIVAL
+
 Les Nuits Lumière
-Festival
-	
-Strasbourg	67 Bas-Rhin
-Grand Est
-	2 000	—	
 
+Strasbourg Bas-Rhin (67) · Grand Est
+
+Aucun contact
+Aucune date
 OL
+
+THÉÂTRE
+
 Opéra de Limoges
-Théâtre
-	
-Limoges	87 Haute-Vienne
-Nouvelle-Aquitaine
-		
+
+Limoges Haute-Vienne (87) · Nouvelle-Aquitaine
+
 Claire Vigier
-	
+Administration
+Prochaine date 2 avr. · Orchestre de Minuit
 Intérêt
-
+échange il y a 2 j
 RL
+
+FESTIVAL
+
 Rencontres du Littoral
-Festival
-	
-Sète	34 Hérault
-Occitanie
-		
+
+Sète Hérault (34) · Occitanie
+
 Nathan Esposito
-	
+Direction
+Prochaine date 24 juil. · Lune Ardente
 Intérêt
-
+échange il y a 22 j
 SP
+
+SALLE
+
 Salle Paul-Verdier
-Salle
-	
-Lyon	69 Rhône
-Auvergne-Rhône-Alpes
-		
+
+Lyon Rhône (69) · Auvergne-Rhône-Alpes
+
 Sophie Dariot
-	
+Programmateur·rice
+Prochaine date 12 déc. · Lune Ardente
 Intérêt
-
+échange il y a 37 j
 SR
+
+SALLE · MAIRIE / COLLECTIVITÉ
+
 Scène des Remparts
-Salle
-Mairie / Collectivité
-	
-Vannes	56 Morbihan
-Bretagne
-		
+
+Vannes Morbihan (56) · Bretagne
+
 Inès Moreau
-	
+Programmateur·rice
+Aucune date
 Option
-
+échange il y a 7 j
 TR
-Théâtre du Rempart
-Théâtre
-Scène nationale
-	
-Dijon	21 Côte-d’Or
-Bourgogne-Franche-Comté
-	620	
-Hugo Ménard
-	
-Confirmé
 
+THÉÂTRE · SCÈNE NATIONALE
+
+Théâtre du Rempart
+
+Dijon Côte-d’Or (21) · Bourgogne-Franche-Comté
+
+Hugo Ménard
+Direction technique
+Prochaine date 5 déc. · Nadia Ferrant Trio
+échange il y a 58 j
 VP
+
+MAIRIE / COLLECTIVITÉ
+
 Ville de Poitiers — service culture
-Mairie / Collectivité
-	
-Poitiers	86 Vienne
-Nouvelle-Aquitaine
-		—	
-Clos
+
+Poitiers Vienne (86) · Nouvelle-Aquitaine
+
+Aucun contact
+1 date sans suite
+échange il y a 270 j
 ```
 </details>
 
@@ -2265,7 +2291,8 @@ Structures
 Contacts
 Tous les types
 Affichage
-Colonnes
+Fiches
+Tableau
 Autour de quelle ville
 20 km
 50 km
@@ -2277,31 +2304,20 @@ Chercher autour
 1 structure
 Recherche : « ternier »
 Réinitialiser les filtres
-Structure
-	
-Ville
-	
-Département · région
-	
-Jauge
-	
-Contacts
-	
-Suivi
-
 HB
+
+SALLE · SCÈNE DE MUSIQUES ACTUELLES
+
 Le Hangar Bleu
-Contact : Paul Ternier
-Salle
-Scène de Musiques Actuelles
-	
-Nantes	44 Loire-Atlantique
-Pays de la Loire
-	450	
+
+Nantes Loire-Atlantique (44) · Pays de la Loire
+
+Trouvée par le contact Paul Ternier
+
 Paul Ternier
-+ 1
-	
-Confirmé
+Président·e · + 1 contact
+Prochaine date 28 nov. · Lune Ardente
+échange il y a 168 j
 ```
 </details>
 
@@ -2317,31 +2333,45 @@ Confirmé
 ```text
 Structures
 CS
+
+SALLE · CAFÉ CONCERT
+
 La Cale Sèche
 
-9 rue du Port-Imaginaire, 29200 Brest
+Brest · Finistère (29) · Bretagne
 
-Brest · (29) · Bretagne
+9 rue du Port-Imaginaire, 29200 Brest
+calesche.test
 DONNÉES FICTIVES
 
-Salle
-Café Concert
 Prospection
 Relance
 Modifier la fiche
 Créer
+
+Contact principal
+
+Morgane Le Gall ★
+
+Programmateur·rice
+
+morgane@calesche.test
+06 00 00 01 05
+
++ 1 autre contact : Yann Kerhervé
+
+Prochaine date
+3 déc. 2026
+Frères Cobalt · Option Salle
 Dates confirmées
 0
-sur 1 date
-Prochaine date
-03/12/2026
-Frères Cobalt · Option Salle
+sur 1 date posée
 Dernier échange
-24/11/2026
 il y a 3 j
-Contacts
-2
-Morgane Le Gall ★
+24/11/2026
+Suivis en cours
+1
+Option
 Accueil
 Suivi
 1
@@ -2352,26 +2382,27 @@ Tâches
 Festivals / salles
 1
 Coordonnées administratives
-FICHE
-Salle
-Café Concert
-ADRESSE
-9 rue du Port-Imaginaire, 29200 Brest
-DÉPARTEMENT
-29 Finistère
-RÉGION
-Bretagne
-SITE
-calesche.test
-
-FESTIVALS / SALLES / ÉVÉNEMENTS
-
-La Cale Sèche Salle
-Brest · 220 pers. · Payant · 12 € en moyenne
-
-CONTACTS 2
-Nouveau contact
-Rattacher un contact existant
+Historique de la relation
+3
+Dates et échanges, du plus récent au plus ancien
+03/12/2026
+Frères Cobalt — Option Salle
+2 400 €
+24/11/2026
+Appel · Morgane Le Gall
+Confirmation attendue la semaine prochaine ; hébergement réservé de leur côté.
+01/09/2026
+Mail · Morgane Le Gall
+Prospection — Frères Cobalt, décembre 2026
+Tâches
+1
+Nouvelle tâche
+Marquer « Envoyer la fiche technique » comme faite
+Envoyer la fiche technique
+Dans 1 j
+Contacts
+2
+Nouveau
 Morgane Le Gall
 ★
 Programmateur·rice
@@ -2383,21 +2414,20 @@ Yann Kerhervé
 Régie technique
 Modifier la fonction ici
 regie@calesche.test
-HISTORIQUE 3
-03/12/2026
-Frères Cobalt — Option Salle
-2 400 €
-24/11/2026
-Appel · Morgane Le Gall
-Confirmation attendue la semaine prochaine ; hébergement réservé de leur côté.
-01/09/2026
-Mail · Morgane Le Gall
-Prospection — Frères Cobalt, décembre 2026
-TÂCHES 1
-Nouvelle tâche
-Marquer « Envoyer la fiche technique » comme faite
-Envoyer la fiche technique
-Dans 1 j
+Rattacher un contact existant
+Lieu
+Modifier
+ADRESSE
+9 rue du Port-Imaginaire, 29200 Brest
+DÉPARTEMENT
+29 Finistère
+RÉGION
+Bretagne
+
+Festivals / salles / événements
+
+La Cale Sèche Salle
+Brest · 220 pers. · Payant · 12 € en moyenne
 ```
 </details>
 
@@ -2413,31 +2443,45 @@ Dans 1 j
 ```text
 Structures
 CS
+
+SALLE · CAFÉ CONCERT
+
 La Cale Sèche
 
-9 rue du Port-Imaginaire, 29200 Brest
+Brest · Finistère (29) · Bretagne
 
-Brest · (29) · Bretagne
+9 rue du Port-Imaginaire, 29200 Brest
+calesche.test
 DONNÉES FICTIVES
 
-Salle
-Café Concert
 Prospection
 Relance
 Modifier la fiche
 Créer
+
+Contact principal
+
+Morgane Le Gall ★
+
+Programmateur·rice
+
+morgane@calesche.test
+06 00 00 01 05
+
++ 1 autre contact : Yann Kerhervé
+
+Prochaine date
+3 déc. 2026
+Frères Cobalt · Option Salle
 Dates confirmées
 0
-sur 1 date
-Prochaine date
-03/12/2026
-Frères Cobalt · Option Salle
+sur 1 date posée
 Dernier échange
-24/11/2026
 il y a 3 j
-Contacts
-2
-Morgane Le Gall ★
+24/11/2026
+Suivis en cours
+1
+Option
 Accueil
 Suivi
 1
