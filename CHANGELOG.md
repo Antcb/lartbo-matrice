@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.76.1 — 29/11/2026
+- export des dates : cachet et montant après commission repris de la fiche de la date (showBudget, commissionAmount) — relecture B1, point 14
+
+
 ## 1.76.0 — 29/11/2026
 - export des dates : code postal (texte) et ville du lieu de représentation ; options « Cachet HT » et « Montant HT après déduction de la commission » — point 14
 
