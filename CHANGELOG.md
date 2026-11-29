@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.74.1 — 29/11/2026
+- Avenant d'annulation : espace des montants converti comme dans les contrats (alerte CodeQL)
+
+
 ## 1.74.0 — 29/11/2026
 - Point 02, lots L5 à L9 : commission d'une date annulée (à revoir, non due, maintenue ; production et booking, reliée à la clôture), indemnité d'annulation sur sa propre ligne (TVA choisie), « Reporter la date » (historique, avenant de report), coréalisation avec montant dû et coproduction close par son résultat, avenant d'annulation généré depuis le modèle de Réglages › Contrats
 

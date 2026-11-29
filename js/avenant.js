@@ -16,7 +16,7 @@ import { confirmAsk } from './ui/dialog.js';
 import { S } from './state.js';
 import { pct, toast } from './utils.js';
 
-const num = n => n == null || n === '' ? '' : Number(n).toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2}).replace(/ /g, ' ');
+const num = n => n == null || n === '' ? '' : Number(n).toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2}).replace(/\u202f/g, ' ');   // espace fine insécable → espace (comme js/contract.js)
 const longDate = d => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('fr-FR', {day: 'numeric', month: 'long', year: 'numeric'}).replace(/^1 /, '1er ') : '';
 
 /** Balises propres à l'avenant (en plus de celles du contrat) — liste montrée dans Réglages › Contrats */
