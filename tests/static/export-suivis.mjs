@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../js/export-suivis.js', import.meta.url), 'utf8');
-const { addrsIn, destinatairesEntree, personnesDestinataires, contactRepli, lignesSuivi, suivisRetenus, COLONNES_SUIVIS } =
+const { addrsIn, destinatairesEntree, envoiMatrice, destinatairesEnvoi, personnesDestinataires, contactRepli, lignesSuivi, suivisRetenus, COLONNES_SUIVIS } =
   await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
 
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
@@ -19,6 +19,15 @@ const body = 'Reçu — **Objet**\n**De :** Paul <paul@lucioles.fr> · **À :** 
 ok(destinatairesEntree(body).join() === 'anthony@lartboristerie.com,lea@lucioles.fr', 'en-tête : À et Cc, sans l’expéditeur ni le texte');
 ok(destinatairesEntree('Note sans en-tête paul@lucioles.fr').length === 0, 'entrée sans en-tête : aucune adresse');
 
+// mails envoyés depuis la Matrice : « À » dans contact_name (adresses) et contact_id ; entrée importée ou synchronisée : jamais
+const confirmation = {kind: 'Mail', contact_name: 'lea@lucioles.fr', body: '**Confirmation envoyée** · Les Lucioles\n**Objet :** Confirmation\n\nBonjour'};
+ok(envoiMatrice(confirmation) && destinatairesEnvoi(confirmation).join() === 'lea@lucioles.fr', 'mail d’une date : destinataire lu');
+const prospection = {kind: 'Mail', contact_name: 'Léa Martin', contact_id: 'lea', body: '**Prospection** · Lune Ardente\n**Objet :** Proposition'};
+ok(envoiMatrice(prospection) && destinatairesEnvoi(prospection).join() === 'id:lea', 'prospection : contact reconnu');
+ok(envoiMatrice({kind: 'Mail', contact_name: 'x@y.fr', body: '**Relance n°2** (en réponse à « A »)'}), 'relance reconnue');
+ok(!envoiMatrice({kind: 'Mail', import_key: 'msgid:<a@b>', contact_name: 'paul@lucioles.fr', body: '**Confirmation envoyée** · X'}), 'entrée importée : jamais (contact_name = expéditeur possible)');
+ok(!envoiMatrice({kind: 'Mail', contact_name: 'paul@lucioles.fr', body: 'Reçu — **Objet**'}) && !envoiMatrice({kind: 'Appel', contact_name: 'paul@lucioles.fr', body: '**Prospection**'}), 'mail reçu ou appel : jamais');
+
 const lea = C('lea', 'Léa Martin', ['lea@lucioles.fr'], 'Programmatrice', false, ['06 00 00 00 01']);
 const dir = C('dir', 'Jean Durand', ['jean@lucioles.fr'], 'Directeur');
 const paul = C('paul', 'Paul Accueil', ['paul@lucioles.fr', 'paul.perso@mail.fr'], 'Accueil');
@@ -32,6 +41,14 @@ ok(rows.find(r => r.personne === 'Léa Martin').telephone === '06 00 00 00 01', 
 // personne jointe sur ses deux adresses : une ligne, les deux adresses utilisées
 rows = lignesSuivi(base, tous, ['paul@lucioles.fr', 'paul.perso@mail.fr']);
 ok(rows.length === 1 && rows[0].mail === 'paul@lucioles.fr, paul.perso@mail.fr', 'une personne sur deux adresses : une ligne');
+// destinataire reconnu sans adresse (prospection envoyée à un contact choisi) : sa ligne, avec son adresse principale
+rows = lignesSuivi(base, tous, ['id:paul']);
+ok(rows.length === 1 && rows[0].personne === 'Paul Accueil' && rows[0].mail === 'paul@lucioles.fr', 'contact reconnu : adresse principale');
+rows = lignesSuivi(base, tous, ['id:paul', 'paul.perso@mail.fr']);
+ok(rows.length === 1 && rows[0].mail === 'paul.perso@mail.fr', 'contact reconnu et adresse utilisée : l’adresse utilisée');
+// mail d'une date (confirmation) à la programmatrice : sa ligne, pas le repli étoilé
+rows = lignesSuivi(base, [C('star', 'Zoé', ['zoe@lucioles.fr'], 'Compta', true), ...tous], destinatairesEnvoi(confirmation));
+ok(rows.length === 1 && rows[0].personne === 'Léa Martin', 'mail de confirmation : la destinataire, pas le contact étoilé');
 // adresse hors structure seulement : repli
 ok(personnesDestinataires(tous, ['autre@ailleurs.fr']).length === 0, 'adresse hors de la structure : personne');
 
@@ -51,6 +68,10 @@ r = contactRepli([paul, dir, C('lea', 'Léa', [''], 'Programmatrice')]);
 ok(r.priorite === 3 && r.contact.id === 'dir', 'programmatrice sans adresse : direction');
 r = contactRepli([paul, C('d2', 'Anne', ['anne@lucioles.fr'], 'Directrice adjointe')]);
 ok(r.priorite === 3 && r.contact.id === 'd2', 'directrice reconnue');
+r = contactRepli([paul, C('p2', 'Max', ['max@lucioles.fr'], 'Chargé de programmation')]);
+ok(r.priorite === 2 && r.contact.id === 'p2', 'programmation reconnue');
+r = contactRepli([paul, C('p3', 'Ana', ['ana@lucioles.fr'], 'Chargée du programme jeune public')]);
+ok(r.priorite === 4 && r.contact.id === 'paul', '« programme » n’est pas la programmation');
 r = contactRepli([paul, C('p2', 'Max', ['max@lucioles.fr'], 'Chargé de programmation')]);
 ok(r.priorite === 2 && r.contact.id === 'p2', 'programmation reconnue');
 // ni étoilé, ni programmation, ni direction : première adresse de la fiche

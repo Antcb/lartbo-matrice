@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.75.1 — 29/11/2026
+- export des suivis : destinataires des mails envoyés depuis la Matrice (prospection, relance, mails d'une date) pris en compte ; « programme » n'est plus confondu avec la programmation (relecture B1)
+
+
 ## 1.75.0 — 29/11/2026
 - export Excel des suivis : filtres actifs repris, téléchargement direct, une ligne par personne destinataire ou en copie des mails liés, sinon contact de repli (étoilé, programmation, direction, première adresse) — point 06
 

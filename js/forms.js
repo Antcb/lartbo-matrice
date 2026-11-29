@@ -5,7 +5,7 @@
 import { calCheckBeforeSave, calPanelHTML } from './calendars.js';
 import { ask, askText } from './ui/dialog.js';
 import { exportTable } from './exports.js';
-import { COLONNES_SUIVIS, addrsIn, destinatairesEntree, lignesSuivi, suivisRetenus } from './export-suivis.js';
+import { COLONNES_SUIVIS, addrsIn, destinatairesEntree, destinatairesEnvoi, envoiMatrice, lignesSuivi, suivisRetenus } from './export-suivis.js';
 import { propagateCommission } from './commission.js';
 import { allPaymentsOf, hasFinancialRecord, showRemovalState } from './calc.js';
 import { render } from './app.js';
@@ -23,7 +23,7 @@ import { STATUT_VERROUILLE, annulationRequise, annulerDate, statutVerrouille } f
 import { reportRequis, reporterDate } from './report.js';
 import { $, capWords, esc, fmtDate, norm, toast, today, workDay, addDays, pct } from './utils.js';
 import { driveHTML } from './views/production.js';
-import { cancelAutoRelances, closeNoAnswer, deleteProspect, prospectDeleteAsk } from './prospection.js';
+import { cancelAutoRelances, closeNoAnswer, deleteProspect, isDraftLog, prospectDeleteAsk } from './prospection.js';
 import { afterFeeChange, askConfirmation, becameConfirmed } from './confirm-flow.js';
 import { spectFields, spectValue } from './budget-template.js';
 import { deptOf } from './contract.js';
@@ -703,7 +703,8 @@ export function exportSuivis(projectId){
 
 /**
  * Adresses « À » et « Cc » des mails liés à chaque suivi (Map id du suivi → adresses) : mail de prospection envoyé (mail_to),
- * entrées « Mail » importées d'un .eml (en-tête « À » / « Cc » gardé dans l'entrée), messages de la messagerie rattachés au suivi
+ * entrées « Mail » importées d'un .eml (en-tête « À » / « Cc » gardé dans l'entrée), mails envoyés depuis la Matrice (prospection,
+ * relance, mail d'une date : « À » dans contact_name et contact_id ; copie non gardée ; brouillons exclus), messages de la messagerie rattachés au suivi
  * (entrée du journal, conversation liée, ou même message Gmail). Messagerie : seulement les messages lisibles par ce compte.
  */
 async function destinatairesSuivis(list){
@@ -714,6 +715,7 @@ async function destinatairesSuivis(list){
     add(p.id, addrsIn(p.mail_to));
     for (const l of logsOf(p.id)){
       add(p.id, destinatairesEntree(l.body));
+      if (envoiMatrice(l) && !isDraftLog(l)) add(p.id, destinatairesEnvoi(l));
       parLog.set(l.id, p.id);
       if (l.gmail_message_id) parGmail.set(l.gmail_message_id, [...(parGmail.get(l.gmail_message_id) || []), p.id]);
     }
