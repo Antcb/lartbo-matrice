@@ -1,7 +1,7 @@
-# MATRICE — aperçu du prototype UX/UI (V9)
+# MATRICE — aperçu du prototype UX/UI (V9.1)
 
 Aperçu statique, lisible sans JavaScript : captures Mac (1440 × 900) et iPhone (393 × 852) de chaque écran, puis le texte affiché.
-Données fictives. Branche `ux/refonte-uxui`, commit `b055737`, généré le 29/11/2026 00:39:38.
+Données fictives. Branche `ux/refonte-uxui`, commit `d09aa84`, généré le 29/11/2026 16:05:27.
 Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code : https://github.com/Antcb/lartbo-matrice/tree/ux/refonte-uxui/prototype-ux
 
 ## Écrans
@@ -292,7 +292,7 @@ Contrat
 	
 Trajet
 
-FÉVRIER 2026
+Février 2026
 2 dates
 
 13
@@ -331,7 +331,7 @@ Sans statut
 A
 B
 
-MARS 2026
+Mars 2026
 1 date
 
 20
@@ -352,7 +352,7 @@ Sans statut
 A
 B
 
-MAI 2026
+Mai 2026
 1 date
 
 29
@@ -373,7 +373,7 @@ Sans statut
 A
 B
 
-JUIN 2026
+Juin 2026
 1 date
 
 20
@@ -394,7 +394,7 @@ Sans statut
 A
 B
 
-JUILLET 2026
+Juillet 2026
 2 dates
 
 18
@@ -433,7 +433,7 @@ Sans statut
 A
 B
 
-NOVEMBRE 2026
+Novembre 2026
 1 date
 
 28
@@ -454,7 +454,7 @@ Sans statut
 A
 B
 
-DÉCEMBRE 2026
+Décembre 2026
 4 dates · 1 indisponibilité Google
 
 03
@@ -535,6 +535,7 @@ Sans statut
 	—	Production	
 A
 B
+1 colonne à droite
 ```
 </details>
 
@@ -859,6 +860,7 @@ Sans statut
 	—	Production	
 A
 B
+1 colonne à droite
 ```
 </details>
 
@@ -1183,6 +1185,7 @@ Sans statut
 	—	Production	
 A
 B
+3 colonnes à droite
 
 --- Panneau ouvert ---
 DATE
@@ -1446,6 +1449,36 @@ OPTION
 4
 RELANCES EN RETARD
 1
+En retard
+2
+Le Grand Kiosque
+Relance — Le Grand Kiosque
+En retard de 4 j
+Festival des Marais
+Rappeler Inès Carrel
+En retard de 1 j
+Cette semaine
+3
+La Cale Sèche
+Envoyer la fiche technique
+Dans 1 j
+Scène des Remparts
+Retour budget mairie
+Dans 3 j
+Le Café des Rives
+Relance téléphone — Le Café des Rives
+Le 3 déc.
+Sans nouvelles
+3
+Salle Paul-Verdier
+Intérêt · Lune Ardente
+Dernier échange il y a 37 j
+Rencontres du Littoral
+Intérêt · Lune Ardente, Frères Cobalt
+Dernier échange il y a 22 j
+Festival des Tilleuls
+Option · Nadia Ferrant Trio
+Dernier échange il y a 19 j
 Statuts
 Artistes
 Affichage
@@ -1470,63 +1503,99 @@ Résumé
 
 Opéra de Limoges
 Limoges (87)
+Relance — Opéra de Limoges · Le 7 déc.
 	Orchestre de Minuit	
 Intérêt
-	25/11/2026	1		—
+	
+25/11/2026
+il y a 2 j
+	1		—
 
 La Cale Sèche
 Brest (29)
+Envoyer la fiche technique · Dans 1 j
 	Frères Cobalt	
 Option
-	24/11/2026	2	1	Contexte : Morgane Le Gall. · Date : 3 décembre 2026 en option. · Offre financière : co-réalisation, minimum garanti 2 400 € HT. · Accueil : catering et hébergement pris en charge. · Prochaine action : confirmation attendue.
+	
+24/11/2026
+il y a 3 j
+	2	1	Contexte : Morgane Le Gall. · Date : 3 décembre 2026 en option. · Offre financière : co-réalisation, minimum garanti 2 400 € HT. · Accueil : catering et hébergement pris en charge. · Prochaine action : confirmation attendue.
 
 Scène des Remparts
 Vannes (56)
+Retour budget mairie · Dans 3 j
 	Nadia Ferrant Trio	
 Option
-	20/11/2026	1	1	Date visée : 6 février 2027, option posée. · Jauge : 280 places, billetterie payante. · Prochaine action : retour budget avant le 30/11.
+	
+20/11/2026
+il y a 7 j
+	1	1	Date visée : 6 février 2027, option posée. · Jauge : 280 places, billetterie payante. · Prochaine action : retour budget avant le 30/11.
 
 Le Café des Rives
 Angers (49)
+Relance téléphone — Le Café des Rives · Le 3 déc.
 	Orchestre de Minuit	
 Mail envoyé
-	19/11/2026	2		Statut actuel : trois relances par mail sans réponse. · Prochaine action : appel le 03/12.
+	
+19/11/2026
+il y a 8 j
+	2		Statut actuel : trois relances par mail sans réponse. · Prochaine action : appel le 03/12.
 
 Le Rocher
 Marseille (13)
 	Lune Ardente	
 Option
-	18/11/2026	1		—
+	
+18/11/2026
+il y a 9 j
+	1		—
 
 Festival des Marais
 Niort (79)
+Rappeler Inès Carrel · En retard de 1 j
 	Lune Ardente	
 Intérêt
-	16/11/2026	2		Contexte : Inès Carrel, direction artistique. · Date visée : juillet 2027. · Offre financière : à préciser (cession). · Prochaine action : rappeler le 26/11.
+	
+16/11/2026
+il y a 11 j
+	2		Contexte : Inès Carrel, direction artistique. · Date visée : juillet 2027. · Offre financière : à préciser (cession). · Prochaine action : rappeler le 26/11.
 
 Le Grand Kiosque
 Rennes (35)
+Relance — Le Grand Kiosque · En retard de 4 j
 	Frères Cobalt	
 Mail envoyé
-	13/11/2026	2		Contexte : Camille Rouet, programmation. · Date visée : mars 2027, week-end. · Statut actuel : relance n°1 envoyée le 13/11. · Prochaine action : relance le 23/11.
+	
+13/11/2026
+il y a 14 j
+	2		Contexte : Camille Rouet, programmation. · Date visée : mars 2027, week-end. · Statut actuel : relance n°1 envoyée le 13/11. · Prochaine action : relance le 23/11.
 
 Festival des Tilleuls
 Auch (32)
 	Nadia Ferrant Trio	
 Option
-	08/11/2026	1		—
+	
+08/11/2026
+il y a 19 j
+	1		—
 
 Rencontres du Littoral
 Sète (34)
 	Lune Ardente, Frères Cobalt	
 Intérêt
-	05/11/2026			—
+	
+05/11/2026
+il y a 22 j
+			—
 
 Salle Paul-Verdier
 Lyon (69)
 	Lune Ardente	
 Intérêt
-	21/10/2026			—
+	
+21/10/2026
+il y a 37 j
+			—
 ```
 </details>
 
@@ -1944,160 +2013,234 @@ Contacts
 	
 Suivi
 
+AC
 Agence Contre-Champ
 Agent tourneur
 Producteur de Spectacles
-	Paris	75 Paris
+	
+Paris	75 Paris
 Île-de-France
-		1	
+		
+Jules Arnaud
+	
 
+AO
 Association Ondes Vives
 Association
 Festival
-	Annecy	74 Haute-Savoie
+	
+Annecy	74 Haute-Savoie
 Auvergne-Rhône-Alpes
-	800	1	
+	800	
+Lucie Fabre
+	
 
+CC
 Centre culturel Le Phare
 Salle
-	Bruxelles
+	
+Bruxelles
 Belgique
 	
 Région de Bruxelles-Capitale
-			
+		—	
 
+FM
 Festival des Marais
 Festival
 Mairie / Collectivité
-	Niort	79 Deux-Sèvres
+	
+Niort	79 Deux-Sèvres
 Nouvelle-Aquitaine
-	3 000	1	
+	3 000	
+Inès Carrel
+	
 Intérêt
 
+FT
 Festival des Tilleuls
 Festival
 Association
-	Auch	32 Gers
+	
+Auch	32 Gers
 Occitanie
-	1 200	1	
+	1 200	
+Lucie Fabre
+	
 Option
 
+CS
 La Cale Sèche
 Salle
 Café Concert
-	Brest	29 Finistère
+	
+Brest	29 Finistère
 Bretagne
-	220	2	
+	220	
+Morgane Le Gall
++ 1
+	
 Option
 
+FS
 La Fabrique Sonore
 Scène de Musiques Actuelles
 Salle
-	Lille	59 Nord
+	
+Lille	59 Nord
 Hauts-de-France
-			
+		—	
 Confirmé
 
+V
 La Vapeur
 Scène de Musiques Actuelles
-	Dijon	21 Côte-d’Or
+	
+Dijon	21 Côte-d’Or
 Bourgogne-Franche-Comté
-		1	
+		
+Hugo Ménard
+	
 
+CR
 Le Café des Rives
 Café Concert
 Bar / Club
-	Angers	49 Maine-et-Loire
+	
+Angers	49 Maine-et-Loire
 Pays de la Loire
-		1	
+		
+Paul Ledoux
+	
 Mail envoyé
 
+GK
 Le Grand Kiosque
 Salle
 Café Concert
-	Rennes	35 Ille-et-Vilaine
+	
+Rennes	35 Ille-et-Vilaine
 Bretagne
-	300	1	
+	300	
+Camille Rouet
+	
 Mail envoyé
 
+HB
 Le Hangar Bleu
 Salle
 Scène de Musiques Actuelles
-	Nantes	44 Loire-Atlantique
+	
+Nantes	44 Loire-Atlantique
 Pays de la Loire
-	450	2	
+	450	
+Paul Ternier
++ 1
+	
 Confirmé
 
+M
 Le Moulin
 Salle
-	Besançon	25 Doubs
+	
+Besançon	25 Doubs
 Bourgogne-Franche-Comté
-			
+		—	
 
+P
 Le Préau
 Association
 Salle
-	Tours	37 Indre-et-Loire
+	
+Tours	37 Indre-et-Loire
 Centre-Val de Loire
-			
+		—	
 Mail envoyé
 
+R
 Le Rocher
 Salle
 Bar / Club
-	Marseille	13 Bouches-du-Rhône
+	
+Marseille	13 Bouches-du-Rhône
 Provence-Alpes-Côte d’Azur
-		1	
+		
+Sarah Benali
+	
 Option
 
+NL
 Les Nuits Lumière
 Festival
-	Strasbourg	67 Bas-Rhin
+	
+Strasbourg	67 Bas-Rhin
 Grand Est
-	2 000		
+	2 000	—	
 
+OL
 Opéra de Limoges
 Théâtre
-	Limoges	87 Haute-Vienne
+	
+Limoges	87 Haute-Vienne
 Nouvelle-Aquitaine
-		1	
+		
+Claire Vigier
+	
 Intérêt
 
+RL
 Rencontres du Littoral
 Festival
-	Sète	34 Hérault
+	
+Sète	34 Hérault
 Occitanie
-		1	
+		
+Nathan Esposito
+	
 Intérêt
 
+SP
 Salle Paul-Verdier
 Salle
-	Lyon	69 Rhône
+	
+Lyon	69 Rhône
 Auvergne-Rhône-Alpes
-		1	
+		
+Sophie Dariot
+	
 Intérêt
 
+SR
 Scène des Remparts
 Salle
 Mairie / Collectivité
-	Vannes	56 Morbihan
+	
+Vannes	56 Morbihan
 Bretagne
-		1	
+		
+Inès Moreau
+	
 Option
 
+TR
 Théâtre du Rempart
 Théâtre
 Scène nationale
-	Dijon	21 Côte-d’Or
+	
+Dijon	21 Côte-d’Or
 Bourgogne-Franche-Comté
-	620	1	
+	620	
+Hugo Ménard
+	
 Confirmé
 
+VP
 Ville de Poitiers — service culture
 Mairie / Collectivité
-	Poitiers	86 Vienne
+	
+Poitiers	86 Vienne
 Nouvelle-Aquitaine
-			
+		—	
 Clos
 ```
 </details>
@@ -2146,13 +2289,18 @@ Contacts
 	
 Suivi
 
+HB
 Le Hangar Bleu
 Contact : Paul Ternier
 Salle
 Scène de Musiques Actuelles
-	Nantes	44 Loire-Atlantique
+	
+Nantes	44 Loire-Atlantique
 Pays de la Loire
-	450	2	
+	450	
+Paul Ternier
++ 1
+	
 Confirmé
 ```
 </details>
@@ -2168,15 +2316,32 @@ Confirmé
 
 ```text
 Structures
+CS
 La Cale Sèche
+
+9 rue du Port-Imaginaire, 29200 Brest
 
 Brest · (29) · Bretagne
 DONNÉES FICTIVES
 
+Salle
+Café Concert
 Prospection
 Relance
 Modifier la fiche
 Créer
+Dates confirmées
+0
+sur 1 date
+Prochaine date
+03/12/2026
+Frères Cobalt · Option Salle
+Dernier échange
+24/11/2026
+il y a 3 j
+Contacts
+2
+Morgane Le Gall ★
 Accueil
 Suivi
 1
@@ -2218,6 +2383,16 @@ Yann Kerhervé
 Régie technique
 Modifier la fonction ici
 regie@calesche.test
+HISTORIQUE 3
+03/12/2026
+Frères Cobalt — Option Salle
+2 400 €
+24/11/2026
+Appel · Morgane Le Gall
+Confirmation attendue la semaine prochaine ; hébergement réservé de leur côté.
+01/09/2026
+Mail · Morgane Le Gall
+Prospection — Frères Cobalt, décembre 2026
 TÂCHES 1
 Nouvelle tâche
 Marquer « Envoyer la fiche technique » comme faite
@@ -2237,15 +2412,32 @@ Dans 1 j
 
 ```text
 Structures
+CS
 La Cale Sèche
+
+9 rue du Port-Imaginaire, 29200 Brest
 
 Brest · (29) · Bretagne
 DONNÉES FICTIVES
 
+Salle
+Café Concert
 Prospection
 Relance
 Modifier la fiche
 Créer
+Dates confirmées
+0
+sur 1 date
+Prochaine date
+03/12/2026
+Frères Cobalt · Option Salle
+Dernier échange
+24/11/2026
+il y a 3 j
+Contacts
+2
+Morgane Le Gall ★
 Accueil
 Suivi
 1
