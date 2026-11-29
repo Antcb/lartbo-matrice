@@ -6,7 +6,7 @@
 import { STATUSES, isOff } from './constants.js';
 import { montantsHT } from './export-dates.js';
 import { venueSource } from './fiche-fields.js';
-import { payAmount, paymentsOf } from './calc.js';
+import { showBudget } from './budget.js';
 import { byId, projName, structName } from './selectors.js';
 import { S } from './state.js';
 import { openModal } from './ui/modal.js';
@@ -135,7 +135,7 @@ export function exportShows(){
       ];
       const rows = list.map(s => ({...s, venue: String(s.venue || '').replace(/\*\*/g, '').replace(/\s*•\s*[A-Z/]{1,5}(\s*\([^)]*\))?\s*$/, ''),
         day: new Date(s.date + 'T12:00:00').toLocaleDateString('fr-FR', {weekday: 'long'}).replace(/^./, c => c.toUpperCase()), structure: structName(s.structure_id),
-        ...lieu(s), ...montantsHT(s.fee_ht, paymentsOf(s.id).filter(p => p.kind === 'artbo').map(payAmount), r2)}));
+        ...lieu(s), ...montantsHT(showBudget(s), s.fee_ht, r2)}));
       const period = v.mode === 'year' ? `année ${v.year}` : `du ${from.split('-').reverse().join('/')} au ${to.split('-').reverse().join('/')}`;
       try { await exportTable({name: `Tour ${artist} ${v.mode === 'year' ? v.year : `${from} au ${to}`}`, title: `${artist} — Dates`,
         subtitle: `${list.length} date${list.length > 1 ? 's' : ''} · ${period}`, columns, rows, format: v.format}); }
