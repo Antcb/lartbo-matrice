@@ -6,8 +6,9 @@
 import { STATUSES, isOff } from './constants.js';
 import { montantsHT } from './export-dates.js';
 import { venueSource } from './fiche-fields.js';
-import { showBudget } from './budget.js';
-import { byId, projName, structName } from './selectors.js';
+import { commissionAmount, commissionOf, showBudget } from './budget.js';
+import { payAmount } from './calc.js';
+import { byId, projName, showCommissionPct, structName } from './selectors.js';
 import { S } from './state.js';
 import { openModal } from './ui/modal.js';
 import { downloadCSV, fmtDate, r2, toast, today } from './utils.js';
@@ -95,6 +96,9 @@ export const FORMAT_FIELD = {k:'format', label:'Format', type:'select', blank:fa
 /** Code postal et ville du lieu de représentation (vides s'ils manquent : jamais ceux d'un organisateur non confirmé comme lieu) */
 const lieu = s => { const src = venueSource(s, byId('structures', s.structure_id)); return {cp: src.postal_code || null, ville: src.city || null}; };
 
+/** Commission de la date telle que lue, sans le repli à 0 de commissionAmount (montant ou taux illisible → NaN : net vide) */
+const commissionLue = s => { const p = commissionOf(s); return p ? payAmount(p) : Number.isFinite(showCommissionPct(s)) ? commissionAmount(s) : NaN; };
+
 export function exportShows(){
   const y = new Date().getFullYear();
   const years = [...new Set(S.db.shows.map(s => (s.date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
@@ -135,7 +139,7 @@ export function exportShows(){
       ];
       const rows = list.map(s => ({...s, venue: String(s.venue || '').replace(/\*\*/g, '').replace(/\s*•\s*[A-Z/]{1,5}(\s*\([^)]*\))?\s*$/, ''),
         day: new Date(s.date + 'T12:00:00').toLocaleDateString('fr-FR', {weekday: 'long'}).replace(/^./, c => c.toUpperCase()), structure: structName(s.structure_id),
-        ...lieu(s), ...montantsHT(showBudget(s), s.fee_ht, r2)}));
+        ...lieu(s), ...montantsHT(showBudget(s), s.fee_ht, r2, commissionLue(s))}));
       const period = v.mode === 'year' ? `année ${v.year}` : `du ${from.split('-').reverse().join('/')} au ${to.split('-').reverse().join('/')}`;
       try { await exportTable({name: `Tour ${artist} ${v.mode === 'year' ? v.year : `${from} au ${to}`}`, title: `${artist} — Dates`,
         subtitle: `${list.length} date${list.length > 1 ? 's' : ''} · ${period}`, columns, rows, format: v.format}); }

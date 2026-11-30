@@ -7,14 +7,18 @@
  *    (commissionAmount : ligne de la date, sinon taux applicable ; coproduction sans ligne : 0), net = rémunération brute
  *    (cachet + part validée en coréalisation) − commission, au centime. Commission nulle : net = cachet.
  *  - Donnée nécessaire manquante (cachet non renseigné, hors date annulée avec montant dû) : cellules vides, jamais 0 inventé.
+ *  - Commission INCONNUE (montant ou taux illisible sur la date ou sa ligne : la fiche l'affiche à 0) : net vide, cachet gardé ;
+ *    commission à 0 : net = cachet (décision d'Anthony du 30/11/2026, 8 h 05).
  */
 const vide = v => v == null || v === '' || !Number.isFinite(Number(v));
 
 /**
  * b : résultat de showBudget(s) {fee, gross, com, annule} ; cachetSaisi : shows.fee_ht ; arrondi : r2 de js/utils.js (passé par
- * l'appelant : ce module reste sans import) → {cachet, net}
+ * l'appelant : ce module reste sans import) ; commissionLue : commission de la date AVANT le repli à 0 de commissionAmount (ligne de
+ * commission : payAmount ; sans ligne : taux applicable) → {cachet, net}
  */
-export function montantsHT(b, cachetSaisi, arrondi){
-  if (!b || (!b.annule && vide(cachetSaisi)) || [b.fee, b.gross, b.com].some(vide)) return {cachet: null, net: null};
-  return {cachet: arrondi(Number(b.fee)), net: arrondi(Number(b.gross) - Number(b.com))};
+export function montantsHT(b, cachetSaisi, arrondi, commissionLue){
+  if (!b || (!b.annule && vide(cachetSaisi)) || vide(b.fee)) return {cachet: null, net: null};
+  const inconnue = [b.gross, b.com].some(vide) || (commissionLue !== undefined && vide(commissionLue));
+  return {cachet: arrondi(Number(b.fee)), net: inconnue ? null : arrondi(Number(b.gross) - Number(b.com))};
 }

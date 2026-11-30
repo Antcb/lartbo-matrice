@@ -16,5 +16,11 @@ ok(eq(montantsHT(B(2000, 600, 1000), 2000, r2), {cachet: 2000, net: 2400}), 'cor
 ok(eq(montantsHT(B(800, 120, 0, true), 2000, r2), {cachet: 800, net: 680}), 'date annulée : montant dû après annulation, comme la fiche');
 ok(eq(montantsHT(B(800, 120, 0, true), null, r2), {cachet: 800, net: 680}), 'date annulée sans cachet saisi : montant dû');
 ok(eq(montantsHT(B(2333.33, 349.999), 2333.33, r2), {cachet: 2333.33, net: 1983.33}), 'arrondi au centime');
-ok(eq(montantsHT({fee: 2000, gross: 2000, com: NaN}, 2000, r2), {cachet: null, net: null}), 'montant illisible : cellules vides');
+ok(eq(montantsHT({fee: 2000, gross: 2000, com: NaN}, 2000, r2), {cachet: 2000, net: null}), 'commission illisible : net vide, cachet gardé');
+ok(eq(montantsHT({fee: NaN, gross: 2000, com: 0}, 2000, r2), {cachet: null, net: null}), 'cachet illisible : cellules vides');
+// commission inconnue (montant ou taux illisible, que la fiche affiche à 0) : net vide, cachet gardé ; commission à 0 : net = cachet
+ok(eq(montantsHT(B(2000, 0), 2000, r2, NaN), {cachet: 2000, net: null}), 'commission inconnue : net vide');
+ok(eq(montantsHT(B(2000, 0), 2000, r2, null), {cachet: 2000, net: null}), 'commission absente de la ligne (illisible) : net vide');
+ok(eq(montantsHT(B(2000, 0), 2000, r2, 0), {cachet: 2000, net: 2000}), 'commission à 0 : net = cachet');
+ok(eq(montantsHT(B(2000, 300), 2000, r2, 300), {cachet: 2000, net: 1700}), 'commission lue 300 : 1 700');
 console.log(`export-dates : ${n} contrôles conformes`);

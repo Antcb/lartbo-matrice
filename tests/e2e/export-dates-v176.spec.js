@@ -27,10 +27,13 @@ async function ouvrir(page) {
         // coproduction sans ligne de commission : commission 0 → net = cachet ; cachet non renseigné : cellules vides
         { id: 'sh-12', project_id: 'art-a', structure_id: 'st-8', venue: 'Copro Test', date: `${y}-06-20`, status: 'Confirmée Salle', contract_type: 'Co-Production', fee_ht: 1000 },
         { id: 'sh-13', project_id: 'art-a', structure_id: 'st-8', venue: 'Sans cachet', date: `${y}-07-20`, status: 'Option Salle' },
+        // commission inconnue (montant illisible sur la ligne ; la fiche l'affiche à 0) : net vide, cachet gardé
+        { id: 'sh-14', project_id: 'art-a', structure_id: 'st-8', venue: 'Commission inconnue', date: `${y}-08-20`, status: 'Confirmée Salle', contract_type: 'Cession', fee_ht: 1200 },
       ],
       show_payments: [
         { id: 'pa-9', show_id: 'sh-9', kind: 'artbo', label: "Commission L'ArtBo", amount: 300, sort: 30 },
         { id: 'pa-11', show_id: 'sh-11', kind: 'artbo', label: "Commission L'ArtBo", amount: 0, sort: 30 },
+        { id: 'pa-14', show_id: 'sh-14', kind: 'artbo', label: "Commission L'ArtBo", amount: 'illisible', sort: 30 },
       ],
     };
     for (const db of [window.__DB, S.db]) for (const [t, rows] of Object.entries(ajout)) db[t] = [...(db[t] || []), ...JSON.parse(JSON.stringify(rows))];
@@ -92,6 +95,8 @@ test('Deux montants : cachet 2 000 € HT, commission 300 € HT → 1 700 € H
   expect(val('Théâtre du Port', 'Montant HT après déduction de la commission')).toMatchObject({ v: 1700, fmt: '#,##0.00 €;-#,##0.00 €' });
   // commission explicitement nulle : net = cachet
   expect(val('Salle de l’Ain', 'Montant HT après déduction de la commission').v).toBe(1500);
+  // commission inconnue : net vide, cachet gardé ; commission à 0 (sh-11, ci-dessus) : net = cachet
+  expect([val('Commission inconnue', 'Cachet HT').v, val('Commission inconnue', 'Montant HT après déduction de la commission').v]).toEqual([1200, null]);
   // coproduction sans ligne de commission : net = cachet ; cachet non renseigné : cellules vides
   expect(val('Copro Test', 'Montant HT après déduction de la commission').v).toBe(1000);
   expect([val('Sans cachet', 'Cachet HT').v, val('Sans cachet', 'Montant HT après déduction de la commission').v]).toEqual([null, null]);
@@ -99,7 +104,7 @@ test('Deux montants : cachet 2 000 € HT, commission 300 € HT → 1 700 € H
   expect(val('Festival Fictif', 'Montant HT après déduction de la commission').v).toBe(5100);
   // chaque ligne = la fiche de la date (onglet Budget : cachet avant commission, net après commission)
   const fiche = await page.evaluate(async () => { const { showBudget } = await import('./js/budget.js'); const { S } = await import('./js/state.js');
-    return Object.fromEntries(S.db.shows.filter(s => s.project_id === 'art-a' && s.fee_ht != null).map(s => { const b = showBudget(s);
+    return Object.fromEntries(S.db.shows.filter(s => s.project_id === 'art-a' && s.fee_ht != null && s.id !== 'sh-14').map(s => { const b = showBudget(s);
       return [s.venue, [b.fee, Math.round((b.gross - b.com) * 100) / 100]]; })); });
   for (const r of t.slice(1)) if (fiche[r[2].v]) expect([r[h.indexOf('Cachet HT')].v, r[h.indexOf('Montant HT après déduction de la commission')].v], r[2].v).toEqual(fiche[r[2].v]);
   expect(fiche['Lieu à préciser'][1]).toBeLessThan(1500);
