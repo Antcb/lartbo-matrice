@@ -185,7 +185,7 @@
     main.dataset.tab = S.tab;
     const ext = EXT.pages[S.tab];
     document.documentElement.dataset.mod = ext ? S.tab : '';   // V9.1 : couleur propre au module (barre latérale, onglets, repères)
-    main.innerHTML = `<div class="page ${ext ? 'page-' + S.tab : ''}">${S.tab === 'tableau-de-bord' ? dashboard() : S.tab === 'preferences' ? prefsPage() : ext ? ext() : placeholder(t)}</div>`;
+    main.innerHTML = `<div class="page page-${S.tab}">${S.tab === 'tableau-de-bord' ? dashboard() : S.tab === 'preferences' ? prefsPage() : ext ? ext() : placeholder(t)}</div>`;
     main.scrollTop = keep;
     applyVars(main);
     const fig = $('#fig-fin', main); if (fig) mountChart(fig);

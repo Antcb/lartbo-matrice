@@ -1,4 +1,4 @@
-# MATRICE — prototype UX/UI V9.2 « Booking, Suivi et Structures »
+# MATRICE — prototype UX/UI V9.3 « Booking, Suivi et Structures »
 
 Branche `ux/refonte-uxui`, créée depuis `main` au commit `ee1f806` (v1.68.3, 26/11/2026). `main` inchangée depuis.
 Référentiel graphique sur cette branche : **cahier des charges UX/UI v1.0** (arbitrage A2). `DESIGN_SYSTEM.md` reste celui de `main`.
@@ -21,6 +21,13 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Aucune connexion : ni Supabase, ni Google, ni Pennylane, ni Brevo. Aucun appel réseau.
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
+
+## V9.3 (30/11/2026) — Structures allégées, Suivi rythmé, Accueil recomposé (site public non mis à jour)
+- Cartes Structures : nom et ville d'abord, contact ensuite (raccourcis mail/téléphone conservés), une seule information de date (prochaine date à venir avec son statut, sinon dernière date passée) ; statut du suivi seulement sans date à venir ; ancienneté retirée de la carte. Types conservés.
+- Fiche Structure : adresse complète seulement dans « Lieu » (en-tête : ville, département, région, site) ; « Contact principal » affiché seulement pour un contact marqué ★, sinon « Contact » (premier contact rattaché) avec la mention correspondante.
+- Suivi : indicateurs en une ligne avec barre de répartition par statut ; « À traiter » en un seul plan à trois couloirs (compte, libellé, éléments) ; rail de statut sur chaque ligne, ancienneté en clair au-dessus de la date.
+- Accueil : chaque colonne devient un plan continu, sections séparées par des filets, titres de section plus grands, compteurs en ligne (tâches, messagerie, finances) au lieu de pavés.
+- Booking : inchangé. Captures avant/après : `captures/v9-3-avant-apres/`.
 
 ## V9.2 (29/11/2026) — reprise de la couche visuelle
 - Booking : points de couleur par artiste retirés ; Cachet HT rapproché (Date, Lieu, Artiste, Statut, Cachet HT, puis Ville, Contrat, Trajet) — visible sans défilement à 901 px.

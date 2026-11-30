@@ -1920,3 +1920,119 @@ input.input[type=date]::-webkit-datetime-edit{padding:0}
 .stc-main{display:grid;gap:var(--gap)}
 .sv-addh{margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--hair);font-size:var(--fs-small);font-weight:600;color:var(--c-ink-2)}
 .sv-thread{margin-top:4px}
+
+/* ═════════ V9.3 — Suivi (rythme des priorités), cartes Structures allégées, Accueil recomposé ═════════ */
+[data-st="Mailed"]{--stc:var(--c-ink-2)} [data-st="Interest"]{--stc:var(--c-info)} [data-st="Option"]{--stc:var(--c-warn)} [data-st="Confirmed"]{--stc:var(--c-ok)} [data-st="Closed"]{--stc:var(--c-off)}
+
+/* Suivi — indicateurs en une ligne : répartition par statut, puis les chiffres */
+.page-suivi .sv-pipe{display:flex;gap:3px;height:6px;max-width:30rem;margin:2px 2px -6px}
+.page-suivi .sv-pipe span{width:var(--w);border-radius:3px;background:var(--stc)}
+.page-suivi .sv-stats{background:none;box-shadow:none;padding:0;gap:0 28px;display:flex;flex-wrap:wrap;align-items:flex-end}
+.page-suivi .sv-stats .bks{background:none;box-shadow:none;padding:0;min-width:0;display:flex;flex-direction:column-reverse;gap:0}
+.page-suivi .sv-stats .bks+.bks{border-left:0}
+.page-suivi .sv-stats dt{font-family:var(--font-ui);font-size:var(--fs-small);text-transform:none;letter-spacing:0;color:var(--c-ink-2);display:flex;align-items:center;gap:5px}
+.page-suivi .sv-stats dd.bks-v{font-family:var(--font-display);font-size:calc(1.5rem * var(--ts));font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.page-suivi .sv-stats .bks:first-child dd.bks-v{font-size:calc(2rem * var(--ts))}
+.page-suivi .sv-stats .sv-bks-late{margin-left:auto}
+.page-suivi .sv-stats .sv-late{color:var(--c-err-ink)}
+
+/* Suivi — « À traiter » : un seul plan, trois couloirs lus de haut en bas */
+.page-suivi .sv-focus{display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:4px 0;border-radius:var(--r-card);background:var(--c-surface);box-shadow:var(--shadow-card)}
+.sv-focus-h{margin:0;padding:10px 18px 4px;font-family:var(--font-display);font-size:calc(1.05rem * var(--ts));font-weight:650;letter-spacing:-.01em}
+.page-suivi .sv-fc{display:grid;grid-template-columns:12.5rem minmax(0,1fr);align-items:start;gap:4px 18px;padding:10px 18px;border-radius:0;background:none;box-shadow:none}
+.page-suivi .sv-fc+.sv-fc{border-top:1px solid var(--hair)}
+.page-suivi .sv-fc h2{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"n n" "i l";align-items:center;gap:2px 6px;padding:2px 0 2px 12px;border-left:3px solid var(--fc);font-size:var(--fs-small);font-weight:600;color:var(--c-ink-2)}
+.page-suivi .sv-fc h2 .count{grid-area:n;margin:0;padding:0;background:none;font-family:var(--font-display);font-size:calc(1.75rem * var(--ts));font-weight:600;letter-spacing:-.02em;line-height:1;color:var(--c-ink)}
+.page-suivi .sv-fc.is-late h2 .count{color:var(--c-err-ink)}
+.page-suivi .sv-fc h2 .ico{grid-area:i}
+.page-suivi .sv-fc ul{grid-column:2;display:grid;grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr));gap:2px 14px}
+.page-suivi .sv-fc .hint,.page-suivi .sv-fmore{grid-column:2}
+.page-suivi .sv-fi{grid-template-columns:minmax(0,1fr) auto;padding:6px 8px;border-radius:var(--r-tile)}
+.page-suivi .sv-fi b{font-weight:600}
+.page-suivi .sv-fi-u{font-size:var(--fs-small)}
+.page-suivi .sv-fc.is-quiet .sv-fi-u{color:var(--c-ink-2);font-weight:400}
+
+/* Suivi — liste : rail du statut, nom affirmé, ancienneté lisible */
+.page-suivi .svt .sv-row td:first-child{box-shadow:inset 3px 0 0 var(--stc,transparent)}
+.page-suivi .svt .sv-name{font-family:var(--font-display);font-size:calc(.98rem * var(--ts));font-weight:600;letter-spacing:-.005em}
+.page-suivi .svt .sv-age .mono{font-size:var(--fs-small);color:var(--c-ink-2)}
+.page-suivi .svt .sv-age-t{font-size:var(--fs-list);color:var(--c-ink);order:-1}
+.page-suivi .svm .bkm-row{box-shadow:inset 3px 0 0 var(--stc,transparent)}
+
+@media (max-width:1023px){
+  .page-suivi .sv-fc{grid-template-columns:9.5rem minmax(0,1fr)}
+  .page-suivi .sv-fc ul{grid-template-columns:minmax(0,1fr)}
+  .page-suivi .sv-fi{grid-template-columns:minmax(0,1fr) auto} .page-suivi .sv-fi-u{display:block}
+}
+@media (max-width:760px){
+  .page-suivi .sv-focus{padding:2px 0}
+  .sv-focus-h{padding:10px 12px 2px}
+  .page-suivi .sv-fc{grid-template-columns:minmax(0,1fr);padding:8px 12px}
+  .page-suivi .sv-fc h2{grid-template-columns:auto auto 1fr;grid-template-areas:"i l n";padding-left:10px}
+  .page-suivi .sv-fc h2 .count{justify-self:end;font-size:calc(1.35rem * var(--ts))}
+  .page-suivi .sv-fc ul,.page-suivi .sv-fc .hint,.page-suivi .sv-fmore{grid-column:1}
+  .page-suivi .sv-stats{gap:0 18px}
+  .page-suivi .sv-stats .sv-bks-late{margin-left:0}
+}
+
+/* Structures — cartes : nom et ville d'abord, contact ensuite, date et activité en retrait */
+.stc-card{gap:10px;padding:16px 16px 12px}
+.stc-card h3{font-size:calc(1.16rem * var(--ts))}
+.stc-card-t .stc-card-loc{margin-top:3px}
+.stc-card-loc b{font-weight:600}
+.stc-card-c{padding:0;background:none;gap:10px}
+.stc-pcn{display:flex;align-items:baseline;gap:2px}
+.stc-pc b{font-weight:600}
+.stc-cl a{width:34px;height:34px;background:var(--mod-tint);box-shadow:none}
+.stc-card-f{gap:4px 8px;padding-top:9px;font-size:calc(.75rem * var(--ts))}
+.stc-cf-d{flex:0 1 auto}
+.stc-cf-d.is-next b{font-weight:600;color:var(--c-ink)}
+.stc-bst{display:inline-flex;align-items:center;gap:5px;padding:1px 8px;border-radius:999px;font-size:calc(.75rem * var(--ts));color:var(--c-ink);background:color-mix(in srgb,var(--rail,var(--c-off)) 16%,transparent)}
+.stc-bst::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--rail,var(--c-off))}
+.stc-bst[data-sg="int"]{--rail:var(--sg-int)} .stc-bst[data-sg="opt"]{--rail:var(--sg-opt)} .stc-bst[data-sg="conf"]{--rail:var(--sg-conf)}
+.stc-card-f .sv-st{font-size:calc(.75rem * var(--ts));padding:1px 8px 1px 6px}
+.stc-addr:empty{display:none}
+
+/* Accueil — un plan par colonne, sections titrées, compteurs en ligne au lieu de pavés */
+.page-tableau-de-bord .bento .col{gap:0;border-radius:var(--r-card);background:var(--c-surface);box-shadow:var(--shadow-card);overflow:hidden}
+.page-tableau-de-bord .bento .col>.card{border-radius:0;box-shadow:none;background:none;overflow:visible}
+.page-tableau-de-bord .bento .col>.card+.card{border-top:1px solid var(--hair);margin-top:6px;padding-top:6px}
+.page-tableau-de-bord .card-head{padding:14px 16px 8px 18px;min-height:0;gap:8px}
+.page-tableau-de-bord .card-head h2{font-family:var(--font-display);font-size:calc(1.12rem * var(--ts));font-weight:650;letter-spacing:-.015em;color:var(--c-ink)}
+.page-tableau-de-bord .card-head .sec-mk{width:26px;height:26px;border-radius:8px;background:var(--accent-tint);color:var(--accent-ink);box-shadow:none}
+.page-tableau-de-bord .card-head .count{background:none;padding:0;font-family:var(--font-display);font-size:calc(1.12rem * var(--ts));font-weight:500;color:var(--c-ink-2)}
+/* compteurs (tâches, messagerie, finances) : une ligne de chiffres séparés par des filets */
+.page-tableau-de-bord .rem-grid,.page-tableau-de-bord .mx-tiles,.page-tableau-de-bord .fin-tiles{display:flex;gap:0;padding:2px 18px 12px;background:none}
+.page-tableau-de-bord .rem,.page-tableau-de-bord .mx-tiles>*,.page-tableau-de-bord .fin-tiles>*{flex:1 1 0;min-width:0;padding:2px 12px;border-radius:0;background:none;box-shadow:none}
+.page-tableau-de-bord .rem:first-child,.page-tableau-de-bord .mx-tiles>:first-child,.page-tableau-de-bord .fin-tiles>:first-child{padding-left:0}
+.page-tableau-de-bord .rem+.rem,.page-tableau-de-bord .mx-tiles>*+*,.page-tableau-de-bord .fin-tiles>*+*{border-left:1px solid var(--hair)}
+.page-tableau-de-bord .rem{display:grid;grid-template-columns:1fr;gap:0}
+.page-tableau-de-bord .rem-ico{display:none}
+.page-tableau-de-bord .rem-n{order:-1;font-family:var(--font-display);font-size:calc(1.45rem * var(--ts));font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.page-tableau-de-bord .rem-late .rem-n{color:var(--c-err-ink)}
+.page-tableau-de-bord .rem-l{font-size:var(--fs-small);color:var(--c-ink-2)}
+@media (max-width:760px){
+  .page-tableau-de-bord .rem-grid,.page-tableau-de-bord .mx-tiles,.page-tableau-de-bord .fin-tiles{padding:2px 14px 10px}
+  .page-tableau-de-bord .rem,.page-tableau-de-bord .mx-tiles>*,.page-tableau-de-bord .fin-tiles>*{padding:2px 8px}
+  .page-tableau-de-bord .card-head{padding:12px 14px 6px}
+}
+.page-tableau-de-bord .card-head .count{font-size:calc(.95rem * var(--ts));font-weight:500}
+.page-tableau-de-bord .rem-grid .rem{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left}
+.page-tableau-de-bord .rem-grid .rem-n{text-align:left;margin:0}
+.page-tableau-de-bord .rem-grid .rem-l{white-space:normal;line-height:1.25}
+.page-tableau-de-bord .mx-tiles>*{display:flex;flex-direction:column;align-items:flex-start}
+.page-tableau-de-bord .card-head h2{line-height:1.2}
+/* V9.3 — respect des choix validés : titres de section en Geist (plus grands), tuiles de même largeur, échu signalé, indicateurs Suivi libellé puis chiffre */
+.page-tableau-de-bord .card-head h2{font-family:var(--font-ui);font-weight:650;letter-spacing:-.012em}
+.page-tableau-de-bord .mx-tiles,.page-tableau-de-bord .fin-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.page-tableau-de-bord .mx-tiles>*,.page-tableau-de-bord .fin-tiles>*{padding:2px 12px}
+.page-tableau-de-bord .fin-tiles>:last-child{background:color-mix(in srgb,var(--c-err) 9%,transparent);border-radius:var(--r-tile);border-left:0;padding:4px 12px}
+.page-suivi .sv-stats .bks{flex-direction:column}
+.page-tableau-de-bord .bento .col>.card+.card{margin-top:0;padding-top:0}
+.page-tableau-de-bord .fin-tiles>:first-child,.page-tableau-de-bord .mx-tiles>:first-child{padding-left:12px}
+.page-tableau-de-bord .fin-tiles>.ft-due{background:var(--c-due-bg);border-radius:var(--r-tile)}
+@media (max-width:760px){ .page-suivi .sv-stats .sv-bks-late{flex-basis:100%} }
+.page-tableau-de-bord .mx-tiles>*+*,.page-tableau-de-bord .fin-tiles>*+*{border-left:0;box-shadow:inset 1px 0 0 var(--hair)}
+.page-tableau-de-bord .fin-tiles>.ft-due{box-shadow:none}
+.page-tableau-de-bord .card-head{padding-top:12px;padding-bottom:6px}
+.page-suivi .sv-stats{align-items:flex-start}

@@ -114,18 +114,23 @@
     return a.length ? `<div class="bk-active" aria-label="Filtres actifs">${a.map(([k, l]) => `<button class="fchip" type="button" data-act="stcUnset" data-k="${esc(k)}" aria-label="Retirer le filtre ${esc(l)}">${esc(l)}${icon('x', 'sm')}</button>`).join('')}
       <button class="btn ghost sm" type="button" data-act="stcReset">Réinitialiser les filtres</button></div>` : ''; };
   // V9.2 : fiche de lieu dans la liste — identité, localisation, contact principal, relation (dates, échanges, suivis)
+  // V9.3 : carte allégée — 1) nom et ville, 2) contact, 3) une seule information de date (prochaine date à venir, sinon dernière date passée)
+  // avec son statut ; sans date à venir, statut du suivi ouvert s'il y en a un. Règle du contact affiché inchangée (voir principal()).
   function sCard(s, r){
     const { esc, icon } = X(), pc = principal(s), n = linksOfStructure(s.id).length, v = r.via.get(s.id), rel = relation(s);
-    const role = pc ? (linkRole(pc.id, s.id) || refRoles(pc)) : '';
-    const dateL = rel.next ? `Prochaine date <b>${esc(BK().fmtMed(rel.next.date))}</b> · ${esc(BK().projName(rel.next.project_id))}` : rel.past ? `Dernière date ${esc(fmtD(rel.past.date))}` : rel.shows.length ? `${rel.shows.length} date${rel.shows.length > 1 ? 's' : ''} sans suite` : 'Aucune date';
+    const role = pc ? (linkRole(pc.id, s.id) || refRoles(pc)) : '', star = pc && (pc.roles || []).includes('★');
+    const last = rel.shows.filter(x => x.date < TODAY && !BK().isOff(x.status)).sort((a, b) => b.date.localeCompare(a.date))[0];
+    const date = rel.next ? `<span class="stc-cf-d is-next">${icon('calendar-days', 'sm')}<span>Prochaine date <b>${esc(BK().fmtMed(rel.next.date))} ${rel.next.date.slice(0, 4)}</b></span></span><span class="stc-bst" data-sg="${BK().stage(rel.next.status)}">${esc(rel.next.status)}</span>`
+      : last ? `<span class="stc-cf-d">${icon('calendar-days', 'sm')}<span>Dernière date ${esc(fmtD(last.date))}</span></span>` : `<span class="stc-cf-d">${icon('calendar-days', 'sm')}<span>Aucune date</span></span>`;
+    const suivi = !rel.next && rel.open.length ? rel.open.map(p => SVM().stPill(p.status)).join('') : '';
     return `<article class="stc-card ${isInactive(s) ? 'is-off' : ''}" data-stid="${s.id}">
       <header class="stc-card-h">${mono(s)}<div class="stc-card-t"><p class="stc-kind">${esc(s.tags.join(' · ') || 'Type non renseigné')}</p>
-        <h3><button class="stc-card-a" type="button" data-act="stcOpen" data-id="${s.id}" aria-label="${esc(`${s.name}, ${s.city || 'ville non renseignée'}${isInactive(s) ? ', inactive' : ''}. Ouvrir la fiche`)}">${esc(s.name)}</button></h3></div>
+        <h3><button class="stc-card-a" type="button" data-act="stcOpen" data-id="${s.id}" aria-label="${esc(`${s.name}, ${s.city || 'ville non renseignée'}${isInactive(s) ? ', inactive' : ''}. Ouvrir la fiche`)}">${esc(s.name)}</button></h3>
+        <p class="stc-card-loc">${icon('map-pin', 'sm')}<span><b>${esc(s.city || 'Ville non renseignée')}</b>${placeLine(s) ? `<span class="muted"> · ${esc(placeLine(s))}</span>` : ''}</span></p></div>
         ${isInactive(s) ? '<span class="tag stc-off">Inactive</span>' : ST.near ? `<span class="stc-km">${Math.round(r.dist.get(s.id))} km</span>` : ''}</header>
-      <p class="stc-card-loc">${icon('map-pin', 'sm')}<span><b>${esc(s.city || 'Ville non renseignée')}</b>${placeLine(s) ? ` <span class="muted">${esc(placeLine(s))}</span>` : ''}</span></p>
       ${v ? `<p class="stc-via">${icon('contact', 'sm')}Trouvée par le contact ${esc(v.display_name)}</p>` : ''}
-      <div class="stc-card-c">${pc ? `<span class="stc-pc"><span><b>${esc(pc.display_name)}</b>${(pc.roles || []).includes('★') ? '<span class="star" aria-label="contact principal">★</span>' : ''}</span><span class="muted">${esc(role || 'Fonction non renseignée')}${n > 1 ? ` · + ${n - 1} contact${n > 2 ? 's' : ''}` : ''}</span></span><span class="stc-cl">${contactLinks(pc, true)}</span>` : '<span class="muted">Aucun contact</span>'}</div>
-      <footer class="stc-card-f"><span class="stc-cf-d">${icon('calendar-days', 'sm')}<span>${dateL}</span></span>${rel.open.map(p => SVM().stPill(p.status)).join('')}${rel.lastEx ? `<span class="stc-cf-x">échange ${esc(ageTxt(rel.lastEx))}</span>` : ''}</footer></article>`;
+      <div class="stc-card-c">${pc ? `<span class="stc-pc"><span class="stc-pcn"><b>${esc(pc.display_name)}</b>${star ? '<span class="star" title="Contact principal" aria-label="contact principal">★</span>' : ''}</span><span class="muted">${esc(role || 'Fonction non renseignée')}${n > 1 ? ` · + ${n - 1}` : ''}</span></span><span class="stc-cl">${contactLinks(pc, true)}</span>` : '<span class="muted">Aucun contact</span>'}</div>
+      <footer class="stc-card-f">${date}${suivi}</footer></article>`;
   }
   function listPage(){
     if (ST.view == null) ST.view = X().P.stView === 'table' ? 'table' : 'cards';   // préférence enregistrée (Fiches par défaut)
@@ -188,7 +193,6 @@
     const body = tab === 'suivi' ? suiviTab(s) : tab === 'dates' ? datesTab(s) : tab === 'tasks' ? tasksTab(s) : tab === 'events' ? eventsTab(s) : tab === 'admin' ? adminTab(s) : homeTab(s);
     // V9.2 : en-tête du lieu — identité, localisation, contact principal, relation ; pas de carte (la localisation est donnée en clair)
     const rel = relation(s), pc = principal(s), cs = linksOfStructure(s.id), role = pc ? (linkRole(pc.id, s.id) || refRoles(pc)) : '';
-    const addr = [s.address, [s.postal_code, s.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
     const site = s.website ? `<a href="${esc(s.website)}" target="_blank" rel="noopener">${icon('link', 'sm')}${esc(s.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : '';
     const figs = [['Prochaine date', rel.next ? BK().fmtMed(rel.next.date) + ' ' + rel.next.date.slice(0, 4) : '—', rel.next ? `${BK().projName(rel.next.project_id)} · ${rel.next.status}` : 'aucune à venir', rel.next ? BK().stage(rel.next.status) : ''],
       ['Dates confirmées', String(rel.conf.length), rel.shows.length ? `sur ${rel.shows.length} date${rel.shows.length > 1 ? 's' : ''} posée${rel.shows.length > 1 ? 's' : ''}` : 'aucune date', ''],
@@ -198,10 +202,10 @@
       <div class="stc-hero-id">${mono(s, true)}<div class="stc-hero-t"><p class="stc-kind">${esc(s.tags.join(' · ') || 'Type non renseigné')}${isInactive(s) ? ' · <span class="stc-offt">inactive</span>' : ''}</p>
         <h1>${esc(s.name)}</h1>
         <p class="stc-loc">${icon('map-pin', 'sm')}<span><b>${esc(s.city || 'Ville non renseignée')}</b>${placeLine(s) ? ` · ${esc(placeLine(s))}` : ''}</span></p>
-        <p class="stc-addr">${addr ? `<span>${esc(addr)}</span>` : '<span class="muted">Adresse non renseignée</span>'}${site}<span class="chip">Données fictives</span></p>
+        <p class="stc-addr">${site}<span class="chip">Données fictives</span></p>
         <div class="stc-hero-a">${acts}</div></div></div>
-      <aside class="stc-pcard" aria-labelledby="stc-pc-h"><p class="stc-pc-l" id="stc-pc-h">Contact principal</p>${pc ? `<p class="stc-pc-n"><b>${esc(pc.display_name)}</b>${(pc.roles || []).includes('★') ? ' <span class="star" aria-label="contact principal">★</span>' : ''}</p>
-        <p class="stc-pc-r">${esc(role || 'Fonction non renseignée')}</p><p class="stc-pc-x">${contactLinks(pc)}</p>${cs.length > 1 ? `<p class="hint">+ ${cs.length - 1} autre${cs.length > 2 ? 's' : ''} contact${cs.length > 2 ? 's' : ''} : ${esc(cs.filter(c => c !== pc).map(c => c.display_name).join(', '))}</p>` : ''}`
+      <aside class="stc-pcard" aria-labelledby="stc-pc-h"><p class="stc-pc-l" id="stc-pc-h">${pc && (pc.roles || []).includes('★') ? 'Contact principal' : 'Contact'}</p>${pc ? `<p class="stc-pc-n"><b>${esc(pc.display_name)}</b>${(pc.roles || []).includes('★') ? ' <span class="star" aria-label="contact principal">★</span>' : ''}</p>
+        <p class="stc-pc-r">${esc(role || 'Fonction non renseignée')}</p><p class="stc-pc-x">${contactLinks(pc)}</p>${(pc.roles || []).includes('★') ? '' : '<p class="hint">Aucun contact marqué ★ (principal) : premier contact rattaché.</p>'}${cs.length > 1 ? `<p class="hint">+ ${cs.length - 1} autre${cs.length > 2 ? 's' : ''} contact${cs.length > 2 ? 's' : ''} : ${esc(cs.filter(c => c !== pc).map(c => c.display_name).join(', '))}</p>` : ''}`
         : '<p class="muted">Aucun contact lié. Rattache-le dans l’accueil de la fiche.</p>'}</aside>
       <dl class="stc-figs" aria-label="Relation avec ${esc(s.name)}">${figs.map(([k, v, h, sg]) => `<div ${sg ? `data-sg="${sg}"` : ''}><dt>${esc(k)}</dt><dd class="v">${esc(v)}</dd><dd class="h">${esc(h)}</dd></div>`).join('')}</dl></header>`;
     return `<div class="sv-top"><button class="btn ghost sm" type="button" data-act="stcBack">${icon('arrow-left', 'sm')}Structures</button></div>
@@ -212,7 +216,7 @@
   function homeTab(s){
     const { esc, icon, eur } = X(), cs = linksOfStructure(s.id), evs = eventsOfStructure(s.id), others = R().CONTACTS.filter(c => !cs.includes(c));
     const facts = [['Adresse', [s.address, [s.postal_code, s.city].filter(Boolean).join(' '), s.country !== 'France' ? s.country : ''].filter(Boolean).join(', ')],
-      ['Département', s.department_code ? `${s.department_code} ${s.department_name}` : ''], ['Région', s.region]].filter(([, v]) => v);
+].filter(([, v]) => v);   // V9.3 : adresse complète ici seulement ; ville, département et région restent dans l'en-tête
     const t = tasksOf(s.id).filter(x => !isDone(x) || lingering(x.id));
     const contacts = `<section class="stc-ps" aria-labelledby="stc-c-h"><div class="stc-ps-h"><h2 id="stc-c-h">Contacts <span class="count">${cs.length}</span></h2>
         <button class="btn ghost sm" type="button" data-act="stcSim" data-m="Nouveau contact : fiche contact (Répertoire › Contacts, version suivante du prototype)">${icon('plus', 'sm')}Nouveau</button></div>

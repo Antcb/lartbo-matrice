@@ -157,7 +157,7 @@
     const col = (k, cls, ic, h, items, none) => { const all = SV.focusAll?.[k], shown = all ? items : items.slice(0, cap);
       return `<section class="sv-fc ${cls}" aria-labelledby="sv-fc-${k}"><h2 id="sv-fc-${k}">${icon(ic, 'sm')}${esc(h)}<span class="count" aria-label="${items.length} au total">${items.length}</span></h2>
         ${items.length ? `<ul>${shown.join('')}</ul>${items.length > cap ? `<button class="btn ghost sm sv-fmore" type="button" data-act="svFocusMore" data-k="${k}" aria-expanded="${all ? 'true' : 'false'}">${all ? 'Réduire' : `Voir les ${items.length}`}</button>` : ''}` : `<p class="hint">${esc(none)}</p>`}</section>`; };
-    return `<div class="sv-focus">${col('late', 'is-late', 'triangle-alert', 'En retard', late.map(x => item(x.p, x.t.title, x.u.l, 'late')), 'Aucune tâche en retard.')}
+    return `<div class="sv-focus" role="region" aria-labelledby="sv-focus-h"><h2 class="sv-focus-h" id="sv-focus-h">À traiter</h2>${col('late', 'is-late', 'triangle-alert', 'En retard', late.map(x => item(x.p, x.t.title, x.u.l, 'late')), 'Aucune tâche en retard.')}
       ${col('soon', 'is-soon', 'calendar-days', 'Cette semaine', soon.map(x => item(x.p, x.t.title, x.u.l, x.u.cls)), 'Rien de prévu dans les 7 jours.')}
       ${col('quiet', 'is-quiet', 'calendar-x', 'Sans relance planifiée', quiet.map(x => item(x.p, `${LABEL[x.p.status]} · ${projNames(x.p) || 'artiste à choisir'}`, x.a == null ? 'Aucun échange' : `Dernier échange ${ageTxt(x.a)}`, '')), 'Chaque suivi ouvert a une tâche à venir.')}</div>`;
   }
@@ -165,9 +165,11 @@
   function stats(){
     const act = DB.prospects.filter(p => projOk(p) && !suiviClosed(p));
     const late = DB.tasks.filter(t => !isDone(t) && t.auto_kind && t.deadline < TODAY && act.some(p => p.id === t.prospect_id)).length;
-    return `<dl class="bk-stats sv-stats" aria-label="Suivis actifs"><div class="bks"><dt>Actifs</dt><dd class="bks-v">${act.length}</dd></div>
-      ${['Mailed', 'Interest', 'Option'].map(k => `<div class="bks"><dt>${svMarker(k, 10)}${LABEL[k]}</dt><dd class="bks-v">${act.filter(p => p.status === k).length}</dd></div>`).join('')}
-      <div class="bks"><dt>Relances en retard</dt><dd class="bks-v ${late ? 'sv-late' : ''}">${late}</dd></div></dl>`;
+    const by = ['Mailed', 'Interest', 'Option'].map(k => [k, act.filter(p => p.status === k).length]), tot = act.length || 1;
+    const pipe = `<div class="sv-pipe" role="img" aria-label="Répartition des suivis actifs : ${by.map(([k, n]) => `${n} ${LABEL[k]}`).join(', ')}">${by.filter(([, n]) => n).map(([k, n]) => `<span data-st="${k}" data-w="${(n / tot * 100).toFixed(1)}%"></span>`).join('')}</div>`;
+    return pipe + `<dl class="bk-stats sv-stats" aria-label="Suivis actifs"><div class="bks"><dt>Actifs</dt><dd class="bks-v">${act.length}</dd></div>
+      ${['Mailed', 'Interest', 'Option'].map(k => `<div class="bks" data-st="${k}"><dt>${svMarker(k, 10)}${LABEL[k]}</dt><dd class="bks-v">${act.filter(p => p.status === k).length}</dd></div>`).join('')}
+      <div class="bks sv-bks-late"><dt>Relances en retard</dt><dd class="bks-v ${late ? 'sv-late' : ''}">${late}</dd></div></dl>`;
   }
   const sortSel = id => `<label class="sv-sortl" for="${id}"><span class="sr">Trier par</span>${X().icon('arrow-down-up', 'sm')}<select class="input bk-sel" id="${id}" data-sv="sort">${SORTS.flatMap(([k, l, a, d]) =>
     [['desc', d], ['asc', a]].map(([dir, t]) => `<option value="${k}:${dir}" ${sortNow().key === k && sortNow().dir === dir ? 'selected' : ''}>${X().esc(`${l} — ${t}`)}</option>`)).join('')}</select></label>`;
@@ -216,12 +218,12 @@
     const acts = phone ? '' : `<button class="btn sm" type="button" data-act="svExport">${icon('download', 'sm')}Exporter</button><button class="btn sm primary" type="button" data-act="svNew">${icon('plus', 'sm')}Nouveau suivi</button>`;
     const empty = `<div class="bk-empty"><p>Aucun suivi${SV.q || SV.statuses.length || SV.projects.length ? ' pour ces filtres' : ''}.</p></div>`;
     const tr = ({ p, last }, i) => { const st = stOf(p.structure_id);
-      return `<tr class="bk-row sv-row ${i % 2 ? 'alt' : ''} ${lingering(p.id) ? 'leaving' : ''}" data-svid="${p.id}" tabindex="0" aria-label="${esc(`${st?.name || 'Suivi sans structure'}, ${projNames(p)}, ${LABEL[p.status]}. Ouvrir le suivi`)}">
+      return `<tr class="bk-row sv-row ${i % 2 ? 'alt' : ''} ${lingering(p.id) ? 'leaving' : ''}" data-svid="${p.id}" data-st="${p.status}" tabindex="0" aria-label="${esc(`${st?.name || 'Suivi sans structure'}, ${projNames(p)}, ${LABEL[p.status]}. Ouvrir le suivi`)}">
         ${cols.map(k => `<td class="${GR.cls(k)}" ${full(k, p) ? `title="${esc(full(k, p))}"` : ''}>${cell(k, p, last)}</td>`).join('')}</tr>`; };
     const table = l.length ? `<div class="bk-tw"><table class="bkt svt ${X().P.svWrap ? 'wrap' : ''}" data-grid="sv" aria-label="Suivis triés par ${esc(sortTxt(s).toLowerCase())}">${GR.head({ sort: s })}
         <tbody>${l.slice(0, 500).map(tr).join('')}</tbody></table></div>` : empty;
     const list = l.length ? `<div class="bkm svm">${l.map(({ p, last }) => { const st = stOf(p.structure_id);
-      return `<div class="bkm-row ${lingering(p.id) ? 'leaving' : ''}"><button class="bkm-main" type="button" data-act="svOpen" data-id="${p.id}" aria-label="${esc(`${st?.name || 'Sans structure'}, ${projNames(p)}, ${LABEL[p.status]}. Ouvrir le suivi`)}">
+      return `<div class="bkm-row ${lingering(p.id) ? 'leaving' : ''}" data-st="${p.status}"><button class="bkm-main" type="button" data-act="svOpen" data-id="${p.id}" aria-label="${esc(`${st?.name || 'Sans structure'}, ${projNames(p)}, ${LABEL[p.status]}. Ouvrir le suivi`)}">
         <span class="bkm-b" aria-hidden="true"><span class="bkm-l1"><b>${esc(st?.name || 'Sans structure')}</b><span class="mono">${['modified', 'created'].includes(s.key) ? esc(BK().fmtMed(sortVal(p, s.key))) : last ? esc(BK().fmtMed(last)) : ''}</span></span>
         <span class="bkm-l2 ${X().P.svWrap ? 'wrap' : ''}">${esc([st?.city, projNames(p)].filter(Boolean).join(' · '))}</span><span class="bkm-l3">${stPill(p.status)}${last ? `<span class="sv-age-t">${esc(ageTxt(ageOf(last)))}</span>` : ''}</span>${(t => t ? `<span class="sv-next ${urgency(t)?.cls || ''}">${icon('list-checks', 'sm')}<span>${esc(t.title)} · <b>${esc(urgency(t)?.l || '')}</b></span></span>` : '')(nextTask(p))}</span></button></div>`; }).join('')}</div>` : empty;
     return pageHead(t, { acts }) + stats() + focus() + toolbar(nClosed) + activeRow() + undoBar() + (phone ? list : table);
