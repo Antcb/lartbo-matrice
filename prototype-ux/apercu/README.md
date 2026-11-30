@@ -1,7 +1,7 @@
-# MATRICE — aperçu du prototype UX/UI (V9.2)
+# MATRICE — aperçu du prototype UX/UI (V9.3)
 
 Aperçu statique, lisible sans JavaScript : captures Mac (1440 × 900) et iPhone (393 × 852) de chaque écran, puis le texte affiché.
-Données fictives. Branche `ux/refonte-uxui`, commit `f80eafd`, généré le 29/11/2026 19:50:28.
+Données fictives. Branche `ux/refonte-uxui`, commit `359dc2e`, généré le 30/11/2026 09:21:57.
 Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code : https://github.com/Antcb/lartbo-matrice/tree/ux/refonte-uxui/prototype-ux
 
 ## Écrans
@@ -1439,16 +1439,17 @@ Exporter
 Nouveau suivi
 Booking
 Suivi
-ACTIFS
+Actifs
 10
-MAIL ENVOYÉ
+Mail envoyé
 2
-INTÉRÊT
+Intérêt
 4
-OPTION
+Option
 4
-RELANCES EN RETARD
+Relances en retard
 1
+À traiter
 En retard
 2
 Le Grand Kiosque
@@ -2023,7 +2024,7 @@ AGENT TOURNEUR · PRODUCTEUR DE SPECTACLES
 
 Agence Contre-Champ
 
-Paris Paris (75) · Île-de-France
+Paris · Paris (75) · Île-de-France
 
 Jules Arnaud
 Booker
@@ -2034,7 +2035,7 @@ ASSOCIATION · FESTIVAL
 
 Association Ondes Vives
 
-Annecy Haute-Savoie (74) · Auvergne-Rhône-Alpes
+Annecy · Haute-Savoie (74) · Auvergne-Rhône-Alpes
 
 Lucie Fabre
 Coordination
@@ -2045,7 +2046,7 @@ SALLE
 
 Centre culturel Le Phare
 
-Bruxelles Région de Bruxelles-Capitale · Belgique
+Bruxelles · Région de Bruxelles-Capitale · Belgique
 
 Aucun contact
 Aucune date
@@ -2055,57 +2056,55 @@ FESTIVAL · MAIRIE / COLLECTIVITÉ
 
 Festival des Marais
 
-Niort Deux-Sèvres (79) · Nouvelle-Aquitaine
+Niort · Deux-Sèvres (79) · Nouvelle-Aquitaine
 
 Inès Carrel
 Direction
 Dernière date 18/07/2026
 Intérêt
-échange il y a 11 j
 FT
 
 FESTIVAL · ASSOCIATION
 
 Festival des Tilleuls
 
-Auch Gers (32) · Occitanie
+Auch · Gers (32) · Occitanie
 
 Lucie Fabre
 Production
-Prochaine date 10 juil. · Nadia Ferrant Trio
-Option
-échange il y a 19 j
+Prochaine date 10 juil. 2027
+Option Festival
 CS
 
 SALLE · CAFÉ CONCERT
 
 La Cale Sèche
 
-Brest Finistère (29) · Bretagne
+Brest · Finistère (29) · Bretagne
 
-Morgane Le Gall★
-Programmateur·rice · + 1 contact
-Prochaine date 3 déc. · Frères Cobalt
-Option
-échange il y a 3 j
+Morgane Le Gall
+★
+Programmateur·rice · + 1
+Prochaine date 3 déc. 2026
+Option Salle
 FS
 
 SCÈNE DE MUSIQUES ACTUELLES · SALLE
 
 La Fabrique Sonore
 
-Lille Nord (59) · Hauts-de-France
+Lille · Nord (59) · Hauts-de-France
 
 Aucun contact
-Prochaine date 6 févr. · Frères Cobalt
-échange il y a 30 j
+Prochaine date 6 févr. 2027
+Confirmée Salle
 V
 
 SCÈNE DE MUSIQUES ACTUELLES
 
 La Vapeur
 
-Dijon Côte-d’Or (21) · Bourgogne-Franche-Comté
+Dijon · Côte-d’Or (21) · Bourgogne-Franche-Comté
 
 Hugo Ménard
 Régie générale
@@ -2116,45 +2115,44 @@ CAFÉ CONCERT · BAR / CLUB
 
 Le Café des Rives
 
-Angers Maine-et-Loire (49) · Pays de la Loire
+Angers · Maine-et-Loire (49) · Pays de la Loire
 
 Paul Ledoux
 Direction
 Aucune date
 Mail envoyé
-échange il y a 8 j
 GK
 
 SALLE · CAFÉ CONCERT
 
 Le Grand Kiosque
 
-Rennes Ille-et-Vilaine (35) · Bretagne
+Rennes · Ille-et-Vilaine (35) · Bretagne
 
-Camille Rouet★
+Camille Rouet
+★
 Programmateur·rice
 Dernière date 20/03/2026
 Mail envoyé
-échange il y a 14 j
 HB
 
 SALLE · SCÈNE DE MUSIQUES ACTUELLES
 
 Le Hangar Bleu
 
-Nantes Loire-Atlantique (44) · Pays de la Loire
+Nantes · Loire-Atlantique (44) · Pays de la Loire
 
 Paul Ternier
-Président·e · + 1 contact
-Prochaine date 28 nov. · Lune Ardente
-échange il y a 168 j
+Président·e · + 1
+Prochaine date 28 nov. 2026
+Confirmée Salle
 M
 
 SALLE
 
 Le Moulin
 
-Besançon Doubs (25) · Bourgogne-Franche-Comté
+Besançon · Doubs (25) · Bourgogne-Franche-Comté
 
 Aucun contact
 Dernière date 14/02/2026
@@ -2164,32 +2162,30 @@ ASSOCIATION · SALLE
 
 Le Préau
 
-Tours Indre-et-Loire (37) · Centre-Val de Loire
+Tours · Indre-et-Loire (37) · Centre-Val de Loire
 
 Aucun contact
-Prochaine date 16 janv. · Orchestre de Minuit
-Mail envoyé
-échange il y a 56 j
+Prochaine date 16 janv. 2027
+Confirmée Artiste
 R
 
 SALLE · BAR / CLUB
 
 Le Rocher
 
-Marseille Bouches-du-Rhône (13) · Provence-Alpes-Côte d’Azur
+Marseille · Bouches-du-Rhône (13) · Provence-Alpes-Côte d’Azur
 
 Sarah Benali
 Programmateur·rice
-Prochaine date 12 mars · Lune Ardente
-Option
-échange il y a 9 j
+Prochaine date 12 mars 2027
+Option Salle
 NL
 
 FESTIVAL
 
 Les Nuits Lumière
 
-Strasbourg Bas-Rhin (67) · Grand Est
+Strasbourg · Bas-Rhin (67) · Grand Est
 
 Aucun contact
 Aucune date
@@ -2199,75 +2195,70 @@ THÉÂTRE
 
 Opéra de Limoges
 
-Limoges Haute-Vienne (87) · Nouvelle-Aquitaine
+Limoges · Haute-Vienne (87) · Nouvelle-Aquitaine
 
 Claire Vigier
 Administration
-Prochaine date 2 avr. · Orchestre de Minuit
-Intérêt
-échange il y a 2 j
+Prochaine date 2 avr. 2027
+Intérêt Salle
 RL
 
 FESTIVAL
 
 Rencontres du Littoral
 
-Sète Hérault (34) · Occitanie
+Sète · Hérault (34) · Occitanie
 
 Nathan Esposito
 Direction
-Prochaine date 24 juil. · Lune Ardente
-Intérêt
-échange il y a 22 j
+Prochaine date 24 juil. 2027
+Intérêt Festival
 SP
 
 SALLE
 
 Salle Paul-Verdier
 
-Lyon Rhône (69) · Auvergne-Rhône-Alpes
+Lyon · Rhône (69) · Auvergne-Rhône-Alpes
 
 Sophie Dariot
 Programmateur·rice
-Prochaine date 12 déc. · Lune Ardente
-Intérêt
-échange il y a 37 j
+Prochaine date 12 déc. 2026
+Intérêt Salle
 SR
 
 SALLE · MAIRIE / COLLECTIVITÉ
 
 Scène des Remparts
 
-Vannes Morbihan (56) · Bretagne
+Vannes · Morbihan (56) · Bretagne
 
 Inès Moreau
 Programmateur·rice
 Aucune date
 Option
-échange il y a 7 j
 TR
 
 THÉÂTRE · SCÈNE NATIONALE
 
 Théâtre du Rempart
 
-Dijon Côte-d’Or (21) · Bourgogne-Franche-Comté
+Dijon · Côte-d’Or (21) · Bourgogne-Franche-Comté
 
 Hugo Ménard
 Direction technique
-Prochaine date 5 déc. · Nadia Ferrant Trio
-échange il y a 58 j
+Prochaine date 5 déc. 2026
+Confirmée Salle
 VP
 
 MAIRIE / COLLECTIVITÉ
 
 Ville de Poitiers — service culture
 
-Poitiers Vienne (86) · Nouvelle-Aquitaine
+Poitiers · Vienne (86) · Nouvelle-Aquitaine
 
 Aucun contact
-1 date sans suite
-échange il y a 270 j
+Aucune date
 ```
 </details>
 
@@ -2310,14 +2301,14 @@ SALLE · SCÈNE DE MUSIQUES ACTUELLES
 
 Le Hangar Bleu
 
-Nantes Loire-Atlantique (44) · Pays de la Loire
+Nantes · Loire-Atlantique (44) · Pays de la Loire
 
 Trouvée par le contact Paul Ternier
 
 Paul Ternier
-Président·e · + 1 contact
-Prochaine date 28 nov. · Lune Ardente
-échange il y a 168 j
+Président·e · + 1
+Prochaine date 28 nov. 2026
+Confirmée Salle
 ```
 </details>
 
@@ -2340,7 +2331,6 @@ La Cale Sèche
 
 Brest · Finistère (29) · Bretagne
 
-9 rue du Port-Imaginaire, 29200 Brest
 calesche.test
 DONNÉES FICTIVES
 
@@ -2419,10 +2409,6 @@ Lieu
 Modifier
 ADRESSE
 9 rue du Port-Imaginaire, 29200 Brest
-DÉPARTEMENT
-29 Finistère
-RÉGION
-Bretagne
 
 Festivals / salles / événements
 
@@ -2450,7 +2436,6 @@ La Cale Sèche
 
 Brest · Finistère (29) · Bretagne
 
-9 rue du Port-Imaginaire, 29200 Brest
 calesche.test
 DONNÉES FICTIVES
 
