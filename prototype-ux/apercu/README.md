@@ -1,7 +1,7 @@
-# MATRICE — aperçu du prototype UX/UI (V9.3)
+# MATRICE — aperçu du prototype UX/UI (V9.3.1)
 
 Aperçu statique, lisible sans JavaScript : captures Mac (1440 × 900) et iPhone (393 × 852) de chaque écran, puis le texte affiché.
-Données fictives. Branche `ux/refonte-uxui`, commit `359dc2e`, généré le 30/11/2026 09:21:57.
+Données fictives. Branche `ux/refonte-uxui`, commit `7a5cbcb`, généré le 30/11/2026 10:09:54.
 Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code : https://github.com/Antcb/lartbo-matrice/tree/ux/refonte-uxui/prototype-ux
 
 ## Écrans
@@ -2061,7 +2061,6 @@ Niort · Deux-Sèvres (79) · Nouvelle-Aquitaine
 Inès Carrel
 Direction
 Dernière date 18/07/2026
-Intérêt
 FT
 
 FESTIVAL · ASSOCIATION
@@ -2073,7 +2072,6 @@ Auch · Gers (32) · Occitanie
 Lucie Fabre
 Production
 Prochaine date 10 juil. 2027
-Option Festival
 CS
 
 SALLE · CAFÉ CONCERT
@@ -2086,7 +2084,6 @@ Morgane Le Gall
 ★
 Programmateur·rice · + 1
 Prochaine date 3 déc. 2026
-Option Salle
 FS
 
 SCÈNE DE MUSIQUES ACTUELLES · SALLE
@@ -2097,7 +2094,6 @@ Lille · Nord (59) · Hauts-de-France
 
 Aucun contact
 Prochaine date 6 févr. 2027
-Confirmée Salle
 V
 
 SCÈNE DE MUSIQUES ACTUELLES
@@ -2120,7 +2116,6 @@ Angers · Maine-et-Loire (49) · Pays de la Loire
 Paul Ledoux
 Direction
 Aucune date
-Mail envoyé
 GK
 
 SALLE · CAFÉ CONCERT
@@ -2133,7 +2128,6 @@ Camille Rouet
 ★
 Programmateur·rice
 Dernière date 20/03/2026
-Mail envoyé
 HB
 
 SALLE · SCÈNE DE MUSIQUES ACTUELLES
@@ -2145,7 +2139,6 @@ Nantes · Loire-Atlantique (44) · Pays de la Loire
 Paul Ternier
 Président·e · + 1
 Prochaine date 28 nov. 2026
-Confirmée Salle
 M
 
 SALLE
@@ -2166,7 +2159,6 @@ Tours · Indre-et-Loire (37) · Centre-Val de Loire
 
 Aucun contact
 Prochaine date 16 janv. 2027
-Confirmée Artiste
 R
 
 SALLE · BAR / CLUB
@@ -2178,7 +2170,6 @@ Marseille · Bouches-du-Rhône (13) · Provence-Alpes-Côte d’Azur
 Sarah Benali
 Programmateur·rice
 Prochaine date 12 mars 2027
-Option Salle
 NL
 
 FESTIVAL
@@ -2200,7 +2191,6 @@ Limoges · Haute-Vienne (87) · Nouvelle-Aquitaine
 Claire Vigier
 Administration
 Prochaine date 2 avr. 2027
-Intérêt Salle
 RL
 
 FESTIVAL
@@ -2212,7 +2202,6 @@ Sète · Hérault (34) · Occitanie
 Nathan Esposito
 Direction
 Prochaine date 24 juil. 2027
-Intérêt Festival
 SP
 
 SALLE
@@ -2224,7 +2213,6 @@ Lyon · Rhône (69) · Auvergne-Rhône-Alpes
 Sophie Dariot
 Programmateur·rice
 Prochaine date 12 déc. 2026
-Intérêt Salle
 SR
 
 SALLE · MAIRIE / COLLECTIVITÉ
@@ -2236,7 +2224,6 @@ Vannes · Morbihan (56) · Bretagne
 Inès Moreau
 Programmateur·rice
 Aucune date
-Option
 TR
 
 THÉÂTRE · SCÈNE NATIONALE
@@ -2248,7 +2235,6 @@ Dijon · Côte-d’Or (21) · Bourgogne-Franche-Comté
 Hugo Ménard
 Direction technique
 Prochaine date 5 déc. 2026
-Confirmée Salle
 VP
 
 MAIRIE / COLLECTIVITÉ
@@ -2308,7 +2294,6 @@ Trouvée par le contact Paul Ternier
 Paul Ternier
 Président·e · + 1
 Prochaine date 28 nov. 2026
-Confirmée Salle
 ```
 </details>
 
