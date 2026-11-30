@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.76.2 — 30/11/2026
+- export des dates : commission inconnue → montant après commission vide (commission à 0 → net = cachet) — point 14
+
+
 ## 1.76.1 — 29/11/2026
 - export des dates : cachet et montant après commission repris de la fiche de la date (showBudget, commissionAmount) — relecture B1, point 14
 
