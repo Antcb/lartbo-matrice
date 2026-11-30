@@ -652,7 +652,7 @@ export function editProspect(id){
       if (c && !linksOfStructure(v.structure_id).some(x=>x.id===c.id)) await syncLinks('structure', v.structure_id, [...linksOfStructure(v.structure_id).map(x=>x.id), c.id]);
       if (note || c) await insert('prospect_logs', {prospect_id:row.id, date:v.last_contact||today(), kind, contact_name:c?.display_name||null, body:note||null, author:S.user.email});
       if (files.length) await uploadFiles({prospect_id: row.id}, files);
-      S.view='prospects'; S.suiviPage=row.id; S.wsTarget=undefined; S.wsFor=null;
+      S.view='prospects'; S.suiviPage=row.id; S.wsTarget=undefined; S.wsFor=null; S.lieuLarge=null;
     }
   });
 }

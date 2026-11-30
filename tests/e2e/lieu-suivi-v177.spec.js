@@ -45,10 +45,11 @@ test('Suggestions locales : seulement les salles et festivals de la structure su
   await expect(items.nth(0)).toContainText('3 rue du Lieu, Ailleurs-Ville');   // SES adresse et ville
   await expect(items.nth(1)).toContainText('Zz Fest d’Été');
   // un lieu d'une autre structure (ou une ville) tapé : rien d'extérieur, aucune recherche en ligne
+  // v1.79 (point 15) : sans correspondance, la liste propose « Rechercher un autre lieu ou une ville » (au lieu de « Aucun résultat »)
   await inp.fill('Zz Autre Festival');
-  await expect(page.locator('.ac-list')).toContainText('Aucun résultat');
+  await expect(items).toHaveCount(1); await expect(items.first()).toContainText('Rechercher un autre lieu ou une ville');
   await inp.fill('Rennes');
-  await expect(page.locator('.ac-list')).toContainText('Aucun résultat');
+  await expect(items).toHaveCount(1); await expect(items.first()).toContainText('Rechercher un autre lieu ou une ville');
   await page.keyboard.press('Escape'); await inp.blur(); await page.waitForTimeout(250);
   expect(appels.geo, 'aucune suggestion extérieure').toBe(0);
   expect(await ecritures(page), 'quitter sans choisir : rien n’est modifié').toEqual([]);

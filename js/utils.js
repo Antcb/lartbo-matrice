@@ -101,6 +101,24 @@ const plain = x => String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLower
 export const norm = x => plain(x).replace(APOS, ' ').replace(/-/g, ' ');
 /** Texte où chercher : « Lev’Roots » se trouve en tapant lev’roots, lev'roots, lev roots ou levroots */
 export const hayOf = x => { const p = plain(x); return p.replace(APOS, ' ').replace(/-/g, ' ') + ' ' + p.replace(APOS, '').replace(/-/g, ''); };
+/**
+ * Pertinence d'un NOM pour une recherche (v1.79, point 15 — demande d'Anthony du 30/11/2026) ; plus petit = plus pertinent :
+ *   0 nom identique, article initial neutralisé (« Naute » → « La Naute ») · 1 nom qui commence par ce qui est tapé
+ *   2 chaque mot tapé commence un mot du nom · 3 tout est dans le nom, au milieu d'un mot (« Communauté ») · 4 une partie seulement
+ *   5 rien dans le nom (trouvé dans un autre champ : ville, contacts…).
+ * words : mots tapés, déjà passés par norm(). Utilisée par la liste des structures et par le composant partagé de suggestions.
+ */
+const ARTICLE = /^(?:l|le|la|les) /;
+export function nameRank(name, words){
+  if (!words?.length) return 0;
+  const n = norm(name).replace(/\s+/g, ' ').trim(), q = words.join(' '), bare = x => x.replace(ARTICLE, '');
+  if (n === q || bare(n) === bare(q)) return 0;
+  if (n.startsWith(q) || bare(n).startsWith(bare(q))) return 1;
+  const ws = n.split(' ');
+  if (words.every(w => ws.some(x => x.startsWith(w)))) return 2;
+  const h = hayOf(name);
+  return words.every(w => h.includes(w)) ? 3 : words.some(w => h.includes(w)) ? 4 : 5;
+}
 
 /** Tous les mots de la recherche sont présents dans le texte */
 export const matches = (hay, q) => { const words = norm(q).split(/\s+/).filter(Boolean); if (!words.length) return true; const h = hayOf(hay); return words.every(w => h.includes(w)); };

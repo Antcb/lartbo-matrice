@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.79.0 — 30/11/2026
+- pertinence des recherches (point 15) : structures — nom identique sans article d'abord (« Naute » → « La Naute »), puis début du nom, mots du nom, milieu d'un mot, autres champs, dans la liste et les suggestions ; lieu du concert d'un suivi — « Rechercher un autre lieu ou une ville » proposé quand aucun lieu de la structure ne correspond
+
+
 ## 1.78.4 — 30/11/2026
 - fenêtres de rédaction (mail de confirmation, prospection, messagerie) : la fenêtre défile de nouveau quand le mail dépasse l'écran, « Envoyer » atteignable ; téléphone : fenêtre calée au-dessus du clavier — urgence du 30/11
 

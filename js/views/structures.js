@@ -10,7 +10,7 @@ import { archivedTag, curTab, fold, pstBadge, showEditBtn, showRowAttrs, showRow
 import { cAc, cIn, cSel } from '../ui/cells.js';
 import { EVENT_KINDS, PRICING, isOff } from '../constants.js';
 import { acInput } from '../ui/autocomplete.js';
-import { esc, eur, fmtDate, hayOf, md, norm, period, url } from '../utils.js';
+import { esc, eur, fmtDate, hayOf, md, nameRank, norm, period, url } from '../utils.js';
 import { suiviCard } from './suivi.js';
 import { lastProspectMail } from '../prospection.js';
 import { taskSection } from './todo.js';
@@ -168,11 +168,10 @@ export function viewStructures(){
     rows = rows.filter(s => s.lat!=null).map(s => { const d = distKm([near.lat,near.lng],[s.lat,s.lng]); dist.set(s.id, d); return s; })
       .filter(s => dist.get(s.id) <= near.km).sort((a,b)=>dist.get(a.id)-dist.get(b.id));
   } else {
-    // recherche : d'abord les structures dont le nom correspond (qui commence par ce qu'on tape, puis qui le contient),
-    // ensuite celles trouvées ailleurs (ville, contacts, mails…)
-    const rank = s => { if (!words.length) return 0; const n = hayOf(s.name);
-      return words.every(w => n.includes(w)) ? (n.startsWith(words[0]) ? 0 : 1) : words.some(w => n.includes(w)) ? 2 : 3; };
-    const r = new Map(rows.map(s => [s.id, rank(s)]));
+    // recherche (v1.79, point 15) : d'abord le nom identique (article initial neutralisé : « Naute » → « La Naute »), puis le nom qui
+    // commence par ce qu'on tape, les mots du nom, le mot au milieu d'un mot (« Communauté »), enfin les autres champs (ville, contacts,
+    // mails…) — nameRank, même règle que les suggestions ; tri fait AVANT la limite d'affichage (300 lignes)
+    const r = new Map(rows.map(s => [s.id, nameRank(s.name, words)]));
     rows = rows.slice().sort((a,b)=>(r.get(a.id)-r.get(b.id)) || a.name.localeCompare(b.name));
   }
   const counts = new Map(); S.db.structures.forEach(s => (s.tags||[]).forEach(t => counts.set(t, (counts.get(t)||0) + 1)));
