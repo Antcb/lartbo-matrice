@@ -40,7 +40,7 @@ async function newSuivi(structureId){
   // artiste(s) choisi(s) explicitement dans le suivi : jamais repris du filtre d'affichage (v1.56, comme la prospection v1.53)
   const row = await insert('prospects', {name:'Suivi', status:'Mailed', last_contact: today(), structure_id: structureId || null, project_ids: [], project_id: null});
   if (!row) return;
-  S.draftSuivi = row.id; S.view='prospects'; S.suiviPage=row.id; S.wsTarget=undefined; S.wsFor=null; S.wsProject=null;
+  S.draftSuivi = row.id; S.view='prospects'; S.suiviPage=row.id; S.wsTarget=undefined; S.wsFor=null; S.wsProject=null; S.lieuLarge=null;
   render(); window.scrollTo(0,0);
 }
 /** Un nouveau suivi laissé vide (sans structure ni échange) est supprimé quand on le quitte */
@@ -420,8 +420,8 @@ export const ACTIONS = {
     // structure inactive (v1.56) : nouveau suivi seulement sur choix explicite, comme la prospection
     if (st?.inactive_at && !(await confirmAsk('Structure inactive', `« ${st.name} » est marquée inactive (fermée). Créer quand même un nouveau suivi ?`, 'Continuer'))) return;
     newSuivi(t.dataset.id); },
-  openSuivi: async t => { await cleanupDraft(); S.view='prospects'; S.suiviPage=t.dataset.id; S.wsTarget=undefined; S.wsFor=null; S.wsProject=null; render(); window.scrollTo(0,0); },
-  closeSuivi: async () => { await cleanupDraft(); S.suiviPage=null; render(); },
+  openSuivi: async t => { await cleanupDraft(); S.view='prospects'; S.suiviPage=t.dataset.id; S.wsTarget=undefined; S.wsFor=null; S.wsProject=null; S.lieuLarge=null; render(); window.scrollTo(0,0); },
+  closeSuivi: async () => { await cleanupDraft(); S.suiviPage=null; S.lieuLarge=null; render(); },
   wsSetTarget: t => { S.wsTarget = t.dataset.d; render(); },
   toggleClosed: () => { S.showClosed = !S.showClosed; render(); },
   exportSuivis: t => exportSuivis(t.dataset.project),
@@ -699,6 +699,10 @@ ACTIONS['change:shows.fee_ht'] = async (t, v) => {
   if (Number(v) !== Number(old)) await afterFeeChange(t.dataset.id);
   render();
 };
+
+// « Rechercher un autre lieu ou une ville » choisi dans la liste des lieux de la structure (v1.79, point 15) : même effet que le bouton
+document.addEventListener('ac-action', e => { if (e.detail?.act !== 'lieuLarge') return;
+  const id = e.target.querySelector?.('.ac-val[data-suivi-lieu]')?.dataset.suiviLieu; if (id) ACTIONS.suiviLieuLarge({dataset: {id}}); });
 
 /** Champ du lieu d'un suivi : focus (la liste des lieux de la structure, ou la recherche élargie, s'ouvre) */
 function focusLieu(large){

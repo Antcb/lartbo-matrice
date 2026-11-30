@@ -14,7 +14,7 @@
  */
 import { byId, contactMails, eventsOfStructure, horsProspection, isInactive, linksOfContact, linksOfStructure, onlyInactive, placeOfEvent, placeOfStructure, showLabel, structName } from '../selectors.js';
 import { S } from '../state.js';
-import { esc, fmtDate, hayOf, mailAddr, mailOk, mailParts, norm } from '../utils.js';
+import { esc, fmtDate, hayOf, mailAddr, mailOk, mailParts, nameRank, norm } from '../utils.js';
 import { searchPlaces } from '../geo.js';
 
 const LIMIT = 12;
@@ -27,8 +27,7 @@ function rank(rows, q, text, limit=LIMIT){
   const out = [];
   for (const r of rows){
     const h = hayOf(text(r)); if (!words.every(w => h.includes(w))) continue;
-    const name = norm(text(r).split(' — ')[0]);
-    out.push([name.startsWith(words[0]) ? 0 : name.includes(' '+words[0]) ? 1 : 2, r]);
+    out.push([nameRank(text(r).split(' — ')[0], words), r]);   // v1.79 (point 15) : nom identique sans article d'abord, même règle que la liste des structures
     if (out.length > 3000) break;
   }
   return out.sort((a,b)=>a[0]-b[0]).slice(0, limit).map(x=>x[1]);
@@ -104,7 +103,10 @@ export const SOURCES = {
   // « Rechercher un autre lieu ou une ville » (salles / festivals connus, villes, adresses : recherche existante) ; un nom tapé ne
   // compte que s'il est choisi (« Garder … comme nom du lieu »). noTyped : quitter le champ sans choisir ne modifie rien.
   lieuxStructure: { noTyped: true, label: () => '', empty: box => structurePlaces(box?.dataset.structure, ''),
-    search: (q, box) => structurePlaces(box?.dataset.structure, q === box?.querySelector('.ac-input')?.defaultValue.trim() ? '' : q) },
+    // aucun lieu de la structure ne correspond (v1.79, point 15) : « Rechercher un autre lieu ou une ville » proposé dans la liste ; la
+    // recherche élargie ne démarre qu'à ce choix (act : events.js), le lieu enregistré ne change pas
+    search: (q, box) => { const items = structurePlaces(box?.dataset.structure, q === box?.querySelector('.ac-input')?.defaultValue.trim() ? '' : q);
+      return items.length ? items : [{act: 'lieuLarge', more: true, label: 'Rechercher un autre lieu ou une ville', hint: `aucune salle ni aucun festival de la structure ne correspond à « ${q} »`}]; } },
   lieuxLarge: { async: true, mixed: true, noTyped: true, label: () => '', local: q => knownPlaces(q),
     search: async q => { const [villes, adr] = await Promise.all([searchPlaces(q, {cities: true}), searchPlaces(q)]);
       const vu = new Set();
@@ -234,6 +236,8 @@ async function update(input){
 async function choose(i){
   if (!OPEN) return;
   const {box, input, items} = OPEN; const it = items[i]; if (!it) return;
+  // action proposée dans la liste (v1.79 : « Rechercher un autre lieu ou une ville ») : rien n'est choisi, le texte d'origine revient
+  if (it.act){ close(); input.value = input.defaultValue; box.dispatchEvent(new CustomEvent('ac-action', {bubbles: true, detail: it})); return; }
   if (it.more){ box._showInactive = true; return update(input); }   // la liste reste ouverte, inactives comprises (signalées)
   close();
   let chosen = it;
