@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.78.4 — 30/11/2026
+- fenêtres de rédaction (mail de confirmation, prospection, messagerie) : la fenêtre défile de nouveau quand le mail dépasse l'écran, « Envoyer » atteignable ; téléphone : fenêtre calée au-dessus du clavier — urgence du 30/11
+
+
 ## 1.78.3 — 30/11/2026
 - liens à vérifier : aperçu reconnu aussi par le chemin du fichier ; téléchargement sans aperçu ouvert hors de l'onglet de MATRICE — relecture, point 09
 
