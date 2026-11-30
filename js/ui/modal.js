@@ -17,6 +17,21 @@ import { projPicker } from './projpicker.js';
 import { trackModal } from './history.js';
 import { modalSaved, watchModal } from './drafts.js';
 
+/* Téléphone, clavier ouvert (v1.78.4, urgence 30/11) : sur iPhone, le clavier recouvre le bas de l'écran sans réduire la page ; la fenêtre
+ * de mail ouverte est alors calée sur la partie visible (au-dessus du clavier) pour qu'on puisse faire défiler tout le mail et atteindre
+ * « Envoyer ». Rien ne change sans clavier ni sur ordinateur (variables lues seulement par la règle téléphone de css/styles.css). */
+// Seule la taille réelle de la partie visible compte (jamais le champ actif) : la fenêtre ne bouge pas au moment où l'on touche un bouton ;
+// zoom à deux doigts exclu (échelle ≠ 1).
+const VV = window.visualViewport;
+function fitMailToKeyboard(){
+  document.querySelectorAll('dialog.mail').forEach(d => {
+    const kb = d.open && VV && Math.abs(VV.scale - 1) < 0.01 && innerHeight - VV.height > 80;
+    if (kb){ d.style.setProperty('--vvh', Math.round(VV.height) + 'px'); d.style.setProperty('--vvt', Math.round(VV.offsetTop) + 'px'); }
+    else { d.style.removeProperty('--vvh'); d.style.removeProperty('--vvt'); }
+  });
+}
+if (VV){ VV.addEventListener('resize', fitMailToKeyboard); VV.addEventListener('scroll', fitMailToKeyboard); }
+
 export function field(f, v){
   const id = 'fld-'+f.k, cls = 'field'+(f.full?' full':'')+(f.type==='checkbox'?' check':'')+(f.cls?' '+f.cls:'');
   if (f.type==='html') return `<div class="${cls}">${f.label?`<label>${f.label}</label>`:''}${f.html}</div>`;
@@ -78,6 +93,7 @@ export function openModal({title, fields, values={}, onSave, onDelete, deleteAsk
   const wasOpen = dlg.open;
   dlg.showModal();
   if (!wasOpen) trackModal(dlg);
+  fitMailToKeyboard();   // fenêtre de mail ouverte clavier déjà sorti (v1.78.4)
   // brouillon de la fenêtre : la saisie non enregistrée est gardée et revient à la réouverture
   watchModal(dlg, 'modal.' + level + '.' + title + '.' + (values.id || 'new'));
   autosizeAll(dlg);
