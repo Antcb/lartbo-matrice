@@ -57,8 +57,11 @@ test('Structures : « Naute » → « La Naute » en tête, classement avant la 
   expectClean(ctx);
 });
 
-test('Composant partagé (champ « Structure » d’un suivi) : « Naute » → « La Naute » en premier', async ({ page }) => {
+test('Composant partagé (champ « Structure » d’un suivi) : « Naute » → « La Naute » en premier, même au-delà de 3 000 correspondances', async ({ page }) => {
   const ctx = await openApp(page);
+  // 3 000 correspondances placées AVANT La Naute dans les données : le classement doit se faire avant toute limite
+  await page.evaluate(async () => { const { S, touch } = await import('./js/state.js');
+    for (let i = 0; i < 3000; i++){ const r = { id: `cx-${i}`, name: `Communauté Fictive Bis ${i}`, city: 'Bourg' }; window.__DB.structures.push({ ...r }); S.db.structures.push(r); } touch('structures'); });
   await charger(page);
   await page.evaluate(async () => (await import('./js/actions.js')).ACTIONS.openSuivi({ dataset: { id: 'pr-1' } }));
   const inp = page.locator('.ws-who .ac[data-ac=structures] .ac-input');

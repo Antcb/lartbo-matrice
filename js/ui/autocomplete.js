@@ -28,8 +28,7 @@ function rank(rows, q, text, limit=LIMIT){
   for (const r of rows){
     const h = hayOf(text(r)); if (!words.every(w => h.includes(w))) continue;
     out.push([nameRank(text(r).split(' — ')[0], words), r]);   // v1.79 (point 15) : nom identique sans article d'abord, même règle que la liste des structures
-    if (out.length > 3000) break;
-  }
+  }   // toutes les correspondances sont classées AVANT la limite (plus d'arrêt à 3 000 : une saisie courte écartait des noms pertinents)
   return out.sort((a,b)=>a[0]-b[0]).slice(0, limit).map(x=>x[1]);
 }
 
