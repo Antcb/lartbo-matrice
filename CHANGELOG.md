@@ -5,6 +5,14 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.78.1 — 30/11/2026
+- liens à vérifier : documentation et contrôle de version
+
+
+## 1.78.0 — 30/11/2026
+- vérification des liens avant l'envoi : liens des aperçus de mails et de documents ouvrables dans un nouvel onglet, pièces jointes ouvrables, brouillon intact — point 09
+
+
 ## 1.77.2 — 30/11/2026
 - lieu du suivi : « Le concert a lieu à cette adresse » non proposé quand le département de la date diffère de celui de la structure — point 12
 

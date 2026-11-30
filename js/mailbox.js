@@ -19,6 +19,7 @@ import { openModal } from './ui/modal.js';
 import { recipientsField, syncChips } from './ui/recipients.js';
 import { rtStyle, rtToolbar, wrapMail } from './ui/richtext.js';
 import { getDraft, setDraft, clearDraft } from './ui/drafts.js';
+import { attOpenBtn, linksListHTML, linksPanel, openAttachment } from './ui/links.js';
 import { addDays, esc, fmtDate, fmtTime, toast, today, workDay } from './utils.js';
 
 export const MAILBOX_ADDR = () => String(setting('prospect_from') || 'anthony@lartboristerie.com').toLowerCase();
@@ -137,7 +138,7 @@ async function readStoredEml(f){
   const lines = [v.fromLine && `De : ${v.fromLine}`, v.toLine && `À : ${v.toLine}`, v.ccLine && `Copie : ${v.ccLine}`,
     v.at && `Date : ${fmtDate(v.at)} ${fmtTime(v.at)}`, v.files.length && `Pièces jointes : ${v.files.join(', ')}`].filter(Boolean);
   const pick = await readMail({title: v.subject || f.name, lines,
-    frame: v.html ? mailFrame(v.html, `Mail ${v.subject || f.name}`) : '<p class="muted">Ce mail ne contient aucun texte lisible.</p>',
+    frame: (v.html ? mailFrame(v.html, `Mail ${v.subject || f.name}`) : '<p class="muted">Ce mail ne contient aucun texte lisible.</p>') + (v.html ? linksListHTML(v.html) : ''),   // (v1.78) liens à vérifier
     actions: [{value: 'eml', label: 'Télécharger le .eml', plain: true}]});
   if (pick === 'eml') openStored(f.path);
   return '';
@@ -315,6 +316,7 @@ export async function compose(mode, row = null, msg = null){
     </div>
     <p class="help">Insérer un modèle ajoute son texte à l’endroit du curseur, après un texte sélectionné (sinon en haut du texte) : rien de ce qui est déjà écrit, ni les destinataires, ni les pièces jointes ne sont remplacés. Balises vides : surlignées « à compléter ».</p>
     ${rtToolbar('mc-body')}<div class="mail-preview" id="mc-body" contenteditable="true" style="${rtStyle()}" aria-label="Texte du mail">${saved.html ?? (sig ? '<br><br>' + sig : '')}</div>
+    ${linksPanel('mc-body')}
     <div class="ml-att"><b class="fiche-lbl">Pièces jointes</b> <span id="mc-files"></span>
       <button type="button" class="btn sm" id="mc-docs">Ajouter depuis un projet/spectacle</button>
       <label class="btn sm file-btn">Ajouter un fichier<input type="file" class="file-input" multiple id="mc-up"></label></div>
@@ -326,7 +328,7 @@ export async function compose(mode, row = null, msg = null){
   const keep = () => { setDraft(key, {...current(), files, draft_id: draftId}); };
   const sizes = () => [...files.filter(f => f.on).map(f => f.size), ...($('#mc-keep')?.checked ? keepFwd.map(f => f.size) : [])];
   const totalMb = () => encodedSize(sizes(), $('#mc-body').innerHTML.length + (base?.html?.length || 0)) / 1048576;
-  const drawFiles = () => { $('#mc-files').innerHTML = files.length ? attSizeHTML(files) + ' ' + files.map((f, i) => `<label class="att-chip"><input type="checkbox" data-att="${i}" ${f.on ? 'checked' : ''}> 📎 ${esc(f.name)} <span class="muted">${fmtSize(f.size) || 'taille inconnue'}</span></label>`).join('') : '<span class="muted">aucune</span>'; keep(); };
+  const drawFiles = () => { $('#mc-files').innerHTML = files.length ? attSizeHTML(files) + ' ' + files.map((f, i) => `<span class="att-chip"><label><input type="checkbox" data-att="${i}" ${f.on ? 'checked' : ''}> 📎 ${esc(f.name)} <span class="muted">${fmtSize(f.size) || 'taille inconnue'}</span></label>${attOpenBtn(i)}</span>`).join('') : '<span class="muted">aucune</span>'; keep(); };
   const done = openModal({title: `${title}${row?.subject ? ' · ' + row.subject : ''}`, fields: [], extra, mail: true, wide: true, saveLabel: 'Envoyer', footExtra: '<button type="button" class="btn" id="mc-draft">Enregistrer en brouillon</button>',
     onSave: async () => {
       const m = current(), send = !wantDraft; wantDraft = false;
@@ -403,6 +405,8 @@ export async function compose(mode, row = null, msg = null){
     }
   };
   $('#mc-files').addEventListener('change', e => { const i = e.target.dataset.att; if (i != null){ files[i].on = e.target.checked; drawFiles(); } });
+  // (v1.78, point 09) pièce ouverte pour vérification (nouvel onglet), sans envoi
+  $('#mc-files').addEventListener('click', e => { const b = e.target.closest('[data-att-open]'); if (b){ e.preventDefault(); openAttachment(files[Number(b.dataset.attOpen)]); } });
   $('#mc-up').addEventListener('change', async e => {
     for (const f of e.target.files){
       const path = `mails/messagerie/${Date.now()}_${f.name.replace(/[^\w.\-]+/g, '_')}`;

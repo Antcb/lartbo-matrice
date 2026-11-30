@@ -221,6 +221,7 @@ Ordre des classes : `btn [sm] [variante]` (ex. `btn sm primary`). Interdit : red
 | Zone de fichiers | `dropZone(owner)` + `fileRow(f)` | `js/ui/bits.js` |
 | Message court | `toast(msg, err, action)` | `js/utils.js` |
 | Zone de texte qui grandit | `autosize()` / `autosizeAll()` | `js/ui/modal.js` |
+| Liens à vérifier (v1.78, point 09) | `linksPanel(idAperçu)` sous un aperçu de mail modifiable (tenu à jour) ; `linksListHTML(html)` sous un document affiché ; `attOpenBtn(i)` + `openAttachment(f)` pour ouvrir une pièce jointe ; liens web en nouvel onglet, `mailto:` / `tel:` par le système, jamais d'envoi (classes `.links-check`, `.links-list`) | `js/ui/links.js` |
 Pages publiques : `ui/dropfiles.js`, `ui/filepick.js`, `ui/autogrow.js` [EN PLACE]. [CORRECTION] elles n'utilisent ni `dateInput`, ni `numfield`, ni `toast` (copies locales `note()`), ni `field()`.
 
 Menus et listes flottantes [NOUVELLE] : style unique = fond `--panel`, bordure `--line`, rayon `--r-lg` (menus) ou `--r` (suggestions), ombre `--shadow-pop`, élément actif `--brand-tint`. [CORRECTION] `.tag-dd-list` et `.rt-pop` dérogent.

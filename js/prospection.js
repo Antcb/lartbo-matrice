@@ -20,6 +20,7 @@ import { recipientsField, syncChips } from './ui/recipients.js';
 import { dateInput } from './ui/datefield.js';
 import { openModal } from './ui/modal.js';
 import { rtStyle, rtToolbar, wrapMail } from './ui/richtext.js';
+import { attOpenBtn, keepFiles, linksPanel, openAttachment, restoredFiles } from './ui/links.js';
 import { esc, firstName, fmtDate, runAct, toast, today, workDay, dayOf, addDays } from './utils.js';
 import { taskDelay } from './reminders.js';
 
@@ -126,7 +127,8 @@ export async function openProspection(structureId, {prospectId=null}={}){
       <label>Date proposée</label><span class="pr-date">${dateInput('', 'id="pr-date"')}<small class="muted">facultatif : crée la date en « Intérêt » pour chaque artiste</small></span>`}
     </div>
     ${rtToolbar('pr-body')}<div class="mail-preview" id="pr-body" contenteditable="true" style="${rtStyle()}" aria-label="Texte du mail (modifiable)"></div>
-    <div class="ml-att"><b class="fiche-lbl">Pièces jointes</b> <span id="pr-files"></span>
+    ${linksPanel('pr-body')}
+    <div class="ml-att"><b class="fiche-lbl">Pièces jointes</b> <span id="pr-files"></span><input type="hidden" class="draft-val" id="pr-files-draft">
       <label class="btn sm file-btn">Ajouter un fichier<input type="file" class="file-input" multiple id="pr-up"></label></div>
     <p class="help">Envoyé depuis <b id="pr-from-addr">${esc(fromAddr())}</b>. « Enregistrer en brouillon » le met dans les brouillons Gmail ; « Envoyer maintenant » l’envoie tout de suite.
       Dans les deux cas : ${relance ? `le journal du suivi est complété (avec les dates des relances précédentes) et ${!relanceOn() ? 'aucune tâche de relance n’est créée (désactivée dans Réglages › Délais et automatismes).' : (p.relances || 0) + 1 >= mailRelances() ? 'comme c’est la ' + mailRelances() + 'e relance par mail, la tâche suivante est une relance par téléphone.' : `une nouvelle tâche de relance est créée à J+${relanceDays()}.`}` : `un suivi est créé (Mailed) avec le mail dans le journal, la date proposée en « Intérêt »${relanceOn() ? `, et une tâche Booking de relance à J+${relanceDays()}` : ' ; aucune tâche de relance (désactivée dans Réglages › Délais et automatismes)'}.`}</p>
@@ -161,7 +163,9 @@ export async function openProspection(structureId, {prospectId=null}={}){
     }});
   const $ = sel => document.querySelector('#modal ' + sel);
   const current = () => ({to: $('#pr-to').value.trim(), cc: $('#pr-cc').value.trim(), subject: $('#pr-subj')?.value.trim() || '', html: wrapMail($('#pr-body').innerHTML), date: $('#pr-date')?.value || null});
-  const drawFiles = () => { $('#pr-files').innerHTML = files.length ? attSizeHTML(files) + ' ' + files.map((f, i) => `<label class="att-chip"><input type="checkbox" data-att="${i}" ${f.on ? 'checked' : ''}> ${f.path ? '📎' : '🔗'} ${esc(f.name || 'Fichier Drive')}</label>`).join('') : '<span class="muted">aucune</span>'; };
+  // (v1.78, point 09) chaque pièce s'ouvre pour vérification (nouvel onglet) ; la liste est gardée dans le brouillon de la fenêtre
+  const drawFiles = () => { $('#pr-files').innerHTML = files.length ? attSizeHTML(files) + ' ' + files.map((f, i) => `<span class="att-chip"><label><input type="checkbox" data-att="${i}" ${f.on ? 'checked' : ''}> ${f.path ? '📎' : '🔗'} ${esc(f.name || 'Fichier Drive')}</label>${attOpenBtn(i)}</span>`).join('') : '<span class="muted">aucune</span>';
+    keepFiles($('#pr-files-draft'), files); };
   const drawTpls = () => {
     const list = tplsFor(), cur = $('#pr-tpl').value;
     const grp = {0: 'Artistes cochés', 1: 'Tous les artistes', 2: 'Autres artistes'};
@@ -223,6 +227,8 @@ export async function openProspection(structureId, {prospectId=null}={}){
     // la signature suit l'expéditeur, sans toucher au texte déjà retouché
     const body = $('#pr-body'); if (before && body.innerHTML.endsWith(before)) body.innerHTML = body.innerHTML.slice(0, -before.length) + signatureOf(sender); else if (!dirty) draw(true); };
   $('#pr-files').addEventListener('change', e => { const i = e.target.dataset.att; if (i != null){ files[i].on = e.target.checked; drawFiles(); } });
+  $('#pr-files').addEventListener('click', e => { const b = e.target.closest('[data-att-open]'); if (b){ e.preventDefault(); openAttachment(files[Number(b.dataset.attOpen)]); } });
+  $('#pr-files-draft').addEventListener('draft-set', () => { const f = restoredFiles($('#pr-files-draft')); if (f){ files = f; drawFiles(); } });
   $('#pr-up').addEventListener('change', async e => {
     for (const f of e.target.files){
       const path = `mails/prospection/${st.id}/${Date.now()}_${f.name.replace(/[^\w.\-]+/g, '_')}`;

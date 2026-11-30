@@ -63,7 +63,7 @@ for (const [w, h] of [[375, 667], [390, 844], [430, 932]]) {
       const body = page.locator('#modal .modal-body');
       expect(await body.evaluate(e => getComputedStyle(e).overflowY)).toBe('auto');
       await body.evaluate(e => { e.scrollTop = e.scrollHeight; });
-      await expect(page.locator('#modal .help')).toBeInViewport();
+      await expect(page.locator('#modal .mail-wrap > .help').last()).toBeInViewport();
       // 8. « Envoyer maintenant » et « Brouillon » toujours dans l'écran, au doigt
       for (const sel of ['#modal button[type=submit]', '#pr-draft', '#modal .modal-foot [data-act=closeModal]']) {
         const b = await page.locator(sel).boundingBox(); expect(inView(b, w, h), sel).toBe(true); expect(b.height).toBeGreaterThanOrEqual(40);

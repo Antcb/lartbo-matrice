@@ -678,6 +678,14 @@ dialog.mail .mail-to.rcpt-who small{align-self:auto}
 .legend-chip.off .badge{text-decoration:line-through}
 .ml-att{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:8px;font-size:13px}
 .att-chip{display:inline-flex;gap:5px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:2px 10px 2px 6px;background:var(--soft)}
+/* (v1.78, point 09) liens à vérifier sous un aperçu de mail ou de document : chaque lien s'ouvre (nouvel onglet), aucun envoi */
+.links-panel,.links-check{margin-top:var(--sp-1)}
+.links-list{list-style:none;margin:var(--sp-1) 0 0;padding:0;display:flex;flex-direction:column;gap:var(--sp-1)}
+.links-list li{display:flex;gap:var(--sp-2);align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:var(--r-sm);padding:var(--sp-1) var(--sp-2);background:var(--soft);font-size:13px}
+.links-list .link-info{min-width:0;display:flex;flex-direction:column}
+.links-list .link-url{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.links-list .btn{flex:none}
+.att-chip label{display:inline-flex;gap:5px;align-items:center}
 .drop-over{outline:2px dashed var(--brand-2);outline-offset:4px;border-radius:var(--r);background:var(--brand-tint)}
 
 /* v1.16 */
