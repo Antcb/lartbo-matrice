@@ -164,7 +164,7 @@ export async function openProspection(structureId, {prospectId=null}={}){
   const $ = sel => document.querySelector('#modal ' + sel);
   const current = () => ({to: $('#pr-to').value.trim(), cc: $('#pr-cc').value.trim(), subject: $('#pr-subj')?.value.trim() || '', html: wrapMail($('#pr-body').innerHTML), date: $('#pr-date')?.value || null});
   // (v1.78, point 09) chaque pièce s'ouvre pour vérification (nouvel onglet) ; la liste est gardée dans le brouillon de la fenêtre
-  const drawFiles = () => { $('#pr-files').innerHTML = files.length ? attSizeHTML(files) + ' ' + files.map((f, i) => `<span class="att-chip"><label><input type="checkbox" data-att="${i}" ${f.on ? 'checked' : ''}> ${f.path ? '📎' : '🔗'} ${esc(f.name || 'Fichier Drive')}</label>${attOpenBtn(i)}</span>`).join('') : '<span class="muted">aucune</span>';
+  const drawFiles = () => { $('#pr-files').innerHTML = files.length ? attSizeHTML(files) + ' ' + files.map((f, i) => `<span class="att-chip"><label><input type="checkbox" data-att="${i}" ${f.on ? 'checked' : ''}> ${f.path ? '📎' : '🔗'} ${esc(f.name || 'Fichier Drive')}</label>${attOpenBtn(i, f)}</span>`).join('') : '<span class="muted">aucune</span>';
     keepFiles($('#pr-files-draft'), files); };
   const drawTpls = () => {
     const list = tplsFor(), cur = $('#pr-tpl').value;
