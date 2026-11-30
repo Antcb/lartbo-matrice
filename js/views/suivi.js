@@ -281,7 +281,9 @@ function sidePanel(p, st, proj, linked){
   const inRadius = here ? shows.filter(s => s.date >= now && s.date <= until && !around.includes(s) && showCoords(s) && distKm(here, showCoords(s)) <= R) : [];
   const shown = target ? [...around, ...inRadius] : shows.filter(s => s.date >= now && s.date <= until);
   const pts = shown.map(s => { const c = showCoords(s); return c && {lat:c[0], lng:c[1], color:stColor(s.status), big:(s.status||'').startsWith('Confirmée'), showId:s.id, from: here,
-    label:`<b>${esc(s.venue)}</b><br>${fmtDate(s.date)} — ${esc(s.city||'')}<br>${esc(s.status)}${showPlaceNote(s) ? `<br><span class="warn-txt">${esc(showPlaceNote(s))}</span>` : ''}`}; }).filter(Boolean);
+    // v1.77 (point 12) : « Lieu à confirmer » cliquable aussi dans la bulle de la carte du suivi
+    label:`<b>${esc(s.venue)}</b><br>${fmtDate(s.date)} — ${esc(s.city||'')}<br>${esc(s.status)}${showPlace(s).state === 'inherited' ? '<br>' + lieuAConfirmerBtn(s)
+      : showPlaceNote(s) ? `<br><span class="warn-txt">${esc(showPlaceNote(s))}</span>` : ''}`}; }).filter(Boolean);
   if (here) pts.push({lat:here[0], lng:here[1], color:'#FFFFFF', ring:true, big:true, label:`<b>${esc(pl?.venue || pl?.address || st?.name || '')}</b>${pl && st ? `<br>${esc(st.name)}` : ''}<br>Date en négociation${target?' : '+fmtDate(target):''}`});
   setMapData({points: pts, key:`ws|${p.id}|${proj}|${target}|${R}`, circle: here && target ? {center: here, km: R} : null,
     fitTo: here ? [here, ...pts.map(x=>[x.lat,x.lng])] : null, zoom:7});

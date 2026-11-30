@@ -709,14 +709,14 @@ function focusLieu(large){
  * « Lieu à confirmer » d'une date (v1.77, point 12 — demande d'Anthony du 30/11/2026) : la carte place la date à la localisation de sa
  * structure faute de lieu confirmé (showPlace « inherited »). Deux actions : « Le concert a lieu à cette adresse » (case « Utiliser
  * l'adresse de la structure comme lieu de représentation », coordonnées de la structure si la date n'en a pas) — proposée seulement
- * si la date n'a ni adresse propre ni autre ville ; « Choisir le lieu du concert » (fenêtre de la date, champ du lieu).
+ * si la date n'a ni adresse, ni code postal, ni autre ville propres ; « Choisir le lieu du concert » (fenêtre de la date, champ du lieu).
  */
 async function lieuAConfirmer(id){
   const s = byId('shows', id), st = byId('structures', s?.structure_id); if (!s || !st) return;
   const lieuSt = [st.address, [st.postal_code, st.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') || st.name;
-  const possible = !s.address && (!s.city || norm(s.city) === norm(st.city || ''));
+  const possible = !s.address && !s.postal_code && (!s.city || norm(s.city) === norm(st.city || ''));   // relecture v1.77 : ni adresse, ni code postal, ni autre ville propres
   const v = await ask({title: 'Lieu à confirmer', text: `La carte place provisoirement cette date (${s.venue || '—'}, ${fmtDate(s.date) || 'sans date'}) à la localisation de sa structure, ${st.name} : ${lieuSt}. Le lieu du concert n’est pas encore confirmé.
-${possible ? `« Le concert a lieu à cette adresse » : l’adresse de ${st.name} devient le lieu de la date (fiche, contrat, mails, carte).` : `La date indique une autre adresse ou une autre ville (${[s.address, s.city].filter(Boolean).join(', ')}) : l’adresse de la structure ne peut pas être confirmée telle quelle.`}
+${possible ? `« Le concert a lieu à cette adresse » : l’adresse de ${st.name} devient le lieu de la date (fiche, contrat, mails, carte).` : `La date indique sa propre adresse, son code postal ou une autre ville (${[s.address, s.postal_code, s.city].filter(Boolean).join(', ')}) : l’adresse de la structure ne peut pas être confirmée telle quelle.`}
 « Choisir le lieu du concert » : ouvre la date pour sélectionner une autre salle ou préciser sa localisation.`,
     actions: [...(possible ? [{value: 'structure', label: 'Le concert a lieu à cette adresse'}] : []), {value: 'choisir', label: 'Choisir le lieu du concert', plain: possible}]});
   if (v === 'structure'){

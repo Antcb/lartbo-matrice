@@ -122,6 +122,16 @@ test('« Lieu à confirmer » d’une date liée : explication, puis les deux so
   // sh-2 (Salle Exemple, sans coordonnées) : lieu à confirmer, cliquable ; sh-propre (son lieu) : aucun message
   const ligne2 = page.locator('.plan-row[data-id="sh-2"]');
   await expect(page.locator('.plan-row[data-id="sh-propre"] [data-act=lieuAConfirmer]')).toHaveCount(0);
+  // bulle de la carte du suivi : « Lieu à confirmer » cliquable aussi
+  expect(await page.evaluate(async () => { const { S } = await import('./js/state.js'); S.wsTarget = S.db.shows.find(s => s.id === 'sh-2').date; (await import('./js/app.js')).render();
+    return S.mapData.points.find(p => p.showId === 'sh-2')?.label || ''; })).toContain('data-act="lieuAConfirmer"');
+  // date avec seulement un code postal propre : l'adresse de la structure ne peut pas être confirmée telle quelle
+  await page.evaluate(async () => { const { S, touch } = await import('./js/state.js'); S.db.shows.find(s => s.id === 'sh-2').postal_code = '75011'; touch('shows'); (await import('./js/app.js')).render(); });
+  await ligne2.locator('[data-act=lieuAConfirmer]').click();
+  await expect(page.locator('dialog.ask')).toContainText('ne peut pas être confirmée telle quelle');
+  await expect(page.locator('dialog.ask').getByRole('button', { name: 'Le concert a lieu à cette adresse' })).toHaveCount(0);
+  await page.locator('dialog.ask').getByRole('button', { name: 'Annuler' }).click();
+  await page.evaluate(async () => { const { S, touch } = await import('./js/state.js'); S.db.shows.find(s => s.id === 'sh-2').postal_code = null; touch('shows'); (await import('./js/app.js')).render(); });
   await ligne2.locator('[data-act=lieuAConfirmer]').click();
   const dlg = page.locator('dialog.ask');
   await expect(dlg).toContainText('La carte place provisoirement cette date');
