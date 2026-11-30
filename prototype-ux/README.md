@@ -1,4 +1,4 @@
-# MATRICE — prototype UX/UI V9.3 « Booking, Suivi et Structures »
+# MATRICE — prototype UX/UI V9.3.1 « Booking, Suivi et Structures »
 
 Branche `ux/refonte-uxui`, créée depuis `main` au commit `ee1f806` (v1.68.3, 26/11/2026). `main` inchangée depuis.
 Référentiel graphique sur cette branche : **cahier des charges UX/UI v1.0** (arbitrage A2). `DESIGN_SYSTEM.md` reste celui de `main`.
@@ -21,6 +21,9 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Aucune connexion : ni Supabase, ni Google, ni Pennylane, ni Brevo. Aucun appel réseau.
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
+
+## V9.3.1 (30/11/2026) — cartes Structures sobres (site public et artefact non mis à jour)
+- Cartes de la liste Structures : type, nom et ville, contact (avec mail et téléphone), puis une ligne discrète (prochaine date à venir, sinon dernière date passée, sinon « Aucune date »). Plus aucun statut coloré (date ou suivi) sur les cartes. Types conservés. Captures : `captures/v9-3-1-cartes-avant-apres/`.
 
 ## V9.3 (30/11/2026) — Structures allégées, Suivi rythmé, Accueil recomposé (site public non mis à jour)
 - Cartes Structures : nom et ville d'abord, contact ensuite (raccourcis mail/téléphone conservés), une seule information de date (prochaine date à venir avec son statut, sinon dernière date passée) ; statut du suivi seulement sans date à venir ; ancienneté retirée de la carte. Types conservés.

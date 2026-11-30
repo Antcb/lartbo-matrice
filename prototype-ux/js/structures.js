@@ -114,15 +114,15 @@
     return a.length ? `<div class="bk-active" aria-label="Filtres actifs">${a.map(([k, l]) => `<button class="fchip" type="button" data-act="stcUnset" data-k="${esc(k)}" aria-label="Retirer le filtre ${esc(l)}">${esc(l)}${icon('x', 'sm')}</button>`).join('')}
       <button class="btn ghost sm" type="button" data-act="stcReset">Réinitialiser les filtres</button></div>` : ''; };
   // V9.2 : fiche de lieu dans la liste — identité, localisation, contact principal, relation (dates, échanges, suivis)
-  // V9.3 : carte allégée — 1) nom et ville, 2) contact, 3) une seule information de date (prochaine date à venir, sinon dernière date passée)
-  // avec son statut ; sans date à venir, statut du suivi ouvert s'il y en a un. Règle du contact affiché inchangée (voir principal()).
+  // V9.3.1 : carte sobre — 1) type, 2) nom et ville, 3) contact (règle inchangée, voir principal()) avec mail et téléphone,
+  // 4) une ligne discrète : prochaine date à venir, sinon dernière date passée, sinon « Aucune date ». Aucun statut coloré.
   function sCard(s, r){
     const { esc, icon } = X(), pc = principal(s), n = linksOfStructure(s.id).length, v = r.via.get(s.id), rel = relation(s);
     const role = pc ? (linkRole(pc.id, s.id) || refRoles(pc)) : '', star = pc && (pc.roles || []).includes('★');
     const last = rel.shows.filter(x => x.date < TODAY && !BK().isOff(x.status)).sort((a, b) => b.date.localeCompare(a.date))[0];
-    const date = rel.next ? `<span class="stc-cf-d is-next">${icon('calendar-days', 'sm')}<span>Prochaine date <b>${esc(BK().fmtMed(rel.next.date))} ${rel.next.date.slice(0, 4)}</b></span></span><span class="stc-bst" data-sg="${BK().stage(rel.next.status)}">${esc(rel.next.status)}</span>`
-      : last ? `<span class="stc-cf-d">${icon('calendar-days', 'sm')}<span>Dernière date ${esc(fmtD(last.date))}</span></span>` : `<span class="stc-cf-d">${icon('calendar-days', 'sm')}<span>Aucune date</span></span>`;
-    const suivi = !rel.next && rel.open.length ? rel.open.map(p => SVM().stPill(p.status)).join('') : '';
+    // V9.3.1 : une seule ligne discrète, sans statut, artiste ni ancienneté
+    const d = rel.next ? `Prochaine date ${esc(BK().fmtMed(rel.next.date))} ${rel.next.date.slice(0, 4)}` : last ? `Dernière date ${esc(fmtD(last.date))}` : 'Aucune date';
+    const date = `<span class="stc-cf-d">${icon('calendar-days', 'sm')}<span>${d}</span></span>`;
     return `<article class="stc-card ${isInactive(s) ? 'is-off' : ''}" data-stid="${s.id}">
       <header class="stc-card-h">${mono(s)}<div class="stc-card-t"><p class="stc-kind">${esc(s.tags.join(' · ') || 'Type non renseigné')}</p>
         <h3><button class="stc-card-a" type="button" data-act="stcOpen" data-id="${s.id}" aria-label="${esc(`${s.name}, ${s.city || 'ville non renseignée'}${isInactive(s) ? ', inactive' : ''}. Ouvrir la fiche`)}">${esc(s.name)}</button></h3>
@@ -130,7 +130,7 @@
         ${isInactive(s) ? '<span class="tag stc-off">Inactive</span>' : ST.near ? `<span class="stc-km">${Math.round(r.dist.get(s.id))} km</span>` : ''}</header>
       ${v ? `<p class="stc-via">${icon('contact', 'sm')}Trouvée par le contact ${esc(v.display_name)}</p>` : ''}
       <div class="stc-card-c">${pc ? `<span class="stc-pc"><span class="stc-pcn"><b>${esc(pc.display_name)}</b>${star ? '<span class="star" title="Contact principal" aria-label="contact principal">★</span>' : ''}</span><span class="muted">${esc(role || 'Fonction non renseignée')}${n > 1 ? ` · + ${n - 1}` : ''}</span></span><span class="stc-cl">${contactLinks(pc, true)}</span>` : '<span class="muted">Aucun contact</span>'}</div>
-      <footer class="stc-card-f">${date}${suivi}</footer></article>`;
+      <footer class="stc-card-f">${date}</footer></article>`;
   }
   function listPage(){
     if (ST.view == null) ST.view = X().P.stView === 'table' ? 'table' : 'cards';   // préférence enregistrée (Fiches par défaut)
