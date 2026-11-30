@@ -36,9 +36,13 @@ const etat = page => page.evaluate(() => { const q = s => document.querySelector
 /** Clic qui doit ouvrir url dans un NOUVEL onglet : la requête part d'une autre page que MATRICE (les services extérieurs sont neutralisés
  *  par les tests : l'onglet reste vide, mais l'adresse demandée est vérifiée) ; l'onglet est refermé ensuite */
 async function ouvre(context, page, clic, url){
+  // les adresses fictives répondent une page simple (au lieu du 204 général des tests) : l'onglet arrive vraiment sur l'adresse
+  if (!context._liensFictifs){ context._liensFictifs = true;
+    await context.route(/exemple\.invalid|drive\.google\.com/, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><p>page fictive</p>' })); }
   const avant = page.url();
-  const [, onglet] = await Promise.all([context.waitForEvent('request', r => r.url() === url), context.waitForEvent('page'), clic()]);
+  const [onglet] = await Promise.all([context.waitForEvent('page'), clic()]);
   expect(onglet, 'ouvert dans un nouvel onglet').not.toBe(page);
+  await onglet.waitForURL(url);
   expect(page.url(), 'MATRICE reste sur sa page').toBe(avant);
   for (const p of context.pages()) if (p !== page) await p.close();
 }
