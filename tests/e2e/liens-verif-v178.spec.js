@@ -21,7 +21,8 @@ const DATA = {
   shows: [{ id: 'df-1', project_id: 'art-a', structure_id: 'sf-1', venue: 'Salle Fictive', city: 'Ville', status: 'Confirmée Salle', contract_type: 'Cession',
     fee_ht: 1000, prod_mode: 'production', date: `${Y + 1}-03-14`, conf_contact_id: 'cf-a' }],
   mail_templates: [{ id: 'mf-boucle', project_id: 'art-a', project_ids: ['art-a'], kind: 'boucle_tech', name: 'Boucle fictive', subject: 'Objet du modèle', html: HTML,
-    attachments: [{ path: 'modeles/fiche-technique.pdf', name: 'fiche-technique.pdf', size: 1200 }, { id: 'DRIVEFICTIF0123456789abcdef', name: 'Plan de scène' }] }],
+    attachments: [{ path: 'modeles/fiche-technique.pdf', name: 'fiche-technique.pdf', size: 1200 }, { id: 'DRIVEFICTIF0123456789abcdef', name: 'Plan de scène' },
+      { path: 'modeles/rider.docx', name: 'rider.docx', size: 900 }] }],
 };
 async function seed(page) {
   await page.evaluate(async t => { const { S, touch } = await import('./js/state.js');
@@ -64,7 +65,7 @@ test('Aperçu d’un mail : chaque lien s’ouvre dans un nouvel onglet, le brou
   await m(page).locator('#ml-files [data-att="1"]').uncheck();
   const avant = await etat(page);
   expect(avant.subj).toBe('Objet retouché pour le test');
-  expect(avant.pj).toEqual(['📎 fiche-technique.pdf ✓', '🔗 Plan de scène ✗']);
+  expect(avant.pj).toEqual(['📎 fiche-technique.pdf ✓', '🔗 Plan de scène ✗', '📎 rider.docx ✓']);
 
   // liste des liens : texte cliquable, bouton, image, adresse en clair, mailto:, tel:
   const liste = m(page).locator('.links-panel .links-list li');
@@ -89,6 +90,15 @@ test('Aperçu d’un mail : chaque lien s’ouvre dans un nouvel onglet, le brou
   await expect.poll(() => o3.url()).toContain('modeles/fiche-technique.pdf'); await o3.close();
   await ouvre(context, page, () => m(page).locator('#ml-files [data-att-open="1"]').click(), 'https://drive.google.com/file/d/DRIVEFICTIF0123456789abcdef/view');
 
+  // format sans aperçu (.docx) : signalé, téléchargé directement, sans onglet vide (relecture v1.78 B1)
+  const docx = m(page).locator('#ml-files .att-chip', { hasText: 'rider.docx' });
+  await expect(docx).toContainText('sans aperçu');
+  await page.evaluate(() => document.addEventListener('click', e => { const a = e.target.closest?.('a[download]'); if (a){ e.preventDefault(); window.__telecharge = a.getAttribute('href'); } }, true));
+  const pages = context.pages().length;
+  await docx.locator('[data-att-open]').click();
+  await expect.poll(() => page.evaluate(() => window.__telecharge || '')).toContain('modeles/rider.docx');
+  expect(context.pages().length, 'aucun onglet vide').toBe(pages);
+  await expect(page.locator('.toast').last()).toContainText('format sans aperçu');
   // retour : la fenêtre est toujours ouverte, le brouillon est intact, rien n'est parti ni enregistré
   await expect(m(page)).toBeVisible();
   expect(await etat(page)).toEqual(avant);

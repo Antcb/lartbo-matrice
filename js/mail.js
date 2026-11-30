@@ -188,7 +188,7 @@ export async function prepareMail(showId, kind){
   // Pièces jointes : celles du modèle (cochées) + celles ajoutées pour ce mail (bouton ou glisser-déposer)
   let files = [];
   // (v1.78, point 09) chaque pièce s'ouvre pour vérification (nouvel onglet) ; la liste est gardée dans le brouillon de la fenêtre
-  const drawFiles = () => { $('#ml-files').innerHTML = files.length ? attSizeHTML(files) + ' ' + files.map((f, i) => `<span class="att-chip"><label><input type="checkbox" data-att="${i}" ${f.on ? 'checked' : ''}> ${f.path ? '📎' : '🔗'} ${esc(f.name || 'Fichier Drive')}</label>${attOpenBtn(i)}</span>`).join('') : '<span class="muted">aucune</span>';
+  const drawFiles = () => { $('#ml-files').innerHTML = files.length ? attSizeHTML(files) + ' ' + files.map((f, i) => `<span class="att-chip"><label><input type="checkbox" data-att="${i}" ${f.on ? 'checked' : ''}> ${f.path ? '📎' : '🔗'} ${esc(f.name || 'Fichier Drive')}</label>${attOpenBtn(i, f)}</span>`).join('') : '<span class="muted">aucune</span>';
     keepFiles($('#ml-files-draft'), files); };
   const draw = () => {
     const t = byId('mail_templates', $('#ml-tpl').value);
