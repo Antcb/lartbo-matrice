@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.77.1 — 30/11/2026
+- lieu du suivi : « Lieu à confirmer » cliquable aussi dans les bulles de la carte du suivi ; confirmation refusée pour une date qui a son propre code postal — relecture point 12
+
+
 ## 1.77.0 — 30/11/2026
 - lieu du concert d'un suivi : lieux de la structure par défaut, recherche élargie sur clic (ville seule possible), « Lieu à confirmer » cliquable avec deux actions, « Adresse du lieu à préciser » — point 12
 
