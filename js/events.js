@@ -184,18 +184,20 @@ document.addEventListener('change', async e => {
   toast('Date rattachée au suivi');
 });
 
-// Lieu d'un suivi (v1.60.2) : lieu connu ou adresse choisis dans la liste → lieu complet (adresse, code postal, ville, département,
-// coordonnées) ; nom tapé sans choisir → gardé tel quel, sans coordonnées inventées ; champ vidé → lieu retiré
+// Lieu d'un suivi (v1.60.2 ; v1.77, point 12) : SEUL un choix dans la liste modifie le lieu — salle ou festival de la structure,
+// lieu connu, ville ou adresse (recherche élargie) → lieu complet (adresse, code postal, ville, département, coordonnées), jamais les
+// coordonnées de l'organisateur ; « Garder … comme nom du lieu » → nom seul, sans coordonnées inventées. Quitter le champ sans choisir,
+// ou ouvrir la recherche élargie, ne modifie rien ; le lieu se retire par « Retirer le lieu ».
 document.addEventListener('ac-chosen', e => { const v = e.target.querySelector?.('.ac-val[data-suivi-lieu]'); if (v) v._chosen = e.detail; });
 document.addEventListener('change', async e => {
   const pid = e.target.dataset?.suiviLieu; if (!pid) return;
   const el = e.target;
   await Promise.resolve();   // le choix dans la liste (ac-chosen) est signalé juste après le « change »
   const it = el._chosen; el._chosen = null;
-  const typed = el.value.trim();
-  await setSuiviPlace(pid, it ? {venue: it.venue ?? null, address: it.street || null, postal_code: it.postcode || null, city: it.city || null,
-      department: it.department_code || (it.country && !/^france$/i.test(it.country) ? (it.country_code || it.country) : null), lat: it.lat ?? null, lng: it.lng ?? null}
-    : typed ? {venue: typed} : null);
+  if (!it) return;
+  S.lieuLarge = null;   // retour à la liste des lieux de la structure
+  await setSuiviPlace(pid, {venue: it.venue ?? null, address: it.street || null, postal_code: it.postcode || null, city: it.city || null,
+    department: it.department_code || (it.country && !/^france$/i.test(it.country) ? (it.country_code || it.country) : null), lat: it.lat ?? null, lng: it.lng ?? null});
 });
 
 /** Fichiers choisis en plusieurs fois (bouton puis bouton, ou bouton puis glisser) : les premiers sont gardés, sans doublon (v1.53) */

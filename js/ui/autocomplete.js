@@ -12,7 +12,7 @@
  *                  uniquement, v1.60.2 ; sans structure après le retrait de la dernière structure inactive, option B du 08/11/2026)
  * Au choix, l'input caché reçoit l'identifiant et déclenche « change » (enregistrement direct ou formulaire).
  */
-import { byId, contactMails, horsProspection, isInactive, linksOfContact, linksOfStructure, onlyInactive, placeOfEvent, placeOfStructure, showLabel, structName } from '../selectors.js';
+import { byId, contactMails, eventsOfStructure, horsProspection, isInactive, linksOfContact, linksOfStructure, onlyInactive, placeOfEvent, placeOfStructure, showLabel, structName } from '../selectors.js';
 import { S } from '../state.js';
 import { esc, fmtDate, hayOf, mailAddr, mailOk, mailParts, norm } from '../utils.js';
 import { searchPlaces } from '../geo.js';
@@ -98,23 +98,46 @@ export const SOURCES = {
   lieux: { async: true, mixed: true, label: () => '', local: q => knownPlaces(q), search: async () => [] },
   lieuxAdr: { async: true, mixed: true, label: () => '', local: q => knownPlaces(q),
     search: async q => (await searchPlaces(q)).map(p => ({...p, id: p.label, venue: null, hint: 'adresse'})) },
+  // Lieu du concert d'un suivi (v1.77, point 12 — demande d'Anthony du 30/11/2026) : par défaut, SEULEMENT les salles et festivals
+  // enregistrés sur la fiche de la structure suivie (data-structure), avec leurs propres adresse et ville ; aucune suggestion
+  // extérieure. Champ ouvert sur le lieu déjà choisi : toute la liste. lieuxLarge : recherche élargie, ouverte seulement par
+  // « Rechercher un autre lieu ou une ville » (salles / festivals connus, villes, adresses : recherche existante) ; un nom tapé ne
+  // compte que s'il est choisi (« Garder … comme nom du lieu »). noTyped : quitter le champ sans choisir ne modifie rien.
+  lieuxStructure: { noTyped: true, label: () => '', empty: box => structurePlaces(box?.dataset.structure, ''),
+    search: (q, box) => structurePlaces(box?.dataset.structure, q === box?.querySelector('.ac-input')?.defaultValue.trim() ? '' : q) },
+  lieuxLarge: { async: true, mixed: true, noTyped: true, label: () => '', local: q => knownPlaces(q),
+    search: async q => { const [villes, adr] = await Promise.all([searchPlaces(q, {cities: true}), searchPlaces(q)]);
+      const vu = new Set();
+      const out = [...villes.map(p => ({...p, id: p.label, street: null, venue: null, hint: ['ville', p.hint].filter(Boolean).join(' · ')})),
+        ...adr.map(p => ({...p, id: p.label, venue: null, hint: 'adresse'}))].filter(p => { const k = norm(p.label); if (vu.has(k)) return false; vu.add(k); return true; });
+      return q.trim() ? out.concat([{id: q.trim(), label: `Garder « ${q.trim()} » comme nom du lieu`, venue: q.trim(), hint: 'nom seul, sans adresse'}]) : out; } },
   // adresse complète enregistrée telle quelle (membres, livraison des affiches…)
   fulladdr: { async: true, label: () => '', search: async q => (await searchPlaces(q)).map(p => ({...p, id: p.label, label: p.label})) },
 };
 
-/** Lieux connus (v1.60.2) : une suggestion porte le lieu entier (nom, adresse, code postal, ville, département, coordonnées) ;
- *  structures inactives après les autres et signalées */
+/** Suggestion d'un lieu connu : le lieu entier (nom, adresse, code postal, ville, département, coordonnées) */
+function placeItem(x){
+  const pl = x.st ? placeOfStructure(x.st) : placeOfEvent(x.ev); if (!pl?.venue) return null;
+  const where = [pl.address, [pl.postal_code, pl.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  // place_structure : la structure elle-même choisie comme lieu (vaut confirmation de son adresse, décision du 07/11/2026)
+  return {...pl, id: pl.venue, label: pl.venue, street: pl.address, place_structure: x.st ? x.st.id : null, postcode: pl.postal_code, department_code: pl.department,
+    hint: [x.ev ? [x.ev.place, 'événement de ' + structName(x.ev.structure_id)].filter(Boolean).join(', ') : '', where, isInactive(x.st) ? 'inactive' : ''].filter(Boolean).join(' · ')};
+}
+
+/** Lieux connus (v1.60.2) : structures et leurs festivals / salles ; structures inactives après les autres et signalées */
 function knownPlaces(q){
   const rows = [...S.db.structures.map(r => ({st: r})), ...(S.db.structure_events || []).map(r => ({ev: r}))];
   return rank(rows, q, x => x.st ? `${x.st.name} — ${[x.st.address, x.st.postal_code, x.st.city].filter(Boolean).join(' ')}`
       : `${x.ev.name} — ${[x.ev.place, x.ev.city, structName(x.ev.structure_id)].filter(Boolean).join(' ')}`, 8)
     .sort((a, b) => isInactive(a.st || byId('structures', a.ev.structure_id)) - isInactive(b.st || byId('structures', b.ev.structure_id)))
-    .map(x => { const pl = x.st ? placeOfStructure(x.st) : placeOfEvent(x.ev); if (!pl?.venue) return null;
-      const where = [pl.address, [pl.postal_code, pl.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-      // place_structure : la structure elle-même choisie comme lieu (vaut confirmation de son adresse, décision du 07/11/2026)
-      return {...pl, id: pl.venue, label: pl.venue, street: pl.address, place_structure: x.st ? x.st.id : null, postcode: pl.postal_code, department_code: pl.department,
-        hint: [x.ev ? [x.ev.place, 'événement de ' + structName(x.ev.structure_id)].filter(Boolean).join(', ') : '', where, isInactive(x.st) ? 'inactive' : ''].filter(Boolean).join(' · ')}; })
-    .filter(Boolean);
+    .map(placeItem).filter(Boolean);
+}
+
+/** Salles et festivals enregistrés sur la fiche d'UNE structure (v1.77, point 12) : leurs propres données, jamais celles de l'organisateur */
+function structurePlaces(id, q){
+  const rows = eventsOfStructure(id).map(ev => ({ev}));
+  return (q ? rank(rows, q, x => `${x.ev.name} — ${[x.ev.place, x.ev.city].filter(Boolean).join(' ')}`, 20) : rows).map(placeItem).filter(Boolean)
+    .map(it => ({...it, hint: [it.address, it.city].filter(Boolean).join(', ') || 'adresse et ville à préciser'}));
 }
 
 /** Villes déjà connues (fiches structures localisées) : proposées tout de suite, avant la réponse de la Géoplateforme */
@@ -145,7 +168,7 @@ export const CREATORS = {};
 /** Ville / adresse : le texte tapé (sans suggestion choisie) est repris tout de suite, avant l'enregistrement d'un formulaire */
 export function commitTypedText(root){
   root.querySelectorAll('.ac').forEach(box => {
-    if (!SOURCES[box.dataset.ac]?.async) return;
+    if (!SOURCES[box.dataset.ac]?.async || SOURCES[box.dataset.ac].noTyped) return;
     const input = box.querySelector('.ac-input'), val = box.querySelector('.ac-val');
     if (input && val && val.value !== input.value.trim()) val.value = input.value.trim();
   });
@@ -267,6 +290,8 @@ document.addEventListener('focusout', e => {
     // Champ vidé → on retire le lien
     const box = input.closest('.ac'); if (!box) return;
     const val = box.querySelector('.ac-val');
+    // champ sans saisie libre (lieu d'un suivi, v1.77) : sans choix dans la liste, rien n'est modifié — le texte d'origine revient
+    if (SOURCES[box.dataset.ac].noTyped){ if (OPEN?.input !== input) input.value = input.defaultValue; return; }
     if (SOURCES[box.dataset.ac].async){   // ville / adresse : le texte tapé compte même sans suggestion choisie
       if (val.value !== input.value.trim()){ val.value = input.value.trim(); val.dispatchEvent(new Event('change', {bubbles:true})); }
       return;

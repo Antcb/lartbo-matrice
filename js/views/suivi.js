@@ -9,7 +9,7 @@
 import { LOG_ICON, LOG_KINDS, PROSPECT, PROSPECT_LABEL, PROSPECT_OPTS, isOff, stColor } from '../constants.js';
 import { lingering, summaryRetryAt } from '../data.js';
 import { distKm, routeCached, route } from '../geo.js';
-import { suiviClosed, projFilterOk, byId, isDone, tasksOfStructure, urgency, filesOf, lastExchange, linksOfStructure, logsOf, logRealAt, logWhen, placeOfSuivi, placeText, projIds, projName, projNames, projectOptions, showCoords, suiviCherche, showPlace, showPlaceNote, showsOfProject, structName, suiviCoords } from '../selectors.js';
+import { suiviClosed, projFilterOk, byId, isDone, tasksOfStructure, urgency, filesOf, lastExchange, linksOfStructure, logsOf, logRealAt, logWhen, eventsOfStructure, placeOfStructure, placeOfSuivi, placeText, projIds, projName, projNames, projectOptions, showCoords, suiviCherche, showPlace, showPlaceNote, showsOfProject, structName, suiviCoords } from '../selectors.js';
 import { ENV } from '../config.js';
 import { S, localDel, localGet, localSet } from '../state.js';
 import { inactiveToggle, dropZone, fileRow, fold, projPicker, stSelect, pstBadge, stBadge, tabsBar, curTab, viewHead } from '../ui/bits.js';
@@ -217,14 +217,39 @@ function suiviPage(p){
   </div>`;
 }
 
-/** Lieu du suivi (v1.60.2) : salle, festival ou adresse, si le concert n'a pas lieu à la structure suivie ; la carte part de ce lieu */
+/**
+ * Lieu du suivi (v1.60.2 ; v1.77, point 12 — demande d'Anthony du 30/11/2026) : par défaut, seulement les salles et festivals de la
+ * fiche de la structure suivie (leurs propres adresse et ville) ; « Rechercher un autre lieu ou une ville » ouvre la recherche élargie
+ * (salle, festival, adresse, ville seule). Sans lieu : « Lieu à confirmer » — la carte part provisoirement de la structure — avec
+ * « Le concert a lieu à cette adresse » et « Choisir le lieu du concert ». Seul un choix modifie le lieu (events.js).
+ */
 function lieuField(p){
-  const pl = placeOfSuivi(p), lieuTxt = pl ? (pl.venue || pl.address || pl.city) : '';
-  return `<div class="field"><label>Lieu du concert (si différent de la structure)</label>
-    ${acInput('lieuxAdr', {value: lieuTxt, text: lieuTxt, attrs: `data-suivi-lieu="${p.id}" aria-label="Lieu du concert"`, placeholder: 'Chercher une salle, un festival ou une adresse…'})}
-    ${pl ? `<p class="help mb-sm">${esc(placeText(pl))}${pl.lat == null ? ' · <span class="warn-txt">non localisé : choisis le lieu ou son adresse dans la liste</span>' : ''}
-      <button type="button" class="btn sm ghost" data-act="suiviLieuClear" data-id="${p.id}">Retirer le lieu</button></p>`
-      : '<p class="help mb-sm">Sans lieu choisi, la carte part de la structure.</p>'}</div>`;
+  const pl = placeOfSuivi(p), lieuTxt = pl ? (pl.venue || pl.address || pl.city) : '', st = byId('structures', p.structure_id);
+  const evs = st ? eventsOfStructure(st.id) : [], large = S.lieuLarge === p.id;
+  const chercher = `<button type="button" class="btn sm" data-act="suiviLieuLarge" data-id="${p.id}">Rechercher un autre lieu ou une ville</button>`;
+  const champ = large
+    ? `${acInput('lieuxLarge', {value: lieuTxt, text: lieuTxt, attrs: `data-suivi-lieu="${p.id}" aria-label="Rechercher un autre lieu ou une ville"`, inputAttrs: 'data-lieu-large="1"',
+        placeholder: 'Chercher une salle, un festival, une adresse ou une ville…'})}
+      <p class="help mb-sm">Recherche élargie : rien n’est modifié tant que tu ne choisis pas une ligne.
+        <button type="button" class="btn sm ghost" data-act="suiviLieuLocal" data-id="${p.id}">Revenir aux lieux de la structure</button></p>`
+    : !st ? '<p class="help mb-sm">Choisis d’abord la structure suivie.</p>'
+    : evs.length
+      ? `${acInput('lieuxStructure', {value: lieuTxt, text: lieuTxt, attrs: `data-suivi-lieu="${p.id}" aria-label="Lieu du concert"`, boxAttrs: `data-structure="${st.id}"`,
+          placeholder: `Salles et festivals de ${st.name}…`})}
+        <p class="help mb-sm">${evs.length} salle${evs.length > 1 ? 's' : ''} ou festival${evs.length > 1 ? 's' : ''} enregistré${evs.length > 1 ? 's' : ''} sur la fiche de ${esc(st.name)}. ${chercher}</p>`
+      : `<p class="help mb-sm">Aucune salle ni aucun festival n’est enregistré sur la fiche de ${esc(st.name)}. ${chercher}</p>`;
+  let etat = '';
+  if (pl){
+    const aPreciser = !!pl.venue && !pl.address;
+    etat = `<p class="help mb-sm">${esc(placeText(pl))}${aPreciser ? ' · <span class="warn-txt">Adresse du lieu à préciser</span>' : ''}${pl.lat == null ? ' · <span class="warn-txt">non localisé : choisis le lieu, sa ville ou son adresse dans la liste</span>' : ''}
+      <button type="button" class="btn sm ghost" data-act="suiviLieuClear" data-id="${p.id}">Retirer le lieu</button></p>`;
+  } else if (st && st.lat != null && st.lng != null){
+    etat = `<div class="help mb-sm" data-lieu-a-confirmer><b class="warn-txt">Lieu à confirmer</b> : la carte utilise provisoirement la localisation de la structure
+      (${esc(placeText(placeOfStructure(st)) || st.name)}). Le concert y a-t-il lieu ?
+      <div class="proj-chips mt-sm"><button type="button" class="btn sm primary" data-act="suiviLieuStructure" data-id="${p.id}">Le concert a lieu à cette adresse</button>
+        <button type="button" class="btn sm" data-act="suiviLieuChoisir" data-id="${p.id}">Choisir le lieu du concert</button></div></div>`;
+  } else etat = '<p class="help mb-sm">Sans lieu choisi, la carte part de la structure (non localisée : ajoute son adresse dans la fiche structure).</p>';
+  return `<div class="field"><label>Lieu du concert (si différent de la structure)</label>${champ}${etat}</div>`;
 }
 
 const addD = addDays, addY = (d, n) => addMonths(d, 12 * n);   // fonctions officielles (§1.6) : 29/02 + 1 an → 28/02
@@ -234,7 +259,7 @@ function sidePanel(p, st, proj, linked){
   // Dates sans suite, annulées ou d'un artiste qui n'est pas dans ce suivi : repliées
   const active = linked.filter(s => !isOff(s.status) && ids.includes(s.project_id)), others = linked.filter(s => !active.includes(s));
   const linkedRow = s=>`<div class="plan-row ${s.date===S.wsTarget?'target':''}" data-id="${s.id}"><span class="d">${period(s)}<br><span class="muted" style="font-weight:400">${s.date?s.date.slice(0,4):''}</span></span>
-      <span><b>${esc(projName(s.project_id))}</b> <span class="muted">${esc(s.venue)}</span><br>${stSelect(s)} ${s.fee_ht?`<b class="fee-tag">${eur(s.fee_ht)} HT</b>`:''}</span>
+      <span><b>${esc(projName(s.project_id))}</b> <span class="muted">${esc(s.venue)}</span><br>${stSelect(s)} ${s.fee_ht?`<b class="fee-tag">${eur(s.fee_ht)} HT</b>`:''}${lieuAConfirmerBtn(s)}</span>
       <span style="display:flex;gap:4px;flex-direction:column;align-items:flex-end"><button type="button" class="btn sm" data-act="editShow" data-id="${s.id}">Modifier</button>
         ${s.date && s.date!==S.wsTarget?`<button type="button" class="btn sm ghost" data-act="wsSetTarget" data-d="${s.date}">Centrer</button>`:''}
         ${s.prospect_id===p.id?`<button type="button" class="btn sm ghost" data-act="detachShow" data-id="${s.id}" data-p="${p.id}" title="Retire seulement le lien avec ce suivi : rien n’est supprimé">Détacher du suivi</button>`:''}</span></div>`;
@@ -284,11 +309,15 @@ function sidePanel(p, st, proj, linked){
     </div>`;
 }
 
+/** « Lieu à confirmer » d'une date (v1.77, point 12) : cliquable — explication et deux actions (actions.js lieuAConfirmer) */
+const lieuAConfirmerBtn = s => showPlace(s).state === 'inherited'
+  ? ` <button type="button" class="btn sm ghost warn-txt" data-act="lieuAConfirmer" data-id="${s.id}" title="La carte utilise provisoirement la localisation de la structure : confirmer ou choisir le lieu du concert">Lieu à confirmer</button>` : '';
+
 function distCell(s, here){
   // localisation de la date (07/11/2026) : manquante signalée ; héritée de la structure : distance donnée, « lieu à confirmer »
   const {coords: c, state} = showPlace(s); if (!c) return '<span class="warn-txt">localisation manquante</span>';
   if (!here) return '';
-  const r = routeCached(here, s), tbc = state === 'inherited' ? '<br><span class="warn-txt">lieu à confirmer</span>' : '';
+  const r = routeCached(here, s), tbc = state === 'inherited' ? '<br>' + lieuAConfirmerBtn(s) : '';
   return (r && !r.error ? `<b>${r.km} km</b><br><span class="muted">${r.time}</span>` : `${Math.round(distKm(here, c))} km<br><span class="muted">à vol d'oiseau</span>`) + tbc;
 }
 

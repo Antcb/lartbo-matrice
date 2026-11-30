@@ -11,7 +11,7 @@ import { BILL_KINDS, payeeParMouvements, billLockReason, billPct, changeBlocked,
 import { CONFIRMED_PROD, FOLLOW_DATES, INVOICE_DATES, PAY_KINDS, isOff } from './constants.js';
 import { insert, openStored, purgeStored, refreshFor, refreshShowSide, refreshSummary, remove, removeWhere, restoreShow, save, saveLinger, sb, setProspection, setInsertGuard, setSaveComplement, setSaveConfirm, setSaveGuard } from './data.js';
 import { reactivateRemindersWindow, createArtistFolder, editContact, prospectionBlock, editProject, editProspect, editShow, editStructure, editTask, exportSuivis, linkDrive, newEvent, newSpectacle, projectPhoto, showPrefillFromStructure, showPrefillFromSuivi } from './forms.js';
-import { departments, attachmentsOf, byId, contactsExclusPartages, filesOf, linkLabel, logsOf, projIds, projNames, publicLink, setting, showLabel, showsFiltered, structName, unreadNotifs } from './selectors.js';
+import { departments, attachmentsOf, byId, eventsOfStructure, placeOfStructure, contactsExclusPartages, filesOf, linkLabel, logsOf, projIds, projNames, publicLink, setting, showLabel, showsFiltered, structName, unreadNotifs } from './selectors.js';
 import { CFG } from './config.js';
 import { propagateCommission } from './commission.js';
 import { payerLabel } from './budget.js';
@@ -22,7 +22,7 @@ import { brevoDoublonsHTML, brevoRecreer } from './brevo.js';
 import { modalSaved } from './ui/drafts.js';
 import { applyAcompte, saveDelays, saveDepartments } from './views/settings.js';
 import { hasLogDraft, setLogDraft } from './views/suivi.js';
-import { $, esc, eur2, fmtDate, fmtNum, safeHtml, toast, today, r2, pct as fmtPct } from './utils.js';
+import { $, esc, eur2, fmtDate, fmtNum, norm, safeHtml, toast, today, r2, pct as fmtPct } from './utils.js';
 import { rtStyle, rtToolbar } from './ui/richtext.js';
 import { callScript, editTemplate, prepareMail } from './mail.js';
 import { exportContractPdf, generateContract, validateFiche } from './contract.js';
@@ -430,6 +430,15 @@ export const ACTIONS = {
     const fest = (st?.tags||[]).some(x=>/festival/i.test(x));
     editShow(null, S.wsProject && projIds(p).includes(S.wsProject) ? S.wsProject : projIds(p)[0], {...showPrefillFromSuivi(p, st), date:S.wsTarget||null, status: fest?'Option Festival':'Option Salle', prospect_id: p.id}); },
   suiviLieuClear: t => setSuiviPlace(t.dataset.id, null),
+  // v1.77 (point 12) : recherche élargie ouverte seulement par ce clic (rien n'est modifié tant qu'aucune ligne n'est choisie)
+  suiviLieuLarge: t => { S.lieuLarge = t.dataset.id; render(); focusLieu(true); },
+  suiviLieuLocal: () => { S.lieuLarge = null; render(); },
+  // « Lieu à confirmer » d'un suivi : l'adresse de la structure confirmée explicitement comme lieu du concert
+  suiviLieuStructure: t => { const p = byId('prospects', t.dataset.id), st = byId('structures', p?.structure_id); if (st) return setSuiviPlace(p.id, placeOfStructure(st)); },
+  suiviLieuChoisir: t => { const p = byId('prospects', t.dataset.id);
+    if (!eventsOfStructure(p?.structure_id).length){ S.lieuLarge = t.dataset.id; render(); }
+    focusLieu(S.lieuLarge === t.dataset.id); },
+  lieuAConfirmer: t => lieuAConfirmer(t.dataset.id),
   detachShow: t => detachShowFromSuivi(t.dataset.id, t.dataset.p),   // lien date ↔ suivi retiré, rien supprimé (10/11/2026)
   wsTask: t => { const p = byId('prospects', t.dataset.id); editTask(null, {structure_id:p.structure_id, project_ids:projIds(p), department:'Booking', prospect_id:p.id}); },
   noAnswerClose: async t => { if (await confirmAsk('Clore le suivi ?', 'Pas de réponse au téléphone : la tâche est terminée et le suivi est clos (noté dans son journal).', 'Clore le suivi')) await closeNoAnswer(t.dataset.id); },
@@ -689,3 +698,32 @@ ACTIONS['change:shows.fee_ht'] = async (t, v) => {
   if (Number(v) !== Number(old)) await afterFeeChange(t.dataset.id);
   render();
 };
+
+/** Champ du lieu d'un suivi : focus (la liste des lieux de la structure, ou la recherche élargie, s'ouvre) */
+function focusLieu(large){
+  requestAnimationFrame(() => { const el = document.querySelector(large ? '.ws-who [data-lieu-large]' : '.ws-who .ac[data-ac=lieuxStructure] .ac-input');
+    if (el){ el.focus(); if (!large) el.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true})); } });
+}
+
+/**
+ * « Lieu à confirmer » d'une date (v1.77, point 12 — demande d'Anthony du 30/11/2026) : la carte place la date à la localisation de sa
+ * structure faute de lieu confirmé (showPlace « inherited »). Deux actions : « Le concert a lieu à cette adresse » (case « Utiliser
+ * l'adresse de la structure comme lieu de représentation », coordonnées de la structure si la date n'en a pas) — proposée seulement
+ * si la date n'a ni adresse propre ni autre ville ; « Choisir le lieu du concert » (fenêtre de la date, champ du lieu).
+ */
+async function lieuAConfirmer(id){
+  const s = byId('shows', id), st = byId('structures', s?.structure_id); if (!s || !st) return;
+  const lieuSt = [st.address, [st.postal_code, st.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') || st.name;
+  const possible = !s.address && (!s.city || norm(s.city) === norm(st.city || ''));
+  const v = await ask({title: 'Lieu à confirmer', text: `La carte place provisoirement cette date (${s.venue || '—'}, ${fmtDate(s.date) || 'sans date'}) à la localisation de sa structure, ${st.name} : ${lieuSt}. Le lieu du concert n’est pas encore confirmé.
+${possible ? `« Le concert a lieu à cette adresse » : l’adresse de ${st.name} devient le lieu de la date (fiche, contrat, mails, carte).` : `La date indique une autre adresse ou une autre ville (${[s.address, s.city].filter(Boolean).join(', ')}) : l’adresse de la structure ne peut pas être confirmée telle quelle.`}
+« Choisir le lieu du concert » : ouvre la date pour sélectionner une autre salle ou préciser sa localisation.`,
+    actions: [...(possible ? [{value: 'structure', label: 'Le concert a lieu à cette adresse'}] : []), {value: 'choisir', label: 'Choisir le lieu du concert', plain: possible}]});
+  if (v === 'structure'){
+    if (await save('shows', s.id, {venue_is_structure: true, ...(s.lat == null && st.lat != null ? {lat: st.lat, lng: st.lng} : {})})) toast('Lieu confirmé : adresse de la structure');
+  } else if (v === 'choisir'){
+    editShow(s.id);   // la fenêtre de la date reste ouverte : focus sur son champ du lieu dès qu'il est affiché
+    let n = 0; const go = () => { const el = document.querySelector('#modal[open] .ac[data-ac=lieux] .ac-input'); if (el) el.focus(); else if (++n < 20) setTimeout(go, 50); };
+    setTimeout(go, 50);
+  }
+}
