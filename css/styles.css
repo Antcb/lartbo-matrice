@@ -802,8 +802,8 @@ dialog.mail .mode-note{margin:0}
   dialog.mail .rcpt-field .ac-input{min-height:calc(var(--h-touch) - 6px)}   /* destinataires à la hauteur des autres champs (v1.60.4) : − marges intérieures 2 × 2 px et bordures 2 × 1 px du cadre */
   dialog.mail .rt-bar select,dialog.mail .rt-btn{height:var(--h-touch)}
   dialog.mail .pr-date,dialog.mail .pr-concert{flex-wrap:wrap}
-  dialog.mail .mail-preview{flex:none;min-height:240px;overflow:visible}
-  dialog.mail .links-list{max-height:none;overflow:visible}   /* téléphone : une seule zone qui défile, la fenêtre */   /* 240 px : hauteur déjà retenue pour le téléphone avant la v1.52.1 */
+  dialog.mail .mail-preview{flex:none;min-height:240px;overflow:visible}   /* 240 px : hauteur déjà retenue pour le téléphone avant la v1.52.1 */
+  dialog.mail .links-list{max-height:none;overflow:visible}   /* téléphone : une seule zone qui défile, la fenêtre */
   dialog.mail .ml-att{display:flex;flex-wrap:wrap;gap:var(--sp-1);align-items:center}
   dialog.mail .att-chip{max-width:100%;overflow-wrap:anywhere}
   dialog.mail .modal-foot{flex-wrap:wrap;padding:var(--sp-2) var(--sp-2) calc(var(--sp-2) + env(safe-area-inset-bottom))}
