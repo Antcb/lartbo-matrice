@@ -90,8 +90,11 @@ test.describe('ordinateur', () => {
     const cols = await page.locator('#modal .mail-grid').evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length);
     expect(cols).toBe(2);   // v1.60.4 : une ligne par champ (l'ancienne grille à 4 colonnes déportait libellés et champs)
     // v1.78.4 (urgence du 30/11) : la fenêtre peut défiler quand l'écran est trop bas (« hidden » coupait le mail et ses pièces jointes) ;
-    // quand tout tient, elle ne défile pas : seul le texte du mail défile, comme avant
-    expect(await page.locator('#modal .modal-body').evaluate(e => [getComputedStyle(e).overflowY, e.scrollHeight <= e.clientHeight])).toEqual(['auto', true]);
+    // le texte du mail garde au moins 160 px et la fin de la fenêtre (aide sous les pièces jointes) s'atteint en faisant défiler
+    expect(await page.locator('#modal .modal-body').evaluate(e => getComputedStyle(e).overflowY)).toBe('auto');
+    expect((await page.locator('#modal .mail-preview').boundingBox()).height).toBeGreaterThanOrEqual(159.5);
+    await page.locator('#modal .modal-body').evaluate(e => { e.scrollTop = e.scrollHeight; });
+    await expect(page.locator('#modal .mail-wrap > .help').last()).toBeInViewport({ ratio: 1 });
     expect((await page.locator('#modal').boundingBox()).width).toBeLessThan(1280);
     expectClean(ctx);
   });
