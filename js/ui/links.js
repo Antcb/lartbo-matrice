@@ -84,7 +84,8 @@ document.addEventListener('click', e => {
  * navigateur : PDF, images, texte ; les autres formats — .docx, .xlsx… — sont signalés « sans aperçu » et téléchargés, sans onglet vide) ; la liste est gardée dans
  * le brouillon de la fenêtre (champ caché .draft-val, js/ui/drafts.js). */
 /** Pièce stockée que le navigateur sait afficher (PDF, images, texte) ; les autres formats (.docx, .xlsx…) n'ont pas d'aperçu */
-export const hasPreview = f => !f?.path || /\.(pdf|png|jpe?g|gif|webp|txt)$/i.test(f.name || f.path || '');
+const PREVIEW = /\.(pdf|png|jpe?g|gif|webp|txt)$/i;
+export const hasPreview = f => !f?.path || PREVIEW.test(f.name || '') || PREVIEW.test(f.path || '');   // nom affiché sans extension : le chemin compte
 export const attOpenBtn = (i, f) => hasPreview(f)
   ? `<button type="button" class="btn sm ghost" data-att-open="${i}" title="Ouvrir la pièce dans un nouvel onglet pour la vérifier (aucun envoi)">Ouvrir ↗</button>`
   : `<span class="muted">sans aperçu</span> <button type="button" class="btn sm ghost" data-att-open="${i}" title="Ce format n’a pas d’aperçu dans le navigateur : le fichier est téléchargé pour être vérifié (aucun envoi)">Télécharger ⬇</button>`;
@@ -95,7 +96,8 @@ export async function openAttachment(f){
   if (!hasPreview(f)){   // sans aperçu : téléchargement direct, sans onglet vide
     const {data, error} = await sb.storage.from(f.bucket || 'suivi').createSignedUrl(f.path, 600, {download: f.name || true});
     if (error || !data?.signedUrl) return toast('Téléchargement impossible : ' + (error?.message || 'lien indisponible'), true);
-    const a = document.createElement('a'); a.href = data.signedUrl; a.download = f.name || ''; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+    const a = document.createElement('a'); a.href = data.signedUrl; // target _blank : une erreur éventuelle du stockage s'affiche dans un autre onglet, jamais à la place de MATRICE
+    a.download = f.name || ''; a.rel = 'noopener'; a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove();
     return toast(`« ${f.name} » : format sans aperçu dans le navigateur, fichier téléchargé pour vérification`);
   }
   const w = window.open('', '_blank');   // ouvert tout de suite (bloqueur de fenêtres), adresse posée ensuite

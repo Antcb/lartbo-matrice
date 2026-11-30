@@ -22,7 +22,7 @@ const DATA = {
     fee_ht: 1000, prod_mode: 'production', date: `${Y + 1}-03-14`, conf_contact_id: 'cf-a' }],
   mail_templates: [{ id: 'mf-boucle', project_id: 'art-a', project_ids: ['art-a'], kind: 'boucle_tech', name: 'Boucle fictive', subject: 'Objet du modèle', html: HTML,
     attachments: [{ path: 'modeles/fiche-technique.pdf', name: 'fiche-technique.pdf', size: 1200 }, { id: 'DRIVEFICTIF0123456789abcdef', name: 'Plan de scène' },
-      { path: 'modeles/rider.docx', name: 'rider.docx', size: 900 }] }],
+      { path: 'modeles/rider.docx', name: 'rider.docx', size: 900 }, { path: 'modeles/plan.pdf', name: 'Plan de salle', size: 800 }] }],
 };
 async function seed(page) {
   await page.evaluate(async t => { const { S, touch } = await import('./js/state.js');
@@ -65,7 +65,7 @@ test('Aperçu d’un mail : chaque lien s’ouvre dans un nouvel onglet, le brou
   await m(page).locator('#ml-files [data-att="1"]').uncheck();
   const avant = await etat(page);
   expect(avant.subj).toBe('Objet retouché pour le test');
-  expect(avant.pj).toEqual(['📎 fiche-technique.pdf ✓', '🔗 Plan de scène ✗', '📎 rider.docx ✓']);
+  expect(avant.pj).toEqual(['📎 fiche-technique.pdf ✓', '🔗 Plan de scène ✗', '📎 rider.docx ✓', '📎 Plan de salle ✓']);
 
   // liste des liens : texte cliquable, bouton, image, adresse en clair, mailto:, tel:
   const liste = m(page).locator('.links-panel .links-list li');
@@ -99,6 +99,10 @@ test('Aperçu d’un mail : chaque lien s’ouvre dans un nouvel onglet, le brou
   await expect.poll(() => page.evaluate(() => window.__telecharge || '')).toContain('modeles/rider.docx');
   expect(context.pages().length, 'aucun onglet vide').toBe(pages);
   await expect(page.locator('.toast').last()).toContainText('format sans aperçu');
+  // nom affiché sans extension mais chemin en .pdf : aperçu (ouverture dans un nouvel onglet)
+  const plan = m(page).locator('#ml-files .att-chip', { hasText: 'Plan de salle' });
+  await expect(plan).not.toContainText('sans aperçu');
+  await expect(plan.locator('[data-att-open]')).toHaveText('Ouvrir ↗');
   // retour : la fenêtre est toujours ouverte, le brouillon est intact, rien n'est parti ni enregistré
   await expect(m(page)).toBeVisible();
   expect(await etat(page)).toEqual(avant);
