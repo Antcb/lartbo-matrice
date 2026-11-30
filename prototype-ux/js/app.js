@@ -641,13 +641,14 @@
   }
 
   // ───────────────────────── Fenêtres : confirmation, feuille Modules, recherche
-  function askConfirm(title, text, ok, cancel = 'Annuler'){
+  // alt (V10, facultatif) : troisième choix ; la promesse rend alors 'alt' (sinon true / false comme avant)
+  function askConfirm(title, text, ok, cancel = 'Annuler', alt = null){
     return new Promise(resolve => {
       const dlg = $('#confirm'), from = document.activeElement;
-      dlg.innerHTML = `<div class="box solid"><div class="dlg-head"><h2 id="confirm-title">${esc(title)}</h2></div><div class="dlg-body"><p>${esc(text)}</p></div>
-        <div class="dlg-foot"><button class="btn" type="button" value="non">${esc(cancel)}</button><button class="btn primary" type="button" value="oui">${esc(ok)}</button></div></div>`;
+      dlg.innerHTML = `<div class="box solid"><div class="dlg-head"><h2 id="confirm-title">${esc(title)}</h2></div><div class="dlg-body">${String(text).split('\n').map(t => `<p>${esc(t)}</p>`).join('')}</div>
+        <div class="dlg-foot"><button class="btn" type="button" value="non">${esc(cancel)}</button>${alt ? `<button class="btn" type="button" value="alt">${esc(alt)}</button>` : ''}<button class="btn primary" type="button" value="oui">${esc(ok)}</button></div></div>`;
       const done = v => { dlg.removeEventListener('click', onClick); animatedClose(dlg); if (from?.isConnected) from.focus(); resolve(v); };
-      const onClick = e => { const b = e.target.closest('button[value]'); if (b) done(b.value === 'oui'); };
+      const onClick = e => { const b = e.target.closest('button[value]'); if (b) done(b.value === 'alt' ? 'alt' : b.value === 'oui'); };
       dlg.addEventListener('click', onClick);
       dlg.addEventListener('cancel', e => { e.preventDefault(); done(false); }, { once: true });
       dlg.showModal(); $('button[value="oui"]', dlg).focus();
@@ -673,6 +674,7 @@
     D.DATES.forEach(d => items.push({ g: 'Dates', label: `${d.artist} · ${d.venue}`, sub: `${dShort(d.date)} · ${d.status}`, icon: 'calendar-days', run: () => openDate(d.id) }));
     D.ARTISTS.forEach(a => items.push({ g: 'Projets', label: a, sub: 'Projet', icon: 'mic-vocal', run: () => { go('projets'); toast('Fiche projet non prototypée'); } }));
     (window.MATRICE_REPERTOIRE?.STRUCTURES || []).forEach(s => items.push({ g: 'Structures', label: s.name, sub: [s.city, s.inactive_at ? 'inactive' : ''].filter(Boolean).join(' · '), icon: 'building-2', run: () => { go('structures'); window.MATRICE_STRUCTURES?.open(s.id); } }));
+    (window.MATRICE_REPERTOIRE?.CONTACTS || []).forEach(c => items.push({ g: 'Contacts', label: c.display_name, sub: (window.MATRICE_REPERTOIRE.LINKS.filter(l => l.contact_id === c.id).map(l => window.MATRICE_REPERTOIRE.STRUCTURES.find(x => x.id === l.structure_id)?.name).filter(Boolean).join(', ') || c.email || ''), icon: 'contact', run: () => { go('contacts'); window.MATRICE_CONTACTS?.open(c.id); } }));
     D.CONTACTS.forEach(c => items.push({ g: 'Contacts', label: c, sub: 'Contact', icon: 'contact', run: () => { go('contacts'); toast('Fiche contact non prototypée'); } }));
     return items;
   }

@@ -46,7 +46,9 @@
     st('st20', 'Centre culturel Le Phare', 'Bruxelles', ['Salle'], { address: 'Rue de l’Essai 3' }),
   ];
   // Contacts : fonctions (« Poste(s) ») ; ★ = contact principal (règle de main : ★ n'est pas une fonction)
-  const ct = (id, display_name, roles, email, phone, o = {}) => ({ id, display_name, roles, email, phone, email_2: o.email_2 || '', phone_2: o.phone_2 || '' });
+  // V10 : prénom et nom séparés comme dans main (display_name = « Prénom Nom »), notes ; « ★ » dans roles = contact principal (règle actuelle de main)
+  const ct = (id, display_name, roles, email, phone, o = {}) => { const [first_name, ...rest] = display_name.split(' ');
+    return { id, first_name, last_name: rest.join(' '), display_name, roles, email, phone, email_2: o.email_2 || '', phone_2: o.phone_2 || '', notes: o.notes || '', created_at: o.created_at || '2026-01-15' }; };
   const CONTACTS = [
     ct('c1', 'Camille Rouet', ['Programmateur·rice', '★'], 'c.rouet@kiosque-rennes.test', '06 00 00 01 01'),
     ct('c2', 'Inès Carrel', ['Direction'], 'direction@marais-fest.test', '06 00 00 01 02'),
@@ -63,7 +65,9 @@
     ct('c13', 'Hugo Ménard', ['Régie générale'], 'hugo.menard@mail.test', '06 00 00 01 13'),
     ct('c14', 'Léa Garnier', ['Programmateur·rice'], 'lea@hangarbleu.test', ''),
     ct('c15', 'Jules Arnaud', ['Booker'], 'jules@contre-champ.test', '06 00 00 01 15'),
+    ct('c16', 'Emma Laurent', ['Manager'], 'emma.laurent@mail.test', '06 00 00 01 16', { notes: 'Rencontrée aux Rencontres du Littoral. Pas encore rattachée à une structure.' }),   // V10 : contact sans structure (état vide)
   ];
+  const CONTACT_ROLES = ['Programmateur·rice', 'Direction', 'Administration', 'Production', 'Régie générale', 'Régie technique', 'Communication', 'Billetterie', 'Président·e', 'Booker', 'Manager'];   // constants.js de main
   // Liens contact ↔ structure ; role : fonction propre à CETTE structure (vide = fonctions du contact, règle de main du 05/11/2026)
   const LINKS = [['c1', 'st9'], ['c2', 'st10'], ['c3', 'sx1'], ['c4', 'sx2'], ['c5', 'st2'], ['c6', 'st2'], ['c7', 'st4'], ['c8', 'st7'], ['c9', 'st8'], ['c10', 'st16'],
     ['c11', 'st15'], ['c12', 'st1'], ['c14', 'st1'], ['c13', 'st3', 'Direction technique'], ['c13', 'st12'], ['c15', 'st19'], ['c8', 'st11', 'Coordination']]
@@ -86,6 +90,6 @@
   const STRUCT_TAGS = ['Festival', 'Salle', 'Scène de Musiques Actuelles', 'Scène nationale', 'Théâtre', 'Café Concert', 'Bar / Club', 'Association', 'Mairie / Collectivité',
     'Comité des fêtes', 'Agent tourneur', 'Producteur de Spectacles', 'Labels', 'Médias', 'Managers', 'Entreprise'];   // constants.js de main
   const contactsOf = sid => LINKS.filter(l => l.structure_id === sid).map(l => CONTACTS.find(c => c.id === l.contact_id)).filter(Boolean);
-  window.MATRICE_REPERTOIRE = { STRUCTURES, CONTACTS, LINKS, EVENTS, STRUCT_TAGS, GEO, LL, contactsOf,
+  window.MATRICE_REPERTOIRE = { STRUCTURES, CONTACTS, LINKS, EVENTS, STRUCT_TAGS, GEO, LL, contactsOf, CONTACT_ROLES,
     EVENT_KINDS: ['Festival', 'Salle', 'Événement'], PRICING: ['Payant', 'Gratuit', 'Prix libre'] };
 })();

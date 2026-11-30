@@ -1,4 +1,4 @@
-# MATRICE — prototype UX/UI V9.3.1 « Booking, Suivi et Structures »
+# MATRICE — prototype UX/UI V10 « Booking, Suivi et Structures »
 
 Branche `ux/refonte-uxui`, créée depuis `main` au commit `ee1f806` (v1.68.3, 26/11/2026). `main` inchangée depuis.
 Référentiel graphique sur cette branche : **cahier des charges UX/UI v1.0** (arbitrage A2). `DESIGN_SYSTEM.md` reste celui de `main`.
@@ -21,6 +21,11 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Aucune connexion : ni Supabase, ni Google, ni Pennylane, ni Brevo. Aucun appel réseau.
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
+
+## V10 (30/11/2026) — Répertoire › Contacts (site public et artefact non mis à jour)
+- Nouvel écran `js/contacts.js` repris de main (lecture seule) : liste (recherche sur nom, mails, téléphones, postes, structures ; ordre alphabétique ; 300 premiers ; « Aucun contact ne correspond. »), fiche (coordonnées, postes, structures rattachées avec fonction propre, prospection, notes), formulaire de editContact (Prénom, Nom, Poste(s), ★, Mail, Mail 2, Téléphone, Téléphone 2, Structures, Notes ; au moins un nom ; doublon de mail sans fusion ; suppression).
+- Rattacher / retirer une structure depuis la fiche ; « Nouveau contact » et noms de contacts de la fiche Structure branchés sur Contacts ; recherche globale.
+- Données partagées (`js/repertoire.js`) : prénom / nom séparés, notes, un contact fictif sans structure (Emma Laurent). Captures : `captures/v10-contacts/`.
 
 ## V9.3.1 (30/11/2026) — cartes Structures sobres (site public et artefact non mis à jour)
 - Cartes de la liste Structures : type, nom et ville, contact (avec mail et téléphone), puis une ligne discrète (prochaine date à venir, sinon dernière date passée, sinon « Aucune date »). Plus aucun statut coloré (date ou suivi) sur les cartes. Types conservés. Captures : `captures/v9-3-1-cartes-avant-apres/`.

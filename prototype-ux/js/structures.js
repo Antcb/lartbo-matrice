@@ -219,7 +219,7 @@
 ].filter(([, v]) => v);   // V9.3 : adresse complète ici seulement ; ville, département et région restent dans l'en-tête
     const t = tasksOf(s.id).filter(x => !isDone(x) || lingering(x.id));
     const contacts = `<section class="stc-ps" aria-labelledby="stc-c-h"><div class="stc-ps-h"><h2 id="stc-c-h">Contacts <span class="count">${cs.length}</span></h2>
-        <button class="btn ghost sm" type="button" data-act="stcSim" data-m="Nouveau contact : fiche contact (Répertoire › Contacts, version suivante du prototype)">${icon('plus', 'sm')}Nouveau</button></div>
+        <button class="btn ghost sm" type="button" data-act="stcNewContact">${icon('plus', 'sm')}Nouveau</button></div>
       ${cs.length ? `<ul class="stc-contacts">${cs.map(c => contactRow(c, s)).join('')}</ul>` : '<p class="muted">Aucun contact lié.</p>'}
       <label class="stc-attach"><span class="sr">Rattacher un contact existant</span>${icon('link', 'sm')}<input class="input" id="stc-attach" list="stc-allc" placeholder="Rattacher un contact existant (nom ou mail)…" autocomplete="off">
         <datalist id="stc-allc">${others.map(c => `<option value="${esc(c.display_name)} — ${esc(c.email)}">`).join('')}</datalist></label></section>`;
@@ -254,7 +254,7 @@
       : own ? `<span class="stc-role"><span title="Fonction propre à cette structure${ref ? ` (fonctions du contact : ${esc(ref)})` : ''}">${esc(own)} <span class="hint">· ici</span></span>
           <button class="btn ghost sm" type="button" data-act="stcRoleEdit" data-c="${c.id}">Modifier</button><button class="btn ghost sm" type="button" data-act="stcRoleReset" data-c="${c.id}" title="Revenir aux fonctions du contact${ref ? ` : ${esc(ref)}` : ''}">Fonctions du contact</button></span>`
       : `<span class="stc-role"><span class="muted">${ref ? esc(ref) : 'Fonction non renseignée'}</span><button class="btn ghost sm" type="button" data-act="stcRoleEdit" data-c="${c.id}">Modifier la fonction ici</button></span>`;
-    return `<li class="stc-c"><div class="stc-c1"><button class="linkbtn" type="button" data-act="stcSim" data-m="Fiche contact de ${esc(c.display_name)} : Répertoire › Contacts (version suivante du prototype)"><b>${esc(c.display_name)}</b></button>${(c.roles || []).includes('★') ? ' <span title="Contact principal" aria-label="Contact principal">★</span>' : ''}
+    return `<li class="stc-c"><div class="stc-c1"><button class="linkbtn" type="button" data-act="stcContact" data-id="${c.id}"><b>${esc(c.display_name)}</b></button>${(c.roles || []).includes('★') ? ' <span title="Contact principal" aria-label="Contact principal">★</span>' : ''}
       ${also.length ? `<span class="hint">aussi : ${also.map(o => esc(o.name)).join(', ')}</span>` : ''}</div>${role}
       <span class="stc-links">${[c.email, c.email_2].filter(Boolean).map(m => `<a href="mailto:${esc(m)}">${icon('mail', 'sm')}${esc(m)}</a>`).join('')}${[c.phone, c.phone_2].filter(Boolean).map(t => `<a href="tel:${esc(t.replace(/\s/g, ''))}">${icon('phone', 'sm')}${esc(t)}</a>`).join('')}</span></li>`;
   }
@@ -351,6 +351,8 @@
   const ACTS = {
     stcOpen: b => open(b.dataset.id),
     stcBack: () => { ST.open = null; rr('#stc-q'); },
+    stcNewContact: () => window.MATRICE_CONTACTS.newFor(ST.open),   // V10 : formulaire Contacts prérempli avec la structure
+    stcContact: b => { X().go('contacts'); window.MATRICE_CONTACTS.open(b.dataset.id); },
     stcHist: () => { ST.histAll = !ST.histAll; rr('[data-act="stcHist"]'); },
     stcTab: b => { ST.tab = b.dataset.tab; ST.editRole = null; rr(`[data-act="stcTab"][data-tab="${b.dataset.tab}"]`); },
     stcNew: () => structForm(null),

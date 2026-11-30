@@ -25,7 +25,9 @@ const SCREENS = [
   ['10-structures-recherche-contact', 'Structures — recherche par contact (« ternier »)', async p => { await p.locator('#stc-q').fill('ternier'); }],
   ['11-structures-fiche', 'Structures — fiche (La Cale Sèche) : accueil et contacts', async (p, m) => { await p.locator('#stc-q').fill(''); await p.locator('.stc-card-a', { hasText: 'Cale Sèche' }).first().click(); }],
   ['12-structures-admin', 'Structures — coordonnées administratives', async p => { await p.locator('[data-act="stcTab"][data-tab="admin"]').click(); }],
-  ['13-preferences', 'Préférences', async p => { await p.goto(U + '#suivi'); if (await p.locator('[data-act="svBack"]').count()) await p.locator('[data-act="svBack"]').click(); await p.goto(U + '#preferences'); }],
+  ['13-contacts-liste', 'Contacts — liste', async p => { await p.goto(U + '#contacts'); if (await p.locator('[data-act="ctBack"]').count()) await p.locator('[data-act="ctBack"]').click(); }],
+  ['14-contacts-fiche', 'Contacts — fiche (Lucie Fabre, deux structures)', async p => { await p.locator('.ct-name', { hasText: 'Lucie Fabre' }).click(); }],
+  ['15-preferences', 'Préférences', async p => { await p.goto(U + '#suivi'); if (await p.locator('[data-act="svBack"]').count()) await p.locator('[data-act="svBack"]').click(); await p.goto(U + '#preferences'); }],
 ];
 const b = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
 const rows = [];

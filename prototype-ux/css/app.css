@@ -2036,3 +2036,83 @@ input.input[type=date]::-webkit-datetime-edit{padding:0}
 .page-tableau-de-bord .fin-tiles>.ft-due{box-shadow:none}
 .page-tableau-de-bord .card-head{padding-top:12px;padding-bottom:6px}
 .page-suivi .sv-stats{align-items:flex-start}
+
+/* ═════════ V10 — Répertoire › Contacts (même direction que les cartes Structures V9.3.1 : sobre, sans pastille) ═════════ */
+:root[data-mod="contacts"]{ --mod: #3E5C97; --mod-ink: #2F4878; --mod-tint: rgb(62 92 151 / .11); }
+:root[data-appearance="dark"][data-mod="contacts"]{ --mod: #9DB4EA; --mod-ink: #ADC1EF; --mod-tint: rgb(157 180 234 / .15); }
+.ct-bar{flex-wrap:nowrap}
+.ct-count{margin:0}
+.ct-av{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--hair);color:var(--c-ink);font-family:var(--font-display);font-weight:600;font-size:calc(.8125rem * var(--ts));letter-spacing:.02em}
+.ct-av.big{width:68px;height:68px;font-size:calc(1.4rem * var(--ts))}
+/* liste : carnet d'adresses, une surface, lettres en repère */
+.ct-book{border-radius:var(--r-card);background:var(--c-surface);box-shadow:var(--shadow-card);overflow:hidden}
+.ct-head,.ct-row{display:grid;grid-template-columns:minmax(14rem,1.25fr) minmax(10rem,1.1fr) minmax(12rem,1.1fr) minmax(8rem,.6fr);gap:4px 18px;align-items:center;padding:0 18px}
+.ct-head{padding-top:10px;padding-bottom:8px;font-size:var(--fs-small);color:var(--c-ink-2);border-bottom:1px solid var(--hair)}
+.ct-letter{position:sticky;top:0;z-index:1;margin:0;padding:8px 18px 4px;font-family:var(--font-display);font-size:calc(.95rem * var(--ts));font-weight:600;color:var(--mod-ink);background:var(--c-surface)}
+.ct-grp+.ct-grp .ct-letter{border-top:1px solid var(--hair)}
+.ct-list{list-style:none;margin:0;padding:0}
+.ct-row{position:relative;padding-top:10px;padding-bottom:10px}
+.ct-row+.ct-row{border-top:1px solid var(--hair)}
+.ct-row:hover{background:var(--c-hover)}
+.ct-who{display:flex;align-items:center;gap:12px;min-width:0}
+.ct-whot{display:grid;grid-template-columns:auto 1fr;align-items:baseline;column-gap:2px;min-width:0}
+.ct-name{padding:0;border:0;background:none;color:var(--c-ink);font:inherit;font-family:var(--font-display);font-size:calc(1rem * var(--ts));font-weight:600;letter-spacing:-.01em;text-align:left;cursor:pointer}
+.ct-name::after{content:"";position:absolute;inset:0}
+.ct-name:focus-visible{outline:none}
+.ct-row:focus-within{box-shadow:inset 0 0 0 2px var(--mod)}
+.ct-posts{grid-column:1 / -1;font-size:var(--fs-small);color:var(--c-ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-sts{display:flex;flex-wrap:wrap;gap:2px 10px;min-width:0;font-size:var(--fs-small)}
+.ct-st{position:relative;z-index:1;padding:0;border:0;background:none;color:var(--c-ink);font:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--hair-strong);text-underline-offset:3px}
+.ct-st:hover{text-decoration-color:var(--mod)}
+.ct-st.is-off{color:var(--c-ink-2)}
+.ct-coord{display:grid;min-width:0;font-size:var(--fs-small)}
+.ct-coord a{position:relative;z-index:1;color:var(--c-ink);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-coord a:hover{text-decoration:underline}
+.ct-sub{color:var(--c-ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-quick{display:none;gap:4px;position:relative;z-index:1}
+.ct-quick a{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:9px;background:var(--mod-tint);color:var(--mod-ink)}
+.ct-empty .stc-tabacts{justify-content:center}
+/* fiche */
+.ct-hero{display:flex;gap:18px;align-items:flex-start;padding:20px 22px;border-radius:var(--r-card);background:var(--c-surface);box-shadow:var(--shadow-card)}
+.ct-hero-t{display:grid;gap:6px;min-width:0}
+.ct-hero h1{margin:0;font-family:var(--font-display);font-size:calc(1.85rem * var(--ts));font-weight:650;letter-spacing:-.025em;line-height:1.1}
+.ct-hero h1 .star{font-size:.7em;vertical-align:.15em}
+.ct-hero-s{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0;font-size:var(--fs-list)}
+.ct-hero-s>span:first-of-type{min-width:0}
+.ct-body{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(18rem,1fr);gap:var(--gap);align-items:start}
+.ct-links-l{list-style:none;margin:10px 0 0;padding:0;display:grid}
+.ct-link{display:flex;align-items:flex-start;gap:12px;padding:10px 0}
+.ct-link+.ct-link{border-top:1px solid var(--hair)}
+.ct-link-t{display:grid;gap:1px;flex:1;min-width:0}
+.ct-link-n{justify-self:start;padding:0;border:0;background:none;color:var(--c-ink);font:inherit;font-family:var(--font-display);font-size:calc(1rem * var(--ts));font-weight:600;text-align:left;cursor:pointer}
+.ct-link-n:hover{text-decoration:underline;text-underline-offset:3px}
+.ct-role{font-size:var(--fs-small)}
+.ct-attach{margin-top:10px}
+.ct-coords{display:grid;gap:8px;margin:0}
+.ct-coords dt{font-size:var(--fs-small);color:var(--c-ink-2)}
+.ct-coords dd{margin:0}
+.ct-coords a{display:inline-flex;align-items:center;gap:6px;color:var(--mod-ink);text-decoration:none;overflow-wrap:anywhere}
+.ct-coords a:hover{text-decoration:underline}
+.stc-ps p{margin:0}
+/* Mac en fenêtre réduite : personne + structures, raccourcis à droite */
+@media (max-width:1180px){
+  .ct-head{display:none}
+  .ct-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+  .ct-coord{display:none}
+  .ct-quick{display:flex}
+}
+@media (max-width:1100px){ .ct-body{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:760px){
+  .ct-row{grid-template-columns:minmax(0,1fr) auto;padding:10px 12px}
+  .ct-sts{grid-column:1;grid-row:2;padding-left:48px}
+  .ct-quick{grid-column:2;grid-row:1 / span 2}
+  .ct-letter{padding:8px 12px 4px}
+  .ct-hero{padding:14px;gap:12px}
+  .ct-av.big{width:52px;height:52px;font-size:calc(1.1rem * var(--ts))}
+  .ct-hero h1{font-size:calc(1.4rem * var(--ts))}
+}
+@media (pointer:coarse) and (max-width:760px){
+  .page-contacts .btn.sm{position:relative;min-height:36px}
+  .page-contacts .btn.sm.icon{width:36px}
+}
+.ct-hero-st{display:inline-flex;align-items:flex-start;gap:6px;min-width:0}.ct-hero-st .ico{flex:none;margin-top:3px}
