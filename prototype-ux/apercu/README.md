@@ -1,7 +1,7 @@
-# MATRICE — aperçu du prototype UX/UI (V9.3.1)
+# MATRICE — aperçu du prototype UX/UI (V10)
 
 Aperçu statique, lisible sans JavaScript : captures Mac (1440 × 900) et iPhone (393 × 852) de chaque écran, puis le texte affiché.
-Données fictives. Branche `ux/refonte-uxui`, commit `7a5cbcb`, généré le 30/11/2026 10:09:54.
+Données fictives. Branche `ux/refonte-uxui`, commit `3dfc7df`, généré le 30/11/2026 22:12:26.
 Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code : https://github.com/Antcb/lartbo-matrice/tree/ux/refonte-uxui/prototype-ux
 
 ## Écrans
@@ -17,7 +17,9 @@ Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code
 - [Structures — recherche par contact (« ternier »)](#10-structures-recherche-contact) — [Mac](10-structures-recherche-contact-mac.jpg) · [iPhone](10-structures-recherche-contact-iphone.jpg)
 - [Structures — fiche (La Cale Sèche) : accueil et contacts](#11-structures-fiche) — [Mac](11-structures-fiche-mac.jpg) · [iPhone](11-structures-fiche-iphone.jpg)
 - [Structures — coordonnées administratives](#12-structures-admin) — [Mac](12-structures-admin-mac.jpg) · [iPhone](12-structures-admin-iphone.jpg)
-- [Préférences](#13-preferences) — [Mac](13-preferences-mac.jpg) · [iPhone](13-preferences-iphone.jpg)
+- [Contacts — liste](#13-contacts-liste) — [Mac](13-contacts-liste-mac.jpg) · [iPhone](13-contacts-liste-iphone.jpg)
+- [Contacts — fiche (Lucie Fabre, deux structures)](#14-contacts-fiche) — [Mac](14-contacts-fiche-mac.jpg) · [iPhone](14-contacts-fiche-iphone.jpg)
+- [Préférences](#15-preferences) — [Mac](15-preferences-mac.jpg) · [iPhone](15-preferences-iphone.jpg)
 
 <a id="01-tableau-de-bord"></a>
 ## Tableau de bord
@@ -2489,12 +2491,216 @@ Reprendre l’adresse de la fiche
 ```
 </details>
 
-<a id="13-preferences"></a>
+<a id="13-contacts-liste"></a>
+## Contacts — liste
+
+| Mac | iPhone |
+|---|---|
+| ![Contacts — liste — Mac](13-contacts-liste-mac.jpg) | ![Contacts — liste — iPhone](13-contacts-liste-iphone.jpg) |
+
+<details><summary>Texte de l’écran (Mac)</summary>
+
+```text
+Contacts
+
+DONNÉES FICTIVES
+
+Nouveau contact
+Projets
+Structures
+Contacts
+
+16 personnes
+
+Personne
+Structures
+Mail
+Téléphone
+C
+CR
+Camille Rouet
+★
+Programmateur·rice
+Le Grand Kiosque
+c.rouet@kiosque-rennes.test
+06 00 00 01 01
+CV
+Claire Vigier
+Administration
+Opéra de Limoges
+administration@opera-limoges.test
+05 00 00 01 10
+E
+EL
+Emma Laurent
+Manager
+Aucune structure
+emma.laurent@mail.test
+06 00 00 01 16
+H
+HM
+Hugo Ménard
+Régie générale
+Théâtre du Rempart
+La Vapeur
+hugo.menard@mail.test
+06 00 00 01 13
+I
+IC
+Inès Carrel
+Direction
+Festival des Marais
+direction@marais-fest.test
+06 00 00 01 02
+IM
+Inès Moreau
+Programmateur·rice
+Scène des Remparts
+ines.moreau@remparts.test
+06 00 00 01 03
+J
+JA
+Jules Arnaud
+Booker
+Agence Contre-Champ
+jules@contre-champ.test
+06 00 00 01 15
+L
+LG
+Léa Garnier
+Programmateur·rice
+Le Hangar Bleu
+lea@hangarbleu.test
+—
+LF
+Lucie Fabre
+Production
+Festival des Tilleuls
+Association Ondes Vives
+lucie@tilleuls.test
+06 00 00 01 08
+M
+ML
+Morgane Le Gall
+★
+Programmateur·rice
+La Cale Sèche
+morgane@calesche.test
+prog@calesche.test
+06 00 00 01 05
+N
+NE
+Nathan Esposito
+Direction
+Rencontres du Littoral
+nathan@littoral.test
+—
+P
+PL
+Paul Ledoux
+Direction
+Le Café des Rives
+paul@cafedesrives.test
+02 00 00 01 04
+PT
+Paul Ternier
+Président·e
+Le Hangar Bleu
+p.ternier@hangarbleu.test
+06 00 00 01 12
+S
+SB
+Sarah Benali
+Programmateur·rice
+Le Rocher
+sarah@lerocher.test
+—
+SD
+Sophie Dariot
+Programmateur·rice
+Salle Paul-Verdier
+sophie.dariot@verdier.test
+—
+Y
+YK
+Yann Kerhervé
+Régie technique
+La Cale Sèche
+regie@calesche.test
+—
+```
+</details>
+
+<a id="14-contacts-fiche"></a>
+## Contacts — fiche (Lucie Fabre, deux structures)
+
+| Mac | iPhone |
+|---|---|
+| ![Contacts — fiche (Lucie Fabre, deux structures) — Mac](14-contacts-fiche-mac.jpg) | ![Contacts — fiche (Lucie Fabre, deux structures) — iPhone](14-contacts-fiche-iphone.jpg) |
+
+<details><summary>Texte de l’écran (Mac)</summary>
+
+```text
+Contacts
+LF
+
+PRODUCTION
+
+Lucie Fabre
+
+Festival des Tilleuls · Association Ondes Vives
+DONNÉES FICTIVES
+
+Écrire
+Appeler
+Modifier
+Structures rattachées
+2
+La fonction propre à une structure se modifie depuis la fiche de la structure.
+FT
+Festival des Tilleuls
+Auch — Festival · Association
+Production · postes du contact
+Retirer
+AO
+Association Ondes Vives
+Annecy — Association · Festival
+Coordination · fonction dans cette structure
+Retirer
+Rattacher à une structure
+
+Structures actives seulement ; une structure inactive se rattache après réactivation.
+
+Coordonnées
+Modifier
+Mail
+lucie@tilleuls.test
+Téléphone
+06 00 00 01 08
+Postes
+
+Production
+
+Pas marqué ★ (contact principal).
+
+Prospection
+
+En prospection.
+
+Le désabonnement Brevo n’est jamais modifié. Exclure ou remettre en prospection (motif demandé, action tracée) n’est pas simulé ici.
+
+Notes
+
+Aucune note.
+```
+</details>
+
+<a id="15-preferences"></a>
 ## Préférences
 
 | Mac | iPhone |
 |---|---|
-| ![Préférences — Mac](13-preferences-mac.jpg) | ![Préférences — iPhone](13-preferences-iphone.jpg) |
+| ![Préférences — Mac](15-preferences-mac.jpg) | ![Préférences — iPhone](15-preferences-iphone.jpg) |
 
 <details><summary>Texte de l’écran (Mac)</summary>
 
