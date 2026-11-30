@@ -26,7 +26,7 @@ function snapshot(form){
   const d = {f: {}, h: {}};
   form.querySelectorAll('input[name], textarea[name], select[name], input[id], textarea[id], select[id]').forEach(el => {
     if (el.type === 'file' || el.type === 'search' || el.closest('.rt-bar, .pm-list, .gm-pick')) return;
-    if (el.type === 'hidden' && !el.classList.contains('dt-val') && !el.classList.contains('ac-val') && !el.classList.contains('tp-val')) return;
+    if (el.type === 'hidden' && !el.classList.contains('dt-val') && !el.classList.contains('ac-val') && !el.classList.contains('tp-val') && !el.classList.contains('draft-val')) return;
     const k = el.name || '#' + el.id;
     if (el.type === 'checkbox' || el.type === 'radio'){ (d.f[k] ||= {c: []}).c.push(el.checked ? el.value || 'on' : null); return; }
     d.f[k] = el.value;
@@ -55,6 +55,7 @@ function apply(form, d){
     if (e.classList.contains('dt-val')){ const t = e.parentElement?.querySelector('.dt-txt'); if (t && v){ const [y, m, j] = v.split('-'); t.value = `${j}/${m}/${y}`; } }
     if (e.tagName === 'TEXTAREA') fire(e, 'input');
     if (e.classList.contains('tp-val')) fire(e, 'tp-set');
+    if (e.classList.contains('draft-val')) fire(e, 'draft-set');   // (v1.78) valeur propre à la fenêtre (pièces jointes d'un mail…)
   }));
   Object.entries(d.h || {}).forEach(([id, html]) => { const el = form.querySelector('#' + CSS.escape(id)); if (el && el.innerHTML !== html){ el.innerHTML = html; fire(el, 'input'); } });
   fire(form, 'draft-applied');   // affichages qui dépendent des champs (pastilles d'adresses…) remis à jour

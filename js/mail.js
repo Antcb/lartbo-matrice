@@ -15,6 +15,7 @@ import { S } from './state.js';
 import { openModal } from './ui/modal.js';
 import { rtStyle, rtToolbar, wrapMail } from './ui/richtext.js';
 import { recipientsField, syncChips } from './ui/recipients.js';
+import { attOpenBtn, keepFiles, linksPanel, openAttachment, restoredFiles } from './ui/links.js';
 import { esc, fmtDate, toast, today, eur2, pct } from './utils.js';
 
 export const MAIL_KINDS = { confirmation: 'Confirmation', boucle_tech: 'Boucle accueil & technique', boucle_com: 'Boucle communication', prospection: 'Prospection', relance: 'Relance de prospection', autre: 'Autre' };
@@ -152,7 +153,8 @@ export async function prepareMail(showId, kind){
       <label for="ml-subj">Objet</label><input id="ml-subj">
     </div>
     ${rtToolbar('ml-body')}<div class="mail-preview" id="ml-body" contenteditable="true" style="${rtStyle()}" aria-label="Texte du mail (modifiable)"></div>
-    <div class="ml-att dropzone-soft"><b class="fiche-lbl">Pièces jointes</b> <span id="ml-files"></span>
+    ${linksPanel('ml-body')}
+    <div class="ml-att dropzone-soft"><b class="fiche-lbl">Pièces jointes</b> <span id="ml-files"></span><input type="hidden" class="draft-val" id="ml-files-draft">
       <label class="btn sm file-btn">Ajouter un fichier<input type="file" class="file-input" multiple id="ml-up"></label>
       <span class="drop-hint">ou glisse les fichiers ici</span></div>
     <p class="help">Le texte est modifiable ici. Les zones jaunes sont à compléter. « Envoyer maintenant » l’envoie tout de suite depuis production@ et note la date d’envoi dans le suivi de la date${SENT_FIELD[kind] ? ` (${esc(stepLabel(kind))})` : ''} ; « Enregistrer en brouillon » le met dans les brouillons Gmail.</p>
@@ -185,7 +187,9 @@ export async function prepareMail(showId, kind){
   const current = () => ({to: $('#ml-to').value.trim(), cc: $('#ml-cc').value.trim(), subject: $('#ml-subj').value.trim(), html: wrapMail($('#ml-body').innerHTML)});
   // Pièces jointes : celles du modèle (cochées) + celles ajoutées pour ce mail (bouton ou glisser-déposer)
   let files = [];
-  const drawFiles = () => { $('#ml-files').innerHTML = files.length ? attSizeHTML(files) + ' ' + files.map((f, i) => `<label class="att-chip"><input type="checkbox" data-att="${i}" ${f.on ? 'checked' : ''}> ${f.path ? '📎' : '🔗'} ${esc(f.name || 'Fichier Drive')}</label>`).join('') : '<span class="muted">aucune</span>'; };
+  // (v1.78, point 09) chaque pièce s'ouvre pour vérification (nouvel onglet) ; la liste est gardée dans le brouillon de la fenêtre
+  const drawFiles = () => { $('#ml-files').innerHTML = files.length ? attSizeHTML(files) + ' ' + files.map((f, i) => `<span class="att-chip"><label><input type="checkbox" data-att="${i}" ${f.on ? 'checked' : ''}> ${f.path ? '📎' : '🔗'} ${esc(f.name || 'Fichier Drive')}</label>${attOpenBtn(i)}</span>`).join('') : '<span class="muted">aucune</span>';
+    keepFiles($('#ml-files-draft'), files); };
   const draw = () => {
     const t = byId('mail_templates', $('#ml-tpl').value);
     files = [...(t.attachments || []).map(a => ({...a, on: true})), ...files.filter(f => f.mine)]; drawFiles();
@@ -229,6 +233,8 @@ export async function prepareMail(showId, kind){
     if (contactId && contactId !== s.conf_contact_id) save('shows', s.id, {conf_contact_id: contactId}, {rerender:false});
   });
   $('#ml-files').addEventListener('change', e => { const i = e.target.dataset.att; if (i != null){ files[i].on = e.target.checked; drawFiles(); } });
+  $('#ml-files').addEventListener('click', e => { const b = e.target.closest('[data-att-open]'); if (b){ e.preventDefault(); openAttachment(files[Number(b.dataset.attOpen)]); } });
+  $('#ml-files-draft').addEventListener('draft-set', () => { const f = restoredFiles($('#ml-files-draft')); if (f){ files = f; drawFiles(); } });
   $('#ml-up').addEventListener('change', async e => {
     for (const f of e.target.files){
       const path = `mails/${s.id}/${Date.now()}_${f.name.replace(/[^\w.\-]+/g, '_')}`;
