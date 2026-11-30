@@ -156,3 +156,27 @@ test('« Lieu à confirmer » d’une date liée : explication, puis les deux so
   expect((await ecritures(page)).filter(w => w.startsWith('shows')), 'seule sh-2 a été écrite (confirmation explicite)').toEqual(['shows:update']);
   expectClean(ctx);
 });
+
+test('« Lieu à confirmer » : date dont seul le département diffère de la structure → seulement « Choisir le lieu du concert » (v1.77.2)', async ({ page }) => {
+  const ctx = await openApp(page);
+  await ouvrir(page);
+  // sh-2 : ni adresse, ni code postal, même ville que la structure (Villeexemple, 75) ; seul son département diffère
+  await page.evaluate(async () => { const { S, touch } = await import('./js/state.js'); const s = S.db.shows.find(s => s.id === 'sh-2');
+    Object.assign(s, { department: '92', address: null, postal_code: null, city: 'Villeexemple' }); touch('shows'); (await import('./js/app.js')).render(); });
+  await page.locator('.plan-row[data-id="sh-2"] [data-act=lieuAConfirmer]').click();
+  const dlg = page.locator('dialog.ask');
+  await expect(dlg).toContainText('ne peut pas être confirmée telle quelle');
+  await expect(dlg).toContainText('département 92');
+  await expect(dlg.getByRole('button', { name: 'Le concert a lieu à cette adresse' })).toHaveCount(0);
+  await expect(dlg.getByRole('button', { name: 'Choisir le lieu du concert' })).toBeVisible();
+  await dlg.getByRole('button', { name: 'Annuler' }).click();
+  // même département (« 75 ») ou département de la date non renseigné : la confirmation reste proposée
+  for (const dep of ['75', null]) {
+    await page.evaluate(async d => { const { S, touch } = await import('./js/state.js'); S.db.shows.find(s => s.id === 'sh-2').department = d; touch('shows'); (await import('./js/app.js')).render(); }, dep);
+    await page.locator('.plan-row[data-id="sh-2"] [data-act=lieuAConfirmer]').click();
+    await expect(page.locator('dialog.ask').getByRole('button', { name: 'Le concert a lieu à cette adresse' })).toBeVisible();
+    await page.locator('dialog.ask').getByRole('button', { name: 'Annuler' }).click();
+  }
+  expect(await ecritures(page)).toEqual([]);
+  expectClean(ctx);
+});

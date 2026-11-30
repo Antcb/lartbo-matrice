@@ -27,6 +27,7 @@ import { rtStyle, rtToolbar } from './ui/richtext.js';
 import { callScript, editTemplate, prepareMail } from './mail.js';
 import { exportContractPdf, generateContract, validateFiche } from './contract.js';
 import { exportShows } from './exports.js';
+import { deptOf } from './fiche-fields.js';
 import { callProspect, cancelAutoRelances, closeNoAnswer, deleteProspect, detachShowFromSuivi, findMail, markLogSent, openProspection, prospectDeleteAsk, restoreRelances, setSuiviPlace } from './prospection.js';
 import { EMP_ACTIONS, editEmployee } from './views/employees.js';
 import { BUDGET_ACTIONS, confirmProvisionalCommission } from './budget-actions.js';
@@ -709,14 +710,17 @@ function focusLieu(large){
  * « Lieu à confirmer » d'une date (v1.77, point 12 — demande d'Anthony du 30/11/2026) : la carte place la date à la localisation de sa
  * structure faute de lieu confirmé (showPlace « inherited »). Deux actions : « Le concert a lieu à cette adresse » (case « Utiliser
  * l'adresse de la structure comme lieu de représentation », coordonnées de la structure si la date n'en a pas) — proposée seulement
- * si la date n'a ni adresse, ni code postal, ni autre ville propres ; « Choisir le lieu du concert » (fenêtre de la date, champ du lieu).
+ * si la date n'a ni adresse, ni code postal, ni autre ville propres, ni département différent de celui de la structure ; « Choisir le lieu du concert » (fenêtre de la date, champ du lieu).
  */
 async function lieuAConfirmer(id){
   const s = byId('shows', id), st = byId('structures', s?.structure_id); if (!s || !st) return;
   const lieuSt = [st.address, [st.postal_code, st.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') || st.name;
-  const possible = !s.address && !s.postal_code && (!s.city || norm(s.city) === norm(st.city || ''));   // relecture v1.77 : ni adresse, ni code postal, ni autre ville propres
+  // rien sur la date ne contredit l'adresse de la structure (décisions du 30/11/2026, 9 h 52 et 10 h 04) : ni adresse, ni code postal,
+  // ni autre ville propres, ni département différent (les deux renseignés)
+  const dD = deptOf('', s.department), dS = deptOf('', st.department_code);
+  const possible = !s.address && !s.postal_code && (!s.city || norm(s.city) === norm(st.city || '')) && !(dD && dS && dD !== dS);
   const v = await ask({title: 'Lieu à confirmer', text: `La carte place provisoirement cette date (${s.venue || '—'}, ${fmtDate(s.date) || 'sans date'}) à la localisation de sa structure, ${st.name} : ${lieuSt}. Le lieu du concert n’est pas encore confirmé.
-${possible ? `« Le concert a lieu à cette adresse » : l’adresse de ${st.name} devient le lieu de la date (fiche, contrat, mails, carte).` : `La date indique sa propre adresse, son code postal ou une autre ville (${[s.address, s.postal_code, s.city].filter(Boolean).join(', ')}) : l’adresse de la structure ne peut pas être confirmée telle quelle.`}
+${possible ? `« Le concert a lieu à cette adresse » : l’adresse de ${st.name} devient le lieu de la date (fiche, contrat, mails, carte).` : `La date indique sa propre adresse, son code postal, une autre ville ou un autre département (${[s.address, s.postal_code, s.city, dD && dS && dD !== dS ? 'département ' + dD : ''].filter(Boolean).join(', ')}) : l’adresse de la structure ne peut pas être confirmée telle quelle.`}
 « Choisir le lieu du concert » : ouvre la date pour sélectionner une autre salle ou préciser sa localisation.`,
     actions: [...(possible ? [{value: 'structure', label: 'Le concert a lieu à cette adresse'}] : []), {value: 'choisir', label: 'Choisir le lieu du concert', plain: possible}]});
   if (v === 'structure'){
