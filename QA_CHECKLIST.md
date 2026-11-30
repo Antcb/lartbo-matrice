@@ -141,6 +141,7 @@ Contrôles : V n · É n · NA n · NV n
 | N7 | Liste de plus de 300 lignes : 300 affichées + message. |
 | N8 | **Export des suivis** (C §6.33) : filtres actifs et recherche saisie repris ; .xlsx téléchargé sans aperçu ; une ligne par personne destinataire ou en copie (une fois par suivi) ; sinon une ligne de repli : étoilé → programmation → direction (hors technique et assistanat) → première adresse ; aucune adresse → champs vides ; colonnes dans l'ordre. |
 | N9 | **Export des dates** (C §6.34) : code postal (texte, zéro initial) et ville du lieu de représentation, jamais de l'organisateur domicilié ailleurs ; « Cachet HT » et « Montant HT après commission » indépendants ; commission 0 → net = cachet ; donnée manquante → vide. |
+| N10 | **Lieu du concert d'un suivi** (C §7.2, point 12) : par défaut seulement les salles / festivals de la structure ; « Rechercher un autre lieu ou une ville » (ville seule possible) ; ouvrir ou chercher ne modifie rien ; « Adresse du lieu à préciser » ; « Lieu à confirmer » cliquable (suivi, dates liées) avec ses deux actions ; date posée reprend le lieu ; date avec son lieu inchangée. |
 
 ## G. Règles métier et cohérence des données (C §6)
 | ID | Contrôle |

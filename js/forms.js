@@ -91,9 +91,12 @@ function placeHelp(s){
   const note = s?.id ? showPlaceNote(s) : '';
   return (note ? note + '. ' : '') + 'Sans lieu choisi, adresse propre ou cette case (cochée aussi en choisissant la structure elle-même comme lieu), l’adresse, le code postal et la ville du lieu restent à compléter dans la fiche, le contrat et les mails.';
 }
-/** Nouvelle date posée depuis un suivi (v1.60.2) : le lieu choisi dans le suivi s'il y en a un, sinon celui de sa structure */
+/** Nouvelle date posée depuis un suivi (v1.60.2) : le lieu choisi dans le suivi s'il y en a un, sinon celui de sa structure.
+ *  v1.77 (point 12) : lieu du suivi = l'adresse de sa structure (« Le concert a lieu à cette adresse ») → la date la reprend comme
+ *  lieu confirmé (case « Utiliser l'adresse de la structure… », vaut confirmation comme le choix de la structure elle-même). */
+const memeLieu = (pl, st) => !!st && ['venue', 'address', 'postal_code', 'city', 'lat', 'lng'].every(k => (pl[k] ?? null) === ((k === 'venue' ? st.name : st[k]) ?? null));
 export const showPrefillFromSuivi = (p, st) => { const pl = placeOfSuivi(p);
-  return pl ? {structure_id: st?.id || null, ...pl, venue: pl.venue || st?.name || null} : showPrefillFromStructure(st); };
+  return pl ? {structure_id: st?.id || null, ...pl, venue: pl.venue || st?.name || null, ...(memeLieu(pl, st) ? {venue_is_structure: true} : {})} : showPrefillFromStructure(st); };
 
 /** Coordonnées d'une date à l'enregistrement (v1.60.2) : un lieu ou une adresse choisis dans la fenêtre gardent les leurs ;
  *  un emplacement changé à la main est relocalisé (adresse complète si elle est connue) ; les coordonnées de la structure ne sont

@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.77.0 — 30/11/2026
+- lieu du concert d'un suivi : lieux de la structure par défaut, recherche élargie sur clic (ville seule possible), « Lieu à confirmer » cliquable avec deux actions, « Adresse du lieu à préciser » — point 12
+
+
 ## 1.76.2 — 30/11/2026
 - export des dates : commission inconnue → montant après commission vide (commission à 0 → net = cachet) — point 14
 
