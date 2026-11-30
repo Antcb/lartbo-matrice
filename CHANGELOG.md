@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.78.3 — 30/11/2026
+- liens à vérifier : aperçu reconnu aussi par le chemin du fichier ; téléchargement sans aperçu ouvert hors de l'onglet de MATRICE — relecture, point 09
+
+
 ## 1.78.2 — 30/11/2026
 - liens à vérifier : pièce jointe sans aperçu (.docx, .xlsx…) signalée et téléchargée directement — relecture B1, point 09
 
