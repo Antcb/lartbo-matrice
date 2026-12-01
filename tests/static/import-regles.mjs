@@ -201,6 +201,29 @@ ok(/^a_verifier · Homonymie/.test(`${ligne(plan(F5b, b5), 'Contacts', 2).statut
 const F5c = {contacts: [L(2, {first_name: 'Max', last_name: 'Deuxlieux', sref: 'La Grange Fictive'}), L(3, {first_name: 'Max', last_name: 'Deuxlieux', sref: 'Le Hangar Fictif', scp: '35000'})]};
 ok(plan(F5c, base0()).lignes.every(r => r.statut === 'a_verifier'), 'sans e-mail, même nom sur deux structures du fichier : à vérifier');
 
+// ══ 5 bis. Relecture du 01/12 (B1, B2) et points facultatifs ══
+// B1 : même personne avec e-mail sur une ligne, sans e-mail sur une autre → jamais deux fiches
+const B1 = {structures: [L(2, {ref: 'S1', name: 'Salle Un', postal_code: '01000'}), L(3, {ref: 'S2', name: 'Salle Deux', postal_code: '02000'})],
+  contacts: [L(2, {first_name: 'Léa', last_name: 'Martin', email: 'lea@x.example', sref: 'S1'}), L(3, {first_name: 'Léa', last_name: 'Martin', sref: 'S2'})]};
+const pB1 = plan(B1, base0());
+eq(pB1.ops.filter(o => o.table === 'contacts' && o.op === 'insert').length, 1, 'B1 : une seule fiche créée');
+ok(/^a_verifier · Même nom que la ligne 2 du fichier \(avec e-mail\)/.test(`${ligne(pB1, 'Contacts', 3).statut} · ${ligne(pB1, 'Contacts', 3).motif}`), 'B1 : la ligne sans e-mail passe « À vérifier » avec le motif');
+// B2 : même identifiant de structure sur deux lignes → la 2e « À vérifier », une seule écriture
+const B2 = {structures: [L(2, {id: 'aaaaaaaa-0000-4000-8000-000000000002', name: 'Le Hangar Fictif', address: '1 rue A'}), L(3, {id: 'aaaaaaaa-0000-4000-8000-000000000002', name: 'Le Hangar Fictif', address: '2 rue B'})]};
+const pB2 = plan(B2, base0());
+eq(pB2.ops.filter(o => o.table === 'structures').length, 1, 'B2 : une seule écriture pour la fiche');
+ok(/^a_verifier · Même identifiant MATRICE que la ligne 2/.test(`${ligne(pB2, 'Structures', 3).statut} · ${ligne(pB2, 'Structures', 3).motif}`), 'B2 : 2e ligne « À vérifier »');
+// structure du fichier désignée par son nom (sans la référence)
+const N1 = {structures: [L(2, {ref: 'G', name: 'Salle Gamma', postal_code: '03000'})], contacts: [L(2, {first_name: 'Gil', last_name: 'Gamma', email: 'gil@gamma.example', sref: 'Salle Gamma'})],
+  lieux: [L(2, {sref: 'salle gamma', scp: '3000', name: 'Petite salle'})]};
+const pN1 = plan(N1, base0());
+eq([ligne(pN1, 'Contacts', 2).statut, ligne(pN1, 'Salles / Festivals', 2).statut], ['creation', 'creation'], 'nom d’une structure du fichier accepté comme référence (avec ou sans code postal)');
+eq(pN1.ops.find(o => o.table === 'contact_structures').structure, {cle: 'S1'}, 'rattaché à la structure créée par le fichier');
+// identifiant + adresse déjà portée par un autre contact (mode mise à jour) → « À vérifier »
+const A1 = {contacts: [L(2, {id: 'cccccccc-0000-4000-8000-000000000004', first_name: 'Jean', last_name: 'Homonyme', email: 'ines@grange.example'})]};
+const pA1 = plan(A1, base0(), {mode: 'mettre_a_jour'});
+ok(/^a_verifier · Adresse « ines@grange\.example » déjà portée par « Inès Fictive »/.test(`${ligne(pA1, 'Contacts', 2).statut} · ${ligne(pA1, 'Contacts', 2).motif}`) && !pA1.ops.length, 'adresse d’un autre contact : jamais donnée par l’import');
+
 // ══ 6. Lecture des en-têtes et des valeurs ══
 eq(R.colonnesDe(['Nom *', 'référence (dans ce fichier)', 'CODE POSTAL', 'E-mail generique', 'Colonne libre'], 'structures', outils.norm), ['name', 'ref', 'postal_code', 'generic_email', null], 'en-têtes reconnus sans majuscules, accents ni « * »');
 eq([R.cpKey('1000'), R.cpKey('1000', 'Belgique'), R.cpKey(' 75 001 ')], ['01000', '1000', '75001'], 'codes postaux');

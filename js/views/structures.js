@@ -197,7 +197,7 @@ export function viewStructures(){
       ${sel.length ? '<button type="button" class="btn sm ghost" data-act="filterTag" data-tag="">Tout afficher</button>' : ''}</div>` : '';
   // sélection (v1.80) : gardée d'un filtre à l'autre ; « tout sélectionner » prend TOUS les résultats filtrés, au-delà des 300 affichés
   const nSel = S.selStructs.size, tous = rows.length && rows.every(s => S.selStructs.has(s.id));
-  const horsListe = nSel ? [...S.selStructs].filter(id => !rows.some(s => s.id === id)).length : 0;
+  const ids = nSel ? new Set(rows.map(s => s.id)) : null, horsListe = nSel ? [...S.selStructs].filter(id => !ids.has(id)).length : 0;   // Set : rapide sur 6 000 lignes
   return viewHead('Structures', {sub:`${rows.length} structure${rows.length>1?'s':''}${near?` à moins de ${near.km} km de ${esc(near.label)}`:''}`,
       actions:`${importAutorise() ? '<button class="btn" data-act="importExcel" title="Importer des structures, contacts et salles / festivals depuis un fichier Excel (prévisualisation avant toute écriture)">Importer (.xlsx)</button>' : ''}
         <button class="btn" data-act="exportProspection" title="${nSel ? 'Exporter les structures sélectionnées' : 'Exporter tous les résultats de la liste filtrée'} : une ligne par contact des fonctions choisies">Exporter${nSel ? ` la sélection (${nSel})` : ` (${rows.length})`}</button>

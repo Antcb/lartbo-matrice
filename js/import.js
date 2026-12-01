@@ -230,9 +230,9 @@ function recap(st){
 // ═══════════════ Export prospection ═══════════════
 export async function exportProspection(){
   // ordre de la liste ; sélection : dans l'ordre de la liste, puis les structures cochées hors des résultats actuels (par nom)
-  const liste = structuresFiltrees().rows, sel = S.selStructs.size;
+  const liste = structuresFiltrees().rows, sel = S.selStructs.size, dansListe = new Set(liste.map(s => s.id));
   const structures = !sel ? liste : [...liste.filter(s => S.selStructs.has(s.id)),
-    ...S.db.structures.filter(s => S.selStructs.has(s.id) && !liste.includes(s)).sort((a, b) => a.name.localeCompare(b.name, 'fr'))];
+    ...S.db.structures.filter(s => S.selStructs.has(s.id) && !dansListe.has(s.id)).sort((a, b) => a.name.localeCompare(b.name, 'fr'))];
   if (sel && structures.length < sel) toast(`${sel - structures.length} structure(s) sélectionnée(s) introuvable(s) (supprimée(s)) : ignorée(s)`);
   if (!structures.length) return toast('Aucune structure à exporter : la liste filtrée est vide', true);
   const fonctions = fonctionsExistantes(base(), norm);
