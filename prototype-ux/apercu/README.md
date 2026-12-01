@@ -1,7 +1,7 @@
-# MATRICE — aperçu du prototype UX/UI (V10)
+# MATRICE — aperçu du prototype UX/UI (V10.1)
 
 Aperçu statique, lisible sans JavaScript : captures Mac (1440 × 900) et iPhone (393 × 852) de chaque écran, puis le texte affiché.
-Données fictives. Branche `ux/refonte-uxui`, commit `3dfc7df`, généré le 30/11/2026 22:12:26.
+Données fictives. Branche `ux/refonte-uxui`, commit `4a48807`, généré le 01/12/2026 11:32:13.
 Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code : https://github.com/Antcb/lartbo-matrice/tree/ux/refonte-uxui/prototype-ux
 
 ## Écrans
@@ -2512,10 +2512,6 @@ Contacts
 
 16 personnes
 
-Personne
-Structures
-Mail
-Téléphone
 C
 CR
 Camille Rouet
@@ -2571,7 +2567,6 @@ Léa Garnier
 Programmateur·rice
 Le Hangar Bleu
 lea@hangarbleu.test
-—
 LF
 Lucie Fabre
 Production
@@ -2586,15 +2581,14 @@ Morgane Le Gall
 Programmateur·rice
 La Cale Sèche
 morgane@calesche.test
-prog@calesche.test
 06 00 00 01 05
++ 1 autre
 N
 NE
 Nathan Esposito
 Direction
 Rencontres du Littoral
 nathan@littoral.test
-—
 P
 PL
 Paul Ledoux
@@ -2614,20 +2608,17 @@ Sarah Benali
 Programmateur·rice
 Le Rocher
 sarah@lerocher.test
-—
 SD
 Sophie Dariot
 Programmateur·rice
 Salle Paul-Verdier
 sophie.dariot@verdier.test
-—
 Y
 YK
 Yann Kerhervé
 Régie technique
 La Cale Sèche
 regie@calesche.test
-—
 ```
 </details>
 
@@ -2643,52 +2634,38 @@ regie@calesche.test
 ```text
 Contacts
 LF
-
-PRODUCTION
-
 Lucie Fabre
 
-Festival des Tilleuls · Association Ondes Vives
-DONNÉES FICTIVES
+Production
 
+DONNÉES FICTIVES
 Écrire
 Appeler
 Modifier
-Structures rattachées
+Structures
 2
-La fonction propre à une structure se modifie depuis la fiche de la structure.
 FT
 Festival des Tilleuls
-Auch — Festival · Association
-Production · postes du contact
+Production
+(postes du contact)
+Auch
 Retirer
 AO
 Association Ondes Vives
-Annecy — Association · Festival
-Coordination · fonction dans cette structure
+Coordination
+Annecy
 Retirer
 Rattacher à une structure
-
-Structures actives seulement ; une structure inactive se rattache après réactivation.
-
 Coordonnées
-Modifier
 Mail
 lucie@tilleuls.test
 Téléphone
 06 00 00 01 08
-Postes
-
-Production
-
-Pas marqué ★ (contact principal).
-
 Prospection
 
 En prospection.
 
-Le désabonnement Brevo n’est jamais modifié. Exclure ou remettre en prospection (motif demandé, action tracée) n’est pas simulé ici.
-
+Brevo et exclusion
 Notes
 
 Aucune note.
