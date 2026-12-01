@@ -1,4 +1,4 @@
-# MATRICE — prototype UX/UI V10 « Booking, Suivi et Structures »
+# MATRICE — prototype UX/UI V10.1 « Booking, Suivi et Structures »
 
 Branche `ux/refonte-uxui`, créée depuis `main` au commit `ee1f806` (v1.68.3, 26/11/2026). `main` inchangée depuis.
 Référentiel graphique sur cette branche : **cahier des charges UX/UI v1.0** (arbitrage A2). `DESIGN_SYSTEM.md` reste celui de `main`.
@@ -21,6 +21,10 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Aucune connexion : ni Supabase, ni Google, ni Pennylane, ni Brevo. Aucun appel réseau.
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
+
+## V10.1 (01/12/2026) — Contacts : passe visuelle (site public et artefact non mis à jour)
+- Liste : lettre en marge, nom en premier plan, structures en texte simple, coordonnées regroupées à droite et en retrait ; plus d'en-tête de tableau. iPhone inchangé dans sa composition.
+- Fiche : identité sur le fond de page (grand nom, postes), actions plus grandes ; un seul plan (structures au centre, coordonnées / prospection / notes à côté) ; fonction propre mise en avant ; aides repliées sous une icône ; section « Postes » et libellés redondants retirés. Parcours, données et règles inchangés. Captures : `captures/v10-1-contacts-avant-apres/` et `captures/v10-contacts/` (mises à jour).
 
 ## V10 (30/11/2026) — Répertoire › Contacts (site public et artefact non mis à jour)
 - Nouvel écran `js/contacts.js` repris de main (lecture seule) : liste (recherche sur nom, mails, téléphones, postes, structures ; ordre alphabétique ; 300 premiers ; « Aucun contact ne correspond. »), fiche (coordonnées, postes, structures rattachées avec fonction propre, prospection, notes), formulaire de editContact (Prénom, Nom, Poste(s), ★, Mail, Mail 2, Téléphone, Téléphone 2, Structures, Notes ; au moins un nom ; doublon de mail sans fusion ; suppression).

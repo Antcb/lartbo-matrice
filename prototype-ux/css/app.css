@@ -2116,3 +2116,103 @@ input.input[type=date]::-webkit-datetime-edit{padding:0}
   .page-contacts .btn.sm.icon{width:36px}
 }
 .ct-hero-st{display:inline-flex;align-items:flex-start;gap:6px;min-width:0}.ct-hero-st .ico{flex:none;margin-top:3px}
+
+/* ═════════ V10.1 — Contacts : passe visuelle (Geist, sobre, sans couleur ni badge ajoutés) ═════════ */
+/* liste — carnet : la lettre en marge, le nom en premier plan, structures puis coordonnées en retrait */
+.page-contacts .ct-book{padding:4px 0 8px}
+.page-contacts .ct-grp{display:grid;grid-template-columns:3.25rem minmax(0,1fr)}
+.page-contacts .ct-grp+.ct-grp{border-top:1px solid var(--hair)}
+.page-contacts .ct-letter{position:static;grid-column:1;padding:16px 0 0 20px;border:0;background:none;font-family:var(--font-ui);font-size:calc(1.05rem * var(--ts));font-weight:500;color:var(--c-ink-2)}
+.page-contacts .ct-grp+.ct-grp .ct-letter{border-top:0}
+.page-contacts .ct-list{grid-column:2}
+.page-contacts .ct-row{grid-template-columns:minmax(13rem,1.2fr) minmax(9rem,1fr) minmax(12rem,1fr);gap:4px 24px;padding:12px 20px 12px 0;border-radius:0}
+.page-contacts .ct-row+.ct-row{border-top:1px solid var(--hair)}
+.page-contacts .ct-row:hover{background:none}
+.page-contacts .ct-row:hover .ct-name{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.page-contacts .ct-row:focus-within{box-shadow:none;outline:2px solid var(--mod);outline-offset:-2px;border-radius:var(--r-tile)}
+.page-contacts .ct-av{width:40px;height:40px;font-family:var(--font-ui);font-weight:500;font-size:calc(.8125rem * var(--ts));letter-spacing:.03em;color:var(--c-ink-2);background:none;box-shadow:inset 0 0 0 1px var(--hair-strong)}
+.page-contacts .ct-nl{display:inline-flex;align-items:baseline;gap:4px;min-width:0}
+.page-contacts .ct-whot{display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
+.page-contacts .ct-name{font-family:var(--font-ui);font-size:calc(1.0625rem * var(--ts));font-weight:600;letter-spacing:-.012em}
+.page-contacts .ct-posts{font-size:var(--fs-small)}
+.page-contacts .ct-sts{gap:2px 14px;font-size:var(--fs-list)}
+.page-contacts .ct-st{text-decoration:none;color:var(--c-ink)}
+.page-contacts .ct-st:hover{text-decoration:underline;text-underline-offset:3px}
+.page-contacts .ct-coord{justify-items:end;text-align:right;gap:1px;color:var(--c-ink-2)}
+.page-contacts .ct-coord a{color:var(--c-ink-2)}
+.page-contacts .ct-coord a:hover{color:var(--c-ink)}
+.page-contacts .ct-tel{font-variant-numeric:tabular-nums}
+.page-contacts .ct-quick a{background:none;box-shadow:inset 0 0 0 1px var(--hair-strong);color:var(--c-ink)}
+.page-contacts .ct-quick a:hover{background:var(--c-hover)}
+/* fiche — identité sur le fond, un seul plan pour le reste */
+.page-contacts .ct-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px 22px;padding:6px 4px 18px;border-radius:0;background:none;box-shadow:none}
+.page-contacts .ct-av.big{width:84px;height:84px;font-size:calc(1.6rem * var(--ts));font-family:var(--font-ui);font-weight:500;color:var(--c-ink);background:var(--c-surface);box-shadow:var(--shadow-card)}
+.page-contacts .ct-hero-t{display:grid;gap:4px;justify-items:start}
+.page-contacts .ct-hero h1{font-family:var(--font-ui);font-size:calc(2.25rem * var(--ts));font-weight:650;letter-spacing:-.03em;line-height:1.05}
+.page-contacts .ct-hero-p{margin:0;font-size:calc(1rem * var(--ts));color:var(--c-ink-2)}
+.page-contacts .ct-hero .chip{margin-top:4px}
+.page-contacts .ct-acts{align-self:center;margin:0;gap:8px}
+.page-contacts .ct-act{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;white-space:nowrap}
+.page-contacts .ct-act.icon{width:40px;padding:0}
+.page-contacts .ct-sheet{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(16rem,1fr);border-radius:var(--r-card);background:var(--c-surface);box-shadow:var(--shadow-card);overflow:hidden}
+.page-contacts .ct-h{display:flex;align-items:center;gap:8px;margin:0;font-family:var(--font-ui);font-size:calc(.8125rem * var(--ts));font-weight:600;letter-spacing:.01em;color:var(--c-ink-2)}
+.page-contacts .ct-h .count{background:none;padding:0;font-size:inherit;font-weight:500}
+.page-contacts .ct-links{padding:18px 22px 20px}
+.page-contacts .ct-links-h{display:flex;align-items:center;gap:6px}
+.page-contacts .ct-links-l{margin:6px 0 0}
+.page-contacts .ct-link{align-items:center;gap:14px;padding:14px 0}
+.page-contacts .ct-link .stc-mono{width:40px;height:40px;border-radius:11px}
+.page-contacts .ct-link-t{gap:2px}
+.page-contacts .ct-link-n{font-family:var(--font-ui);font-size:calc(1.0625rem * var(--ts));font-weight:600;letter-spacing:-.01em}
+.page-contacts .ct-role{font-size:var(--fs-list);color:var(--c-ink-2)}
+.page-contacts .ct-role.own{color:var(--c-ink);font-weight:500}
+.page-contacts .ct-link-m{font-size:var(--fs-small);color:var(--c-ink-2)}
+.page-contacts .ct-unlink{color:var(--c-ink-2)}
+.page-contacts .ct-unlink:hover{color:var(--c-ink)}
+.page-contacts .ct-none{margin:10px 0 0}
+.page-contacts .ct-attach{margin-top:8px;padding-top:12px;border-top:1px solid var(--hair)}
+.page-contacts .ct-side{display:grid;align-content:start;background:color-mix(in srgb,var(--c-ink) 2.5%,transparent);border-left:1px solid var(--hair)}
+.page-contacts .ct-side section{display:grid;gap:8px;padding:18px 22px}
+.page-contacts .ct-side section+section{border-top:1px solid var(--hair)}
+.page-contacts .ct-side p{margin:0;font-size:var(--fs-list)}
+.page-contacts .ct-coords{gap:6px}
+.page-contacts .ct-coords a{color:var(--c-ink);font-size:var(--fs-list)}
+.page-contacts .ct-coords a .ico{color:var(--c-ink-2)}
+.ct-help{font-size:var(--fs-small);color:var(--c-ink-2)}
+.ct-help summary{display:inline-flex;align-items:center;gap:5px;min-height:28px;list-style:none;cursor:pointer;border-radius:6px}
+.ct-help summary::-webkit-details-marker{display:none}
+.ct-help summary:hover{color:var(--c-ink)}
+.ct-help summary:focus-visible{outline:2px solid var(--mod);outline-offset:2px}
+.ct-help[open] p{margin:6px 0 0;max-width:40rem;line-height:1.45}
+.ct-links-h .ct-help{flex:1}
+.ct-links-h .ct-help summary{min-width:28px;justify-content:center}
+@media (max-width:1180px){
+  .page-contacts .ct-row{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto}
+  .page-contacts .ct-coord{display:none}
+}
+@media (max-width:1100px){
+  .page-contacts .ct-sheet{grid-template-columns:minmax(0,1fr)}
+  .page-contacts .ct-side{border-left:0;border-top:1px solid var(--hair)}
+  .page-contacts .ct-hero{grid-template-columns:auto minmax(0,1fr)}
+  .page-contacts .ct-acts{grid-column:1 / -1}
+}
+@media (max-width:760px){
+  .page-contacts .ct-grp{grid-template-columns:2.1rem minmax(0,1fr)}
+  .page-contacts .ct-letter{padding:14px 0 0 12px;font-size:calc(.95rem * var(--ts))}
+  .page-contacts .ct-row{grid-template-columns:minmax(0,1fr) auto;padding:10px 12px 10px 0}
+  .page-contacts .ct-sts{padding-left:52px;font-size:var(--fs-small)}
+  .page-contacts .ct-hero{gap:4px 14px;padding:2px 2px 14px}
+  .page-contacts .ct-av.big{width:60px;height:60px;font-size:calc(1.2rem * var(--ts))}
+  .page-contacts .ct-hero h1{font-size:calc(1.6rem * var(--ts))}
+  .page-contacts .ct-acts{gap:8px;margin-top:10px}
+  .page-contacts .ct-act{justify-content:center;min-height:44px;padding:0 10px}
+  .page-contacts .ct-act.icon{width:44px}
+  .page-contacts .ct-links{padding:14px 14px 16px}
+  .page-contacts .ct-side section{padding:14px}
+}
+@media (max-width:760px){
+  .page-contacts .ct-act-edit,.page-contacts .ct-acts .ct-act.icon{width:44px;padding:0}
+  .page-contacts .ct-act-edit span{display:none}
+  .page-contacts .ct-acts{display:flex}   /* Écrire et Appeler se partagent la largeur ; Modifier et « … » en icônes de 44 px */
+  .page-contacts .ct-acts a.ct-act{flex:1 1 0;min-width:0}
+}
