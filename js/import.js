@@ -1,5 +1,5 @@
 /**
- * (v1.80, Partie I priorité 01 — demande d'Anthony du 01/12/2026) Écrans de l'import Excel et de l'export prospection (Structures).
+ * (v1.81, Partie I priorité 01 — demande d'Anthony du 01/12/2026) Écrans de l'import Excel et de l'export prospection (Structures).
  * Règles : js/import-regles.js et js/export-prospection.js (sans état, testées) ; fichiers Excel : js/import-xlsx.js.
  *
  * Import : réservé aux adresses du réglage import_masse_emails (bouton masqué ailleurs ; la base refuse la création du lot pour
@@ -13,7 +13,7 @@ import { render } from './app.js';
 import { STRUCT_TAGS } from './constants.js';
 import { FORMAT_FIELD, exportTable } from './exports.js';
 import { COLONNES_PROSPECTION, fonctionsExistantes, lignesProspection } from './export-prospection.js';
-import { MODES, STATUTS, lignesRejetees, planImport, typesNouveaux } from './import-regles.js';
+import { MODES, STATUTS, etatBrevo, lignesRejetees, planImport, typesNouveaux } from './import-regles.js';
 import { lireClasseur, telechargerModele, telechargerRecap, telechargerRejets } from './import-xlsx.js';
 import { importAutorise, lienStructure } from './selectors.js';
 import { S, touch } from './state.js';
@@ -198,11 +198,11 @@ async function executer(st, zone, bouton){
 async function suiviBrevo(ids, depuis){
   if (!ids.length) return [];
   const lire = async () => { const out = []; for (let i = 0; i < ids.length; i += 100){ const {data} = await sb.from('contacts').select('id, display_name, email, email_2, brevo_at, brevo_error').in('id', ids.slice(i, i + 100)); out.push(...(data || [])); } return out; };
-  const etat = c => !c.email && !c.email_2 ? 'sans e-mail (non concerné)' : c.brevo_at && c.brevo_at >= depuis ? (c.brevo_error ? 'échec' : 'synchronisé') : 'sans réponse';
+  const etat = c => etatBrevo(c, depuis);
   let rows = [];
   for (let t = 0; t < 20; t++){
     rows = await lire();
-    if (rows.every(c => etat(c) !== 'sans réponse')) break;
+    if (rows.every(c => etat(c) !== 'en attente')) break;
     await new Promise(ok => setTimeout(ok, 3000));
   }
   return rows.map(c => ({id: c.id, nom: c.display_name, email: c.email || c.email_2 || '', etat: etat(c), erreur: etat(c) === 'échec' ? c.brevo_error : ''}));
@@ -216,7 +216,7 @@ function recap(st){
     <p class="m0"><b>3. Récapitulatif</b> du lot du ${fmtDate(l.created_at)} à ${fmtTime(l.created_at)} — « ${esc(l.fichier || '')} », ${esc(MODES[l.mode])}.</p>
     <p class="m0 mt-sm"><b>Dans MATRICE :</b> ${e.ok} écriture${e.ok > 1 ? 's' : ''} réussie${e.ok > 1 ? 's' : ''}${e.echecs ? ` · <span class="warn-txt">${pluriel(e.echecs, 'échec')}</span> (lignes signalées ci-dessous)` : ''}.</p>
     <p class="m0"><b>Synchronisation Brevo</b> (distincte de MATRICE) : ${Object.entries(br).map(([k, n]) => `${esc(k)} : ${n}`).join(' · ') || 'aucun contact concerné'}.
-      ${br['sans réponse'] ? '<span class="help">« Sans réponse » : pas encore traité, ou non envoyé à Brevo (contact hors prospection, mode essai, clé Brevo absente).</span>' : ''}</p>
+      ${br['en attente'] ? '<span class="help">« En attente » : Brevo n’a pas encore répondu dans la minute d’attente ; la synchronisation continue d’elle-même (rien à relancer). Elle reste en attente si Brevo n’est pas branché (clé absente) ou en mode essai pour une adresse hors de la liste d’essai.</span>' : ''}</p>
     <div class="vh-actions mt-sm"><button type="button" class="btn primary" data-imp="recap">Télécharger le récapitulatif (.xlsx)</button>
       ${l.lignesRejetees?.length ? `<button type="button" class="btn" data-imp="rejets">Lignes non importées (${l.lignesRejetees.length})</button>` : ''}
       <button type="button" class="btn ghost" data-imp="autre">Importer un autre fichier</button></div>
@@ -238,7 +238,8 @@ export async function exportProspection(){
   const fonctions = fonctionsExistantes(base(), norm);
   await openModal({title: 'Exporter pour la prospection', saveLabel: 'Exporter', values: {fonctions: [], format: 'xlsx'},
     extraTop: `<p class="help">${sel ? `<b>${structures.length} structure${structures.length > 1 ? 's' : ''} sélectionnée${structures.length > 1 ? 's' : ''}</b>` : `<b>${pluriel(structures.length, 'structure')}</b> : tous les résultats de la liste filtrée, toutes pages confondues`}.
-      Une ligne par contact dont la fonction dans la structure est cochée (une seule fois par structure) ; sinon une ligne avec la première adresse des contacts de la fiche, à défaut l’e-mail générique (la structure reste même sans e-mail). Les adresses désabonnées dans Brevo sont gardées ; Brevo n’est ni lu ni modifié.</p>`,
+      Une ligne par contact dont la fonction dans la structure est cochée (une seule fois par structure) ; sinon une ligne avec la première adresse des contacts de la fiche, à défaut l’e-mail générique (la structure reste même sans e-mail). Les contacts exclus de la prospection dans MATRICE ne sont jamais exportés (ni leur adresse) ; les adresses désabonnées dans Brevo sont gardées ; Brevo n’est ni lu ni modifié.</p>
+      <p class="help"><b>Format recommandé : .xlsx</b> — les codes postaux (01000) et les téléphones (+33…) s’ouvrent dans Excel tels quels. En CSV, Excel peut retirer le zéro initial d’un code postal ou transformer un numéro ; les valeurs qui commencent par =, +, - ou @ y sont précédées d’une apostrophe pour qu’Excel ne les lise jamais comme des formules.</p>`,
     fields: [{k: 'fonctions', label: 'Fonctions à exporter', type: 'checks', full: true, options: fonctions.map(f => [f, f])}, FORMAT_FIELD],
     onSave: async v => {
       const rows = lignesProspection(structures, base(), {fonctions: v.fonctions || [], lien: lienStructure}, outils);

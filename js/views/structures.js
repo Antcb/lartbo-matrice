@@ -66,7 +66,7 @@ export function structurePage(st){
     actions:`<button class="btn ${isInactive(st) ? '' : 'primary'}" data-act="prospection" data-id="${st.id}" title="Mail de prospection depuis un modèle : brouillon ou envoi, suivi et relance créés automatiquement">Prospection</button>
       ${(m => m ? `<button class="btn" data-act="relance" data-id="${m.id}" title="Relance en réponse au mail « ${esc(m.mail_subject || '')} »">Relance${m.relances ? ` (${m.relances + 1}e)` : ''}</button>` : '')(lastProspectMail(st.id))}
       <button class="btn" data-act="editStructure" data-id="${st.id}">Modifier la fiche</button>
-      <button class="btn sm ghost" data-act="copyStructLink" data-id="${st.id}" title="Lien direct vers cette fiche (Q25, v1.80)">Copier le lien</button>
+      <button class="btn sm ghost" data-act="copyStructLink" data-id="${st.id}" title="Lien direct vers cette fiche (Q25, v1.81)">Copier le lien</button>
       <button class="btn" data-act="newShowFor" data-id="${st.id}">Nouvelle date</button>
       <button class="btn" data-act="newTaskFor" data-id="${st.id}">Nouvelle tâche</button>
       <button class="btn" data-act="newSuiviFor" data-id="${st.id}">Nouveau suivi</button>
@@ -155,7 +155,7 @@ const tagLink = t => `<button type="button" class="badge tag tag-link" data-act=
 
 /**
  * Résultats de la liste Structures, filtres actifs compris (recherche, types, inactives, « autour de »), triés, SANS la limite
- * d'affichage : la liste en montre les 300 premiers, l'export prospection (v1.80) les prend tous.
+ * d'affichage : la liste en montre les 300 premiers, l'export prospection (v1.81) les prend tous.
  */
 export function structuresFiltrees(){
   const words = norm(S.search.structures).split(/\s+/).filter(Boolean);
@@ -164,7 +164,7 @@ export function structuresFiltrees(){
   if (sel.length) rows = rows.filter(s => sel.some(t => (s.tags||[]).includes(t)));   // au moins un des types choisis (OU, décision d'Anthony du 01/11/2026)
   if (words.length) rows = rows.filter(s => { const hay = hayOf([s.name,...eventsOfStructure(s.id).map(e=>e.name),s.address,s.city,s.postal_code,s.department_code,s.department_name,s.region,s.country,...(s.tags||[]),
       // les contacts de la structure : nom, mails, téléphones (on retrouve une structure par le mail d'un de ses contacts)
-      ...linksOfStructure(s.id).flatMap(c => [c.display_name, c.email, c.email_2, c.phone, c.phone_2]), s.generic_email, s.generic_phone].join(' '));   // + coordonnées génériques (v1.80)
+      ...linksOfStructure(s.id).flatMap(c => [c.display_name, c.email, c.email_2, c.phone, c.phone_2]), s.generic_email, s.generic_phone].join(' '));   // + coordonnées génériques (v1.81)
     return words.every(w => hay.includes(w)); });
   const near = S.near;   // {label, lat, lng, km}
   const dist = new Map();
@@ -195,7 +195,7 @@ export function viewStructures(){
         <div class="tag-dd-list" role="group" aria-label="Filtrer par type">${tags.map(t => `<button type="button" class="ac-item ${sel.includes(t)?'on':''}" data-act="filterTag" data-tag="${esc(t)}" aria-pressed="${sel.includes(t)}"><span class="pp-box" aria-hidden="true">${sel.includes(t)?'✓':''}</span>${esc(t)} <span class="n">${counts.get(t)}</span></button>`).join('')}</div></details>
       ${sel.map(t => `<button type="button" class="tag-chip on" data-act="filterTag" data-tag="${esc(t)}" aria-label="Retirer le filtre ${esc(t)}">${esc(t)} ✕</button>`).join('')}
       ${sel.length ? '<button type="button" class="btn sm ghost" data-act="filterTag" data-tag="">Tout afficher</button>' : ''}</div>` : '';
-  // sélection (v1.80) : gardée d'un filtre à l'autre ; « tout sélectionner » prend TOUS les résultats filtrés, au-delà des 300 affichés
+  // sélection (v1.81) : gardée d'un filtre à l'autre ; « tout sélectionner » prend TOUS les résultats filtrés, au-delà des 300 affichés
   const nSel = S.selStructs.size, tous = rows.length && rows.every(s => S.selStructs.has(s.id));
   const ids = nSel ? new Set(rows.map(s => s.id)) : null, horsListe = nSel ? [...S.selStructs].filter(id => !ids.has(id)).length : 0;   // Set : rapide sur 6 000 lignes
   return viewHead('Structures', {sub:`${rows.length} structure${rows.length>1?'s':''}${near?` à moins de ${near.km} km de ${esc(near.label)}`:''}`,

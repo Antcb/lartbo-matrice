@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.81.0 — 01/12/2026
+- Partie I, priorité 01 — import Excel des structures, contacts et salles / festivals (modèle, prévisualisation, rapprochement, compléter ou mettre à jour, lignes à vérifier ou rejetées, récapitulatif daté, synchronisation Brevo par le mécanisme existant : synchronisé / en attente / échec ; relance après interruption sans doublon) ; export prospection depuis Structures (.xlsx recommandé ou CSV protégé contre les formules ; contacts exclus de la prospection jamais exportés, y compris en repli) ; e-mail et téléphone génériques ; lien direct vers une fiche structure
+
+
 ## 1.80.0 — 01/12/2026
 - Production : les dates annulées (avec ou sans fiche d'annulation) apparaissent dans la liste avec les autres dates de l'artiste, sur fond rouge pâle avec une étiquette ; dans les chiffres, une date annulée sans fiche ne compte que ses lignes émises ou payées (demande d'Anthony du 01/12/2026)
 

@@ -31,7 +31,7 @@ export const S = {
   openProd: new Set(), mapHidden: new Set(JSON.parse(localGet('mapHidden') || '[]')), routePick: {a:null,b:null}, routeCache: {}, search:{},
   showCancelled:false, projectPage:null, structurePage:null, suiviPage:null, focusProspect:null,
   lieuLarge: null,         // suivi dont le lieu du concert est cherché en recherche élargie (v1.77, point 12)
-  selStructs: new Set(),   // structures cochées dans la liste (export prospection, v1.80) ; gardées d'un filtre à l'autre
+  selStructs: new Set(),   // structures cochées dans la liste (export prospection, v1.81) ; gardées d'un filtre à l'autre
   tab: {},                 // onglet ouvert dans chaque page (structure, projet, suivi)
   linger: new Map(),       // id → heure limite : éléments gardés visibles 5 s après clôture
 };

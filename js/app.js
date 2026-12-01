@@ -181,7 +181,7 @@ document.addEventListener('input', e => {
 // Accès de dépannage depuis la console du navigateur : window.matrice.S, window.matrice.render()…
 window.matrice = { S, render, loadAll, byId, paymentsOf, payAmount, netArtbo };
 
-/** Lien direct vers une fiche structure (v1.80, export prospection) : index.html#structure=<identifiant> ; ouvert après le chargement */
+/** Lien direct vers une fiche structure (v1.81, export prospection) : index.html#structure=<identifiant> ; ouvert après le chargement */
 export function openDeepLink(){
   const m = /^#structure=([\w-]{1,64})$/.exec(location.hash || '');   // identifiant vérifié ensuite (fiche existante)
   if (!m || !S.user) return;

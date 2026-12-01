@@ -1,5 +1,5 @@
 /**
- * (v1.80, Partie I priorité 01) Fichiers Excel de l'import : modèle à télécharger (trois onglets, lignes d'exemple, consignes en
+ * (v1.81, Partie I priorité 01) Fichiers Excel de l'import : modèle à télécharger (trois onglets, lignes d'exemple, consignes en
  * commentaire des en-têtes, codes postaux et téléphones en texte), lecture d'un classeur, fichier des lignes rejetées (mêmes
  * colonnes + motif : corrigé, il se réimporte tel quel) et récapitulatif daté d'un lot. Module Excel : copie locale d'ExcelJS
  * (js/exports.js loadExcel), aucune dépendance ajoutée. Règles : js/import-regles.js.

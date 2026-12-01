@@ -221,7 +221,7 @@ Ordre des classes : `btn [sm] [variante]` (ex. `btn sm primary`). Interdit : red
 | Zone de fichiers | `dropZone(owner)` + `fileRow(f)` | `js/ui/bits.js` |
 | Message court | `toast(msg, err, action)` | `js/utils.js` |
 | Zone de texte qui grandit | `autosize()` / `autosizeAll()` | `js/ui/modal.js` |
-| Choix exclusif dans une fenêtre (v1.80) | `<label class="pick-row"><input type="radio">…</label>` (cadre, ligne choisie en `--brand-tint`), dans toute fenêtre (`dialog`) ; les boutons radio ne sont plus étirés par `.field input` | `css/styles.css` |
+| Choix exclusif dans une fenêtre (v1.81) | `<label class="pick-row"><input type="radio">…</label>` (cadre, ligne choisie en `--brand-tint`), dans toute fenêtre (`dialog`) ; les boutons radio ne sont plus étirés par `.field input` | `css/styles.css` |
 | Liens à vérifier (v1.78, point 09) | `linksPanel(idAperçu)` sous un aperçu de mail modifiable (tenu à jour) ; `linksListHTML(html)` sous un document affiché ; `attOpenBtn(i)` + `openAttachment(f)` pour ouvrir une pièce jointe ; liens web en nouvel onglet, `mailto:` / `tel:` par le système, jamais d'envoi (classes `.links-check`, `.links-list`) | `js/ui/links.js` |
 Pages publiques : `ui/dropfiles.js`, `ui/filepick.js`, `ui/autogrow.js` [EN PLACE]. [CORRECTION] elles n'utilisent ni `dateInput`, ni `numfield`, ni `toast` (copies locales `note()`), ni `field()`.
 
@@ -238,7 +238,7 @@ Dépliage [NOUVELLE] : `fold()` pour une section ; `<details>` stylé uniquement
 | **Compte d'encaissement « Non renseigné »** | Valeur affichée en `.warn-txt` « Non renseigné » dans le sélecteur du compte ; à la mise en « réglée » d'une facture sans compte, la ligne est mise en évidence et une fenêtre (Q20) demande le compte. | Q6 |
 | **Message d'erreur sous un champ** | `.help` en couleur `--danger` sous le champ + bordure `--danger` du champ (mail invalide, champ obligatoire). | Q23 |
 | **Indicateur de version des scripts Google** | Dans Réglages › Google, une pastille par script : `.ok-badge` « À jour », `.warn-badge` « Mise à jour nécessaire », `.badge` « Impossible à vérifier ». | Q37 |
-| **Lien direct d'une fiche** | Bouton `.btn.sm.ghost` « Copier le lien » dans les actions de `viewHead` des fiches artiste, structure, suivi et date ; toast « Lien copié ». [EN PLACE v1.80 pour la fiche structure : `index.html#structure=<id>`, `lienStructure`, `openDeepLink`] | Q25 |
+| **Lien direct d'une fiche** | Bouton `.btn.sm.ghost` « Copier le lien » dans les actions de `viewHead` des fiches artiste, structure, suivi et date ; toast « Lien copié ». [EN PLACE v1.81 pour la fiche structure : `index.html#structure=<id>`, `lienStructure`, `openDeepLink`] | Q25 |
 
 ---
 

@@ -81,7 +81,7 @@ setSaveConfirm(async (table, id, patch) => {
 export const ACTIONS = {
   ...EMP_ACTIONS,
   ...CAL_ACTIONS,
-  ...IMPORT_ACTIONS,   // import Excel, export prospection, sélection des structures (v1.80)
+  ...IMPORT_ACTIONS,   // import Excel, export prospection, sélection des structures (v1.81)
   ...MAIL_ACTIONS,
   ...TEXT_ACTIONS,
   ...BUDGET_ACTIONS,
@@ -175,7 +175,7 @@ export const ACTIONS = {
   copyFiche: async t => { const s = byId('shows', t.dataset.id);
     const link = publicLink('fiche', s.fiche_token);
     await copyText(link, linkLabel('Lien de la fiche copié'), linkLabel('Lien de la fiche')); },
-  copyStructLink: t => copyText(lienStructure(t.dataset.id), 'Lien copié', 'Lien de la fiche'),   // lien direct d'une fiche (Q25, v1.80)
+  copyStructLink: t => copyText(lienStructure(t.dataset.id), 'Lien copié', 'Lien de la fiche'),   // lien direct d'une fiche (Q25, v1.81)
   copyArtistLink: async t => { const p = byId('projects', t.dataset.id); if (!p?.artist_token) return toast('Lien pas encore prêt : recharge la page', true);
     const {artistLink} = await import('./views/projects.js'); const link = artistLink(p);
     await copyText(link, linkLabel('Lien de la fiche artiste copié'), linkLabel('Lien de la fiche artiste')); },

@@ -421,7 +421,7 @@ dialog.wide{width:min(1000px,96vw)}
 dialog::backdrop{background:rgba(16,24,42,.5)}
 .modal-head{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line-2)}
 .modal-head h2{font-size:var(--fs-h2);flex:1}
-.modal-body{padding:18px 20px;max-height:72vh;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 16px;align-content:start}   /* minmax(0,…) : un tableau large défile dans son cadre au lieu d'élargir la fenêtre (v1.80) */
+.modal-body{padding:18px 20px;max-height:72vh;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 16px;align-content:start}   /* minmax(0,…) : un tableau large défile dans son cadre au lieu d'élargir la fenêtre (v1.81) */
 .modal-body .full{grid-column:1/-1}
 .field>label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:600}
 .field input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not(.dt-txt):not(.dt-val):not(.ac-input):not(.file-input),.field select,.field textarea{width:100%;height:var(--h);padding:0 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
@@ -991,7 +991,7 @@ dialog.mail .mode-note{margin:0}
   table.cards td > :is(input,select,.dt,.ac,textarea),table.cards .task-title .cell-ta,table.cards .due-cell .urg{margin-left:0!important;margin-right:0!important}
   /* case à cocher (tâche faite…) : en haut à droite de la fiche */
   table.cards tr{position:relative}
-  table.cards td:first-child:has(> input[type=checkbox]){position:absolute;top:12px;right:12px;width:auto;padding:0;min-height:0;z-index:1}   /* au-dessus de la cellule suivante (v1.80 : case de sélection des structures recouverte par le nom) */
+  table.cards td:first-child:has(> input[type=checkbox]){position:absolute;top:12px;right:12px;width:auto;padding:0;min-height:0;z-index:1}   /* au-dessus de la cellule suivante (v1.81 : case de sélection des structures recouverte par le nom) */
   table.cards td:first-child:has(> input[type=checkbox])::before{display:none}
   table.cards td:first-child:has(> input[type=checkbox]) + td{padding-right:28px}
   .top-row{flex-wrap:wrap}

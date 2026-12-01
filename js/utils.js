@@ -142,8 +142,14 @@ export function runAct(act, id){
 }
 
 /** Téléchargement d'un fichier CSV (séparateur ; pour Excel en français) */
+/**
+ * (v1.81, demande d'Anthony du 01/12/2026) CSV : une cellule qui commence par = + - @ (ou une tabulation / un retour chariot) est
+ * précédée d'une apostrophe, pour qu'Excel ne la lise jamais comme une formule (« injection de formule ») ; un nombre négatif
+ * (-12,50 : montants des exports) reste un nombre. Le texte n'est pas modifié autrement. Tous les exports CSV passent par ici.
+ */
+export const csvSafe = v => { const s = String(v ?? ''); return /^[=+\-@\t\r]/.test(s) && !/^-\d+([.,]\d+)?$/.test(s) ? "'" + s : s; };
 export function downloadCSV(name, rows){
-  const cell = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
+  const cell = v => { const s = csvSafe(v); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
   const txt = '﻿' + rows.map(r => r.map(cell).join(';')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type:'text/csv;charset=utf-8'}));
   a.download = name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);

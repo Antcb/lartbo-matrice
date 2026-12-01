@@ -1,4 +1,4 @@
-// v1.80 — Partie I priorité 01 : règles de l'export prospection (js/export-prospection.js), données FICTIVES.
+// v1.81 — Partie I priorité 01 : règles de l'export prospection (js/export-prospection.js), données FICTIVES.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../js/export-prospection.js', import.meta.url), 'utf8');
@@ -60,4 +60,38 @@ eq(L.length, 11, 'ordre et nombre de lignes');
 eq(fonctionsExistantes(base, outils.norm), ['Accueil', 'Communication', 'Direction', 'Programmation', 'Régie'], 'fonctions existantes (sans ★, sans doublon)');
 eq(fonctionsDans(base.contacts[6], {role: 'Programmation ; Billetterie'}), ['Programmation', 'Billetterie'], 'fonction propre : plusieurs postes séparés');
 eq(lignesProspection([structs[0]], base, {fonctions: []}, outils).length, 1, 'aucun poste coché : une ligne par structure (repli)');
+
+// (01/12/2026) exclusion explicite dans MATRICE (prospection_exclue_at) : jamais exportée, y compris en repli ; désabonné Brevo gardé
+const X = '2026-11-09T10:00:00Z';
+const baseEx = {
+  contacts: [
+    C('x1', 'Exclu', 'Prog', {email: 'exclu@lune.example', phone: '06 11 11 11 11', roles: ['Programmation'], prospection_exclue_at: X}),
+    C('x2', 'Ok', 'Direc', {email: 'ok@lune.example', roles: ['Direction']}),
+    C('x3', 'Exclu', 'Seul', {email: 'seul@mer.example', phone: '06 33 33 33 33', roles: ['Accueil'], prospection_exclue_at: X}),
+    C('x4', 'Même', 'Adresse', {email: 'EXCLU@lune.example', email_2: 'autre@lune.example', roles: ['Régie']}),   // adresse d'un exclu
+    C('x5', 'Désa', 'Brevo', {email: 'desa@brevo.example', roles: ['Programmation'], brevo_emails: []}),
+  ],
+  contact_structures: [
+    {contact_id: 'x1', structure_id: 'e1'}, {contact_id: 'x2', structure_id: 'e1'},
+    {contact_id: 'x3', structure_id: 'e2'},
+    {contact_id: 'x3', structure_id: 'e3'},
+    {contact_id: 'x1', structure_id: 'e4'}, {contact_id: 'x4', structure_id: 'e4'},
+    {contact_id: 'x5', structure_id: 'e5'},
+  ],
+};
+const ex = [S('e1', 'Lune'), S('e2', 'Mer Générique', {generic_email: 'contact@mer.example', generic_phone: '02 00 00 00 02'}), S('e3', 'Mer Sans Rien'),
+  S('e4', 'Lune Partagée', {generic_email: 'exclu@lune.example'}), S('e5', 'Désabonnée')];
+const LX = lignesProspection(ex, baseEx, {fonctions: ['Programmation']}, outils);
+const rx = s => LX.filter(x => x.structure === s).map(x => [x.prenom, x.nom, x.fonction, x.email, x.telephone]);
+eq(rx('Lune'), [['Ok', 'Direc', 'Direction', 'ok@lune.example', '']], 'poste coché porté seulement par un exclu : repli sur le premier contact ÉLIGIBLE (jamais l’exclu)');
+eq(rx('Mer Générique'), [['', '', '', 'contact@mer.example', '02 00 00 00 02']], 'seul contact exclu : e-mail et téléphone génériques, ni nom ni numéro de l’exclu');
+eq(rx('Mer Sans Rien'), [['', '', '', '', '']], 'seul contact exclu, aucune adresse générique : structure gardée, e-mail vide');
+eq(rx('Lune Partagée'), [['Même', 'Adresse', 'Régie', 'autre@lune.example', '']], 'adresse d’un exclu jamais exportée (ni portée par un autre contact, ni en e-mail générique)');
+eq(rx('Désabonnée'), [['Désa', 'Brevo', 'Programmation', 'desa@brevo.example', '']], 'désabonné Brevo : toujours exportable');
+eq(LX.some(x => /exclu@|seul@|06 11|06 33/i.test(x.email + x.telephone)), false, 'aucune adresse ni aucun numéro d’un contact exclu dans l’export');
+// CSV (01/12/2026) : protection contre les formules (js/utils.js csvSafe, utilisée par tous les exports CSV)
+const csvSafe = new Function(`${pick(/export const csvSafe = .*;/)}\nreturn csvSafe;`)();
+eq(['=1+1', '+33 6 12 34 56 78', '-Direction', '@Somme', '\tx', '01000', '06 12 34 56 78', '-12.5', '-12,50', 'Léa', '', null].map(csvSafe),
+  ["'=1+1", "'+33 6 12 34 56 78", "'-Direction", "'@Somme", "'\tx", '01000', '06 12 34 56 78', '-12.5', '-12,50', 'Léa', '', ''],
+  'cellule qui commence par = + - @ : apostrophe ; zéro initial, téléphone national et nombre négatif inchangés');
 console.log(`Export prospection (règles) : ${n}/${n} cas vérifiés.`);

@@ -1,4 +1,4 @@
-// v1.80 — Partie I priorité 01 : import Excel (structures, contacts, salles / festivals) et export prospection depuis Structures.
+// v1.81 — Partie I priorité 01 : import Excel (structures, contacts, salles / festivals) et export prospection depuis Structures.
 // Données FICTIVES ; écritures dans la fausse base ; synchronisation Brevo SIMULÉE (champs brevo_at / brevo_error posés comme le ferait
 // brevo-sync) ; fichiers Excel relus avec la copie locale d'ExcelJS. Aucun service réel.
 import { test, expect } from '@playwright/test';
@@ -255,6 +255,47 @@ test('export prospection : sélection, plusieurs postes cochés, plusieurs conta
   expect(multi[3]).toBe('01000');
   let r7; ws.eachRow((r, i) => { if (r.getCell(1).value === 'Zz Salle Multi') r7 = r; });
   expect([r7.getCell(4).numFmt, typeof r7.getCell(4).value, r7.getCell(11).numFmt]).toEqual(['@', 'string', '@']);
+  expectClean(ctx);
+});
+
+test('export prospection (01/12) : contact exclu jamais exporté (ni en repli) ; CSV protégé contre les formules ; zéros initiaux et +33 ; mention .xlsx', async ({ page }) => {
+  const ctx = await openApp(page);
+  await page.evaluate(async () => { const { S, touch } = await import('./js/state.js');
+    const add = (t, r) => { window.__DB[t].push(structuredClone(r)); S.db[t].push(r); };
+    add('structures', { id: 'q1', name: 'Qq Salle Formule', city: 'Bourg', postal_code: '01000', department_code: '01', country: 'France', tags: ['Salle'] });
+    add('structures', { id: 'q2', name: 'Qq Exclu Seul', city: 'Brest', postal_code: '29200', country: 'France', tags: [], generic_email: 'contact@exclu-seul.example' });
+    add('contacts', { id: 'qx', first_name: 'Exclu', last_name: 'Prog', display_name: 'Exclu Prog', email: 'exclu@formule.example', phone: '06 99 99 99 99', roles: ['Programmation'], prospection_exclue_at: '2026-11-09T10:00:00Z' });
+    add('contacts', { id: 'qf', first_name: '=HYPERLINK("http://x")', last_name: '@Somme', display_name: 'Formule', email: 'ok@formule.example', phone: '+33 6 12 34 56 78', roles: ['-Direction'] });
+    add('contacts', { id: 'qy', first_name: 'Seul', last_name: 'Exclu', display_name: 'Seul Exclu', email: 'seul@exclu.example', roles: ['Programmation'], prospection_exclue_at: '2026-11-09T10:00:00Z' });
+    for (const [c, st] of [['qx', 'q1'], ['qf', 'q1'], ['qy', 'q2']]) add('contact_structures', { contact_id: c, structure_id: st });
+    ['structures', 'contacts', 'contact_structures'].forEach(touch);
+    const app = await import('./js/app.js'); app.go('structures'); S.search.structures = 'Qq'; app.render(); });
+  await page.locator('[data-act=exportProspection]').click();
+  const m = page.locator('#modal');
+  await expect(m).toContainText('Format recommandé : .xlsx');
+  await expect(m).toContainText('ne sont jamais exportés');
+  await m.locator('input[name=fonctions][value=Programmation]').check({ force: true });
+  await m.locator('select[name=format]').selectOption('csv');
+  const [csv] = await Promise.all([page.waitForEvent('download'), m.locator('.modal-foot .btn.primary').click()]);
+  const brut = readFileSync(await csv.path(), 'utf8').replace(/^\uFEFF/, '');
+  expect(brut).not.toMatch(/exclu@formule|seul@exclu|06 99 99 99 99|;Exclu;|;Seul;/);   // ni nom, ni adresse, ni numéro d'un exclu
+  const lignes = brut.split('\r\n').map(l => l.split(';'));
+  const corps = lignes.slice(1).map(l => [l[0], l[3], l[6], l[7], l[8], l[9], l[10]]);
+  expect(corps).toEqual([
+    ['Qq Exclu Seul', '29200', '', '', '', 'contact@exclu-seul.example', ''],                      // seul contact exclu : générique
+    // poste coché porté par un exclu : repli sur le contact éligible ; formules neutralisées (apostrophe), +33 gardé, 01000 gardé
+    ['Qq Salle Formule', '01000', `"'=HYPERLINK(""http://x"")"`, "'@Somme", "'-Direction", 'ok@formule.example', "'+33 6 12 34 56 78"],
+  ]);
+  // .xlsx : valeurs gardées telles quelles, en texte (aucune formule), code postal et téléphone en texte
+  await page.locator('[data-act=exportProspection]').click();
+  await m.locator('input[name=fonctions][value=Programmation]').check({ force: true });
+  const [xl] = await Promise.all([page.waitForEvent('download'), m.locator('.modal-foot .btn.primary').click()]);
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(readFileSync(await xl.path()));
+  let row; wb.worksheets[0].eachRow(r => { if (r.getCell(1).value === 'Qq Salle Formule') row = r; });
+  expect([row.getCell(4).value, row.getCell(4).numFmt, row.getCell(7).value, row.getCell(7).type, row.getCell(11).value, row.getCell(11).numFmt])
+    .toEqual(['01000', '@', '=HYPERLINK("http://x")', ExcelJS.ValueType.String, '+33 6 12 34 56 78', '@']);
+  let tout = ''; wb.worksheets[0].eachRow(r => { tout += JSON.stringify(r.values); });
+  expect(tout).not.toMatch(/exclu@formule|seul@exclu|06 99 99 99 99/);
   expectClean(ctx);
 });
 
