@@ -36,7 +36,7 @@ export const ONGLETS = {
     ['phone', 'Téléphone', 'Écrit comme du texte.'],
     ['role', 'Fonction dans la structure', 'Fonction propre à la structure de la ligne.'],
     ['star', 'Étoile (contact principal)', 'Oui ou vide.'],
-    ['sref', 'Structure (référence, identifiant ou nom)', 'Référence de l’onglet Structures, identifiant MATRICE ou nom d’une structure déjà dans MATRICE. Vide = contact sans structure. Une ligne par structure pour un contact rattaché à plusieurs structures.'],
+    ['sref', 'Structure (référence, identifiant ou nom)', 'Référence de l’onglet Structures, identifiant MATRICE, ou nom d’une structure (du fichier ou déjà dans MATRICE). Vide = contact sans structure. Une ligne par structure pour un contact rattaché à plusieurs structures.'],
     ['scp', 'Code postal de la structure', 'Facultatif : distingue deux structures du même nom dans MATRICE.'],
   ]},
   lieux: {titre: 'Salles et festivals', colonnes: [   // nom d'onglet : Excel interdit « / » (onglet « Salles / Festivals » demandé)
@@ -157,12 +157,15 @@ export function planImport(fichier, base, options, outils){
 
   // ══ 1. Structures ══
   const refs = new Map();   // référence du fichier (minuscules) → {cible: {id}|{cle}|null, ligne}
+  const parNomFichier = new Map();   // nom normalisé → [{cible, nom, cp, ligne, motif}] (structure du fichier désignée par son nom)
+  const notePar = (name, o) => { const k = nk(name); if (!k) return; if (!parNomFichier.has(k)) parNomFichier.set(k, []); parNomFichier.get(k).push(o); };
   const cleFichier = new Map();   // nom+CP → ligne déjà vue (doublon interne)
   const refCount = new Map(); for (const l of fichier.structures || []){ const r = txt(l.ref)?.toLowerCase(); if (r) refCount.set(r, (refCount.get(r) || 0) + 1); }
   let nNew = 0;
   for (const l of fichier.structures || []){
     const ref = txt(l.ref)?.toLowerCase(), name = txt(l.name), pays = txt(l.country);
-    const bloque = (statut, motif) => { R('Structures', l, statut, name || '(sans nom)', motif); if (ref) refs.set(ref, {cible: null, ligne: l.ligne, motif}); };
+    const bloque = (statut, motif) => { R('Structures', l, statut, name || '(sans nom)', motif); if (ref) refs.set(ref, {cible: null, ligne: l.ligne, motif});
+      notePar(name, {cible: null, ligne: l.ligne, motif, cp: cpKey(l.postal_code, pays)}); };
     if (!name){ bloque('rejet', 'Nom manquant'); continue; }
     if (ref && refCount.get(ref) > 1){ bloque('a_verifier', `Référence « ${txt(l.ref)} » utilisée sur plusieurs lignes du fichier`); continue; }
     const gmail = txt(l.generic_email);
@@ -176,6 +179,9 @@ export function planImport(fichier, base, options, outils){
     const id = idOf(l.id);
     if (txt(l.id)){
       if (!id || !stById.has(id)){ bloque('a_verifier', `Identifiant MATRICE introuvable : « ${txt(l.id)} »`); continue; }
+      // même fiche visée par deux lignes (relecture B2) : jamais deux écritures contradictoires
+      if (cleFichier.has('id:' + id)){ bloque('a_verifier', `Même identifiant MATRICE que la ligne ${cleFichier.get('id:' + id)} du fichier`); continue; }
+      cleFichier.set('id:' + id, l.ligne);
       st = stById.get(id);
     } else {
       const meme = stByName.get(nk(name)) || [];
@@ -196,6 +202,7 @@ export function planImport(fichier, base, options, outils){
       ops.push({table: 'structures', op: 'insert', cle, valeurs: row, src: [['Structures', l.ligne]]});
       const r = R('Structures', l, 'creation', name, '', Object.entries(row).filter(([k]) => k !== 'name').map(([k, v]) => ({champ: k, avant: '', apres: Array.isArray(v) ? v.join(' ; ') : v, sort: 'ajouté'})));
       r.cle = cle; if (ref) refs.set(ref, {cible: {cle}, ligne: l.ligne, nom: name});
+      notePar(name, {cible: {cle}, nom: name, cp, ligne: l.ligne});
       continue;
     }
     const patch = {}, details = [], sorts = [];
@@ -213,6 +220,7 @@ export function planImport(fichier, base, options, outils){
     if (Object.keys(patch).length) ops.push({table: 'structures', op: 'update', id: st.id, patch, src: [['Structures', l.ligne]]});
     R('Structures', l, statut, st.name, '', details).id = st.id;
     if (ref) refs.set(ref, {cible: {id: st.id}, ligne: l.ligne, nom: st.name});
+    notePar(name, {cible: {id: st.id}, nom: st.name, cp: cpKey(st.postal_code, st.country), ligne: l.ligne});
   }
 
   /** Structure visée par une ligne Contacts / Salles : {cible} ou {motif} */
@@ -225,8 +233,13 @@ export function planImport(fichier, base, options, outils){
     let c = stByName.get(nk(s)) || [];
     const cp = cpKey(scp);
     if (cp) c = c.filter(x => cpKey(x.postal_code, x.country) === cp);
-    if (c.length === 1) return {cible: {id: c[0].id}, nom: c[0].name};
-    if (c.length > 1) return {motif: `Structure ambiguë : ${c.length} structures « ${s} » dans MATRICE — précise le code postal ou l’identifiant`};
+    // structures de l'onglet Structures désignées par leur NOM (sans la référence) : cibles ajoutées, sans doublon
+    const cibles = new Map(c.map(x => [cibleCle({id: x.id}), {cible: {id: x.id}, nom: x.name}]));
+    let bloquee = null;
+    for (const f of parNomFichier.get(nk(s)) || []) if (!cp || f.cp === cp){ if (f.cible) cibles.set(cibleCle(f.cible), {cible: f.cible, nom: f.nom}); else bloquee ||= f; }
+    if (bloquee && cibles.size <= 1) return {motif: `Structure « ${s} » de la ligne ${bloquee.ligne} (onglet Structures) non importée${bloquee.motif ? ` : ${bloquee.motif}` : ''}`};
+    if (cibles.size === 1) return [...cibles.values()][0];
+    if (cibles.size > 1) return {motif: `Structure ambiguë : ${cibles.size} structures « ${s} » (fichier et MATRICE) — précise le code postal ou utilise la référence`};
     return {motif: `Structure introuvable : « ${s} » (ni référence de l’onglet Structures, ni structure de MATRICE)`};
   };
   const cibleCle = c => c ? (c.id ? 'id:' + c.id : 'cle:' + c.cle) : null;
@@ -273,6 +286,9 @@ export function planImport(fichier, base, options, outils){
       if (!valides.some(v => v.cible)){
         rows.forEach((r, i) => R('Contacts', r.l, visees[i].motif ? 'a_verifier' : 'rejet', r.nomAff, visees[i].motif || 'Contact sans e-mail ni identifiant : un nom et une structure sont obligatoires'));
         continue; }
+      // même nom qu'un contact du fichier qui a un e-mail ou un identifiant (relecture B1) : jamais deux fiches pour une personne
+      const autre = [...groupes].find(([k2, rs]) => k2 !== k && !k2.startsWith('n:') && rs.some(r => nk(r.nomAff) === nk(ref.nomAff)));
+      if (autre){ bloqueTout('a_verifier', `Même nom que la ligne ${autre[1].find(r => nk(r.nomAff) === nk(ref.nomAff)).l.ligne} du fichier (avec ${autre[0].startsWith('id:') ? 'identifiant' : 'e-mail'}) : répète son e-mail ou son identifiant sur cette ligne`); continue; }
       if (new Set(valides.filter(v => v.cible).map(v => cibleCle(v.cible))).size > 1){
         bloqueTout('a_verifier', `Homonymie possible dans le fichier : « ${ref.nomAff} » sans e-mail sur plusieurs structures — ajoute son e-mail ou son identifiant`); continue; }
       const homo = ctByName.get(nk(ref.nomAff)) || [];
@@ -295,6 +311,9 @@ export function planImport(fichier, base, options, outils){
       const patch = {};
       sorts.push(champ(patch, details, 'first_name', 'Prénom', ct.first_name, prenom, (a, b) => nk(a) === nk(b)));
       sorts.push(champ(patch, details, 'last_name', 'Nom', ct.last_name, nom, (a, b) => nk(a) === nk(b)));
+      const ailleurs = k.startsWith('id:') && mail ? (ctByMail.get(mail) || []).filter(c => c.id !== ct.id) : [];
+      if (ailleurs.length || (mail && genericMails.has(mail))){
+        bloqueTout('a_verifier', ailleurs.length ? `Adresse « ${mail} » déjà portée par ${ailleurs.map(c => `« ${c.display_name} »`).join(', ')} dans MATRICE` : `Adresse générique de la structure « ${genericMails.get(mail)} » : pas une adresse nominative`); continue; }
       if (k.startsWith('id:') && mail && mail !== mailKey(ct.email) && mail !== mailKey(ct.email_2))
         sorts.push(champ(patch, details, 'email', 'E-mail', ct.email, mail, (a, b) => mailKey(a) === mailKey(b)));
       if (tel && telKey(tel) !== telKey(ct.phone) && telKey(tel) !== telKey(ct.phone_2)) sorts.push(champ(patch, details, 'phone', 'Téléphone', ct.phone, tel, (a, b) => telKey(a) === telKey(b)));
