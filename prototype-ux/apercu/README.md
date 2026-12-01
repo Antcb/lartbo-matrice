@@ -1,7 +1,7 @@
-# MATRICE — aperçu du prototype UX/UI (V10.1)
+# MATRICE — aperçu du prototype UX/UI (V10.2)
 
 Aperçu statique, lisible sans JavaScript : captures Mac (1440 × 900) et iPhone (393 × 852) de chaque écran, puis le texte affiché.
-Données fictives. Branche `ux/refonte-uxui`, commit `4a48807`, généré le 01/12/2026 11:32:13.
+Données fictives. Branche `ux/refonte-uxui`, commit `0a08586`, généré le 01/12/2026 16:31:51.
 Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code : https://github.com/Antcb/lartbo-matrice/tree/ux/refonte-uxui/prototype-ux
 
 ## Écrans
@@ -2637,8 +2637,12 @@ LF
 Lucie Fabre
 
 Production
-
 DONNÉES FICTIVES
+
+Mail
+lucie@tilleuls.test
+Téléphone
+06 00 00 01 08
 Écrire
 Appeler
 Modifier
@@ -2656,11 +2660,6 @@ Coordination
 Annecy
 Retirer
 Rattacher à une structure
-Coordonnées
-Mail
-lucie@tilleuls.test
-Téléphone
-06 00 00 01 08
 Prospection
 
 En prospection.
