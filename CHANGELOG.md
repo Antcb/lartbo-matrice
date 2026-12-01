@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.80.0 — 01/12/2026
+- Production : les dates annulées (avec ou sans fiche d'annulation) apparaissent dans la liste avec les autres dates de l'artiste, sur fond rouge pâle avec une étiquette ; dans les chiffres, une date annulée sans fiche ne compte que ses lignes émises ou payées (demande d'Anthony du 01/12/2026)
+
+
 ## 1.79.0 — 30/11/2026
 - pertinence des recherches (point 15) : structures — nom identique sans article d'abord (« Naute » → « La Naute »), puis début du nom, mots du nom, milieu d'un mot, autres champs, dans la liste et les suggestions ; lieu du concert d'un suivi — « Rechercher un autre lieu ou une ville » proposé quand aucun lieu de la structure ne correspond
 

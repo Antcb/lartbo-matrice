@@ -47,7 +47,7 @@ Une seule couleur de fond par signification (aujourd'hui 5 verts, 6 jaunes, 3 ro
 |---|---|---|---|
 | `--ok-tint` | #E3F1E7 (`.ok-badge`) | #E7F3EA, #F4FAF6 (`is-paid`), #F3FAF5, #EEF6F0 | `--ok` |
 | `--warn-tint` | #FFF1D6 (`.warn-badge`) | #FFF6E0, #FFE9A8, #FDF3E1, #FBF0D9, #FFF9EC (`has-doc`) | #8A5A00 (contraste suffisant sur fond clair ; `--warn` reste pour le texte sur fond blanc) |
-| `--danger-tint` | #FBE4E1 (`.urg.crit`) | #FBEDEC, #F6D5D2 | `--danger` |
+| `--danger-tint` | #FBE4E1 (`.urg.crit`) — **créé v1.80** (fond des dates annulées dans Production, `.urg.crit`) | #FBEDEC, #F6D5D2 (restent à remplacer) | `--danger` |
 | `--today` | #6D2FB0 (`.urg.today`) | — (violet **conservé**, réservé à l'échéance du jour) | texte `--brand-ink` sur fond `--today` |
 [NOUVELLE] Les couleurs de statut proches d'un jeton (`STATUS_COLOR['Annulée']` #C8372D ≈ `--danger`) restent dans `STATUS_COLOR` (couleurs de statut, hors jetons sémantiques).
 

@@ -49,8 +49,16 @@ export function commissionState(p){
   return {total, transferred, remaining, transfers: list, legacy, full: transferred > 0 && remaining < 0.005, partial: transferred > 0 && remaining >= 0.005};
 }
 
+/**
+ * (v1.80, demande d'Anthony du 01/12/2026) date passée en « Annulée » SANS fiche d'annulation (statut posé directement, ex. dates
+ * historiques) : elle reste dans Production et dans les chiffres de l'année ; seules ses lignes réellement émises ou payées comptent
+ * (jamais un montant seulement prévu, jamais le cachet initial — même principe que la décision 9 du 28/11/2026).
+ */
+export const annuleeSansFiche = s => !!s && s.status === 'Annulée' && !annulationOf(s.id);
+export const compteDansTotaux = (p, s) => !annuleeSansFiche(s) || isInvoiced(p) || filled(p.paid_at);
+
 export function netArtbo(s){
-  const pays = paymentsOf(s.id);
+  const pays = paymentsOf(s.id).filter(p => compteDansTotaux(p, s));
   const a = pays.filter(p=>p.kind==='artbo').reduce((t,p)=>t+(payAmount(p)||0),0);
   const b = pays.filter(p=>p.kind==='partner').reduce((t,p)=>t+(payAmount(p)||0),0);
   return a-b;
@@ -535,8 +543,8 @@ export function financeOf(shows){
     // leurs encaissements partiels (v1.70, réponse d'Anthony du 26/11 : un encaissement partiel compte partout, en équivalent HT)
     // (v1.72, décision 9) date annulée : cession → montant dû après annulation (jamais le cachet initial) ; coproduction / coréalisation
     // annulées (sans calcul, L8) → seulement les factures réelles restant dues
-    const du = montantDuApresAnnulation(s), sansCalcul = isCoproduction(s) || (!!annulationOf(s.id) && du == null);
-    out.resteProd += du != null ? Math.max(0, du - cashed) : sansCalcul ? bill.filter(p => !p.paid_at).reduce((t, p) => t + Math.max(0, (payAmount(p) || 0) - encaisseHt(p)), 0) : Math.max(0, (Number(s.fee_ht) || 0) - cashed); out.datesProd++;
+    const du = montantDuApresAnnulation(s), sansCalcul = isCoproduction(s) || ((!!annulationOf(s.id) || annuleeSansFiche(s)) && du == null);
+    out.resteProd += du != null ? Math.max(0, du - cashed) : sansCalcul ? bill.filter(p => !p.paid_at && compteDansTotaux(p, s)).reduce((t, p) => t + Math.max(0, (payAmount(p) || 0) - encaisseHt(p)), 0) : Math.max(0, (Number(s.fee_ht) || 0) - cashed); out.datesProd++;
     const due = bill.filter(p => isInvoiced(p) && !p.paid_at && resteDu(p) > 0);   // (v1.69) avoirs déduits
     out.impayesProd += due.reduce((t, p) => t + resteDu(p), 0); out.factures += due.length;
   }

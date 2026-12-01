@@ -80,8 +80,10 @@ test('v1.72 — variante 1 : 2 000 € HT dus, acompte de 1 200 € encaissé �
   ]);
   expect(e.etat).toMatchObject({ du: 2000, factureNet: 1200, resteAFacturer: 800, depassement: 0, encaisse: 1200 });
   expect(e.reste).toBe(800);   // chiffres de Production : montant dû − encaissé, jamais le cachet initial
-  // fiche : dans « Annulées à régulariser », onglet Annulation ouvert ; hors du compteur des dates confirmées
-  const fiche = page.locator('#annulees-a-regulariser [data-fiche-annulation]');
+  // fiche : (v1.80) dans la liste avec les autres dates, fond rouge pâle, « Annulée · à régulariser », onglet Annulation ouvert ;
+  // hors du compteur des dates confirmées
+  await expect(page.locator('#prod-an-d1.prod-annulee .annulee-tag')).toHaveText('Annulée · à régulariser');
+  const fiche = page.locator('#prod-an-d1 [data-fiche-annulation]');
   await expect(fiche).toBeVisible();
   await expect(fiche.locator('[data-montant-du]')).toContainText('2 000,00');
   await expect(fiche.locator('[data-ligne-annulation="an-d1-s"]')).toContainText('À émettre : 800,00');

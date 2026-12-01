@@ -183,7 +183,7 @@ function suivreMontant(s, origine, ind = null, regime = 'cession'){
 async function recharger(showId){
   for (const [t, c] of [['shows', 'id'], ['show_payments', 'show_id'], ['annulations', 'show_id'], ['annulations_journal', 'show_id'], ['show_reports', 'show_id']]) await refreshFor(t, c, [showId]);
 }
-/** Montre la fiche d'annulation de la date (Production › Annulées à régulariser › onglet Annulation) */
+/** Montre la fiche d'annulation de la date (Production, ligne de la date annulée › onglet Annulation) */
 function montrerFiche(s){
   S.openProd.add(s.id); S.tab['prod:' + s.id] = 'annulation';
   if (s.date) S.year = Number(String(s.date).slice(0, 4)) || S.year;

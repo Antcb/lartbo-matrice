@@ -12,7 +12,7 @@
   color-scheme: light;
   --brand:#283C63; --brand-2:#3A5488; --brand-ink:#FFFFFF; --brand-tint:#E8ECF3;
   --bg:#EEF1F5; --panel:#FFFFFF; --soft:#F6F8FA; --ink:#16213A; --muted:#5B677D; --faint:#8A94A6; --line:#DCE1E8; --line-2:#E9EDF2;
-  --ok:#1D6B3A; --warn:#B7790F; --danger:#B8352B;
+  --ok:#1D6B3A; --warn:#B7790F; --danger:#B8352B; --danger-tint:#FBE4E1;   /* fond rouge pâle (DS §1.3) */
   --r-sm:6px; --r:8px; --r-lg:12px;
   --shadow:0 1px 2px rgba(22,33,58,.06), 0 2px 8px rgba(22,33,58,.04);
   --shadow-pop:0 12px 32px rgba(22,33,58,.18);
@@ -136,7 +136,7 @@ textarea.inp{height:auto;padding:8px 10px}
 .urg{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
 .urg.late{background:var(--danger);color:#fff}
 .urg.today{background:#6D2FB0;color:#fff}
-.urg.crit{background:#FBE4E1;color:var(--danger)}
+.urg.crit{background:var(--danger-tint);color:var(--danger)}
 .urg.high{background:#FBF0D9;color:#8A5A0B}
 .urg.med{background:var(--soft);color:var(--muted)}
 .urg.low{color:var(--faint)}
@@ -308,6 +308,9 @@ td .ac-input:hover{border-color:var(--line)}
 .prod-head .what .sub{color:var(--muted);font-size:13px}
 .prod-head .chev{color:var(--faint);transition:transform .15s}
 .prod-row.open .chev{transform:rotate(90deg)}
+/* (v1.80) date annulée dans la liste de Production : même ligne que les autres, fond rouge pâle + étiquette */
+.prod-row.prod-annulee>.prod-head{background:var(--danger-tint)}
+.badge.tag.annulee-tag{color:var(--danger);border-color:var(--danger-tint)}
 .progress{display:flex;gap:3px}
 .progress i{width:12px;height:12px;border-radius:3px;background:var(--line)}
 .progress i.ok{background:var(--ok)}
