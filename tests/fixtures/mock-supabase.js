@@ -17,6 +17,7 @@
       { key: 'default_acompte_pct', value: 50 }, { key: 'default_solde_pct', value: 50 },
       { key: 'default_artbo_pct', value: 15 }, { key: 'default_artbo_pct_booking', value: 15 }, { key: 'default_artbo_pct_production', value: 20 },
       { key: 'default_partner_pct', value: 5 }, { key: 'default_cnm_pct', value: 3.5 }, { key: 'movinmotion_payslip_cost', value: 20.3 },
+      { key: 'import_masse_emails', value: [USER] },   // personnes autorisées à l'import de masse (v1.80) : le compte de test
     ],
     partners: [{ id: PART, name: 'Partenaire Fictif', default_pct: 5 }],
     projects: [
@@ -94,6 +95,8 @@
       if ((st.op === 'insert' || st.op === 'update') && window.__MISSING_COL && window.__MISSING_COL[table] && [].concat(st.patch).some(r => r && window.__MISSING_COL[table] in r))
         return { data: null, error: { code: 'PGRST204', message: `Could not find the '${window.__MISSING_COL[table]}' column of '${table}' in the schema cache` } };
       if (st.op === 'insert') { const arr = (Array.isArray(st.patch) ? st.patch : [st.patch]).map(r => ({ id: uid(), ...r }));
+        // imitation des valeurs par défaut de import_lots (v1.80) : date de création et auteur posés par la base
+        if (table === 'import_lots') arr.forEach(r => { r.created_at ||= window.__SERVER_NOW || new Date().toISOString(); r.auteur ||= USER; r.lignes ||= []; r.brevo ||= []; });
         // imitation du déclencheur budget_lines_mark_created (v1.67) : première ligne d'une date sans budget → shows.budget_created_at
         if (table === 'budget_lines') for (const r of arr){ const sh = r.show_id && DB.shows.find(x => x.id === r.show_id);
           if (sh && !sh.budget_created_at && !rows.some(x => x.show_id === r.show_id)) sh.budget_created_at = window.__SERVER_NOW || new Date().toISOString();

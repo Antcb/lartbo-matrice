@@ -4,13 +4,13 @@
 import { ask, confirmAsk } from '../ui/dialog.js';
 import { APP_VERSION } from '../config.js';
 import { sb } from '../data.js';
-import { departments, listeEssaiBrevo, setting, settingAcompte } from '../selectors.js';
+import { departments, importAutorise, listeEssaiBrevo, setting, settingAcompte } from '../selectors.js';
 import { fetchAll } from '../data.js';
 import { S, touch } from '../state.js';
 import { isCoproduction, isInvoiced, paymentsOf } from '../calc.js';
 import { viewHead } from '../ui/bits.js';
 import { cIn } from '../ui/cells.js';
-import { esc, toast, pct, today, fmtDate } from '../utils.js';
+import { esc, mailOk, toast, pct, today, fmtDate } from '../utils.js';
 import { DELAY_RULES, DELAY_MAX, NEW_DATE, SAVE_INSTANT, TASK_DELAYS, WEEKEND_RULES, delaysAnomalies, delaysOf, okFrom, okVersion, remindersOf, taskDelay, taskDelayAnomaly } from '../reminders.js';
 import { CONFIRMED_PROD } from '../constants.js';
 import { render } from '../app.js';
@@ -135,6 +135,10 @@ export function viewSettings(){
       </div>
       <div class="vh-actions mt"><button class="btn sm" data-act="brevoSyncAll">Envoyer tous les contacts existants à Brevo</button> <button class="btn sm" data-act="brevoDoublons">Adresses partagées à dédoublonner</button></div>
       <div id="brevo-doublons" class="mt-sm"></div></div>
+    <div class="panel pad"><h3 class="panel-title">Import de masse</h3>
+      <p class="help mb">Personnes autorisées à importer un fichier Excel de structures, contacts et salles / festivals (Structures › « Importer (.xlsx) »). La base refuse l’import à toute autre adresse. Seule une personne déjà autorisée peut modifier cette liste, et elle doit y rester (décision d’Anthony du 01/12/2026).</p>
+      <div class="steps"><label for="set-import-masse">Adresses autorisées (séparées par des virgules)</label>
+        <input id="set-import-masse" data-import-masse="1" value="${esc((Array.isArray(setting('import_masse_emails')) ? setting('import_masse_emails') : []).join(', '))}" ${importAutorise() ? '' : 'readonly aria-readonly="true" title="Modifiable seulement par une personne autorisée"'}></div></div>
     <div class="panel pad"><h3 class="panel-title">IA (résumés de suivi)</h3>
       <p class="help mb">Le bouton « Mettre à jour avec l’IA » d’un suivi utilise Gemini, l’IA gratuite de Google. Va sur <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> avec le compte production@, clique sur « Create API key » (« Créer une clé API »), copie la clé (elle commence par « AIza » ou « AQ. ») et colle-la ici. Les demandes partent toujours des serveurs de Paris : Google applique alors ses règles européennes (pas d’entraînement de son IA sur vos données, pas de relecture humaine).</p>
       <div class="steps">
@@ -195,6 +199,16 @@ document.addEventListener('change', async e => {
     if (error) return toast(error.message, true);
     e.target.value = ''; toast(v ? 'Jeton Pennylane enregistré' : 'Jeton Pennylane retiré'); refreshAiState(); return;
   }
+  // personnes autorisées à l'import de masse (v1.80) : liste d'adresses valides, la tienne comprise (même contrôle que la base)
+  if (e.target.dataset.importMasse){
+    const avant = Array.isArray(setting('import_masse_emails')) ? setting('import_masse_emails') : [];
+    const liste = [...new Set(e.target.value.split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean))], moi = String(S.user?.email || '').toLowerCase();
+    const remet = msg => { toast(msg, true); e.target.value = avant.join(', '); };
+    if (!importAutorise()) return remet('Liste modifiable seulement par une personne déjà autorisée. Rien n’a été changé.');
+    const bad = liste.find(x => !mailOk(x)); if (bad) return remet(`Adresse invalide : « ${bad} ». Rien n’a été changé.`);
+    if (!liste.includes(moi)) return remet('Tu dois rester dans la liste (sinon plus personne ne pourrait la modifier). Rien n’a été changé.');
+    if (await setSetting('import_masse_emails', liste)){ e.target.value = liste.join(', '); toast('Personnes autorisées à l’import enregistrées'); } else e.target.value = avant.join(', ');
+    return; }
   const kt = e.target.dataset.settingText;
   if (kt){
     let v = e.target.value.trim();

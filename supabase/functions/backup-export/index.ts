@@ -23,7 +23,8 @@ const TABLES = ['app_users', 'settings', 'partners', 'projects', 'structures', '
   'reglements',   // encaissements et remboursements (v1.70) : à déployer APRÈS la migration v1.70 (sinon la sauvegarde échoue)
   'factures_remplacees', 'virements_groupes', 'rattachements_journal',   // rattachements manuels (v1.71) : à déployer APRÈS la migration v1.71 (sinon la sauvegarde échoue)
   'annulations', 'annulations_journal',   // fiches d'annulation des dates (v1.72) : à déployer APRÈS la migration v1.72 (sinon la sauvegarde échoue)
-  'show_reports', 'commission_restitutions'];   // reports de dates et restitutions de commission (v1.74) : à déployer APRÈS la migration v1.74 (sinon la sauvegarde échoue)
+  'show_reports', 'commission_restitutions',   // reports de dates et restitutions de commission (v1.74) : à déployer APRÈS la migration v1.74 (sinon la sauvegarde échoue)
+  'import_lots'];   // récapitulatifs des imports Excel (v1.80) : à déployer APRÈS la migration v1.80 (sinon la sauvegarde échoue)
 // colonne(s) de tri pour lire les grandes tables page par page
 const ORDER: Record<string, string[]> = { app_users: ['email'], settings: ['key'], contact_structures: ['contact_id', 'structure_id'], prospection_memoire: ['email'], mail_sync_state: ['mailbox'], brevo_fiches: ['email'] };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
