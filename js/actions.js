@@ -3,6 +3,7 @@
  * et les « crochets » d'enregistrement direct (clé 'change:table.champ').
  */
 import { CAL_ACTIONS, calCheckBeforeSave } from './calendars.js';
+import { IMPORT_ACTIONS } from './import.js';
 import { MAIL_ACTIONS } from './mailbox.js';
 import { TEXT_ACTIONS } from './textes-journal.js';
 import { afterFeeChange, askConfirmation, becameConfirmed, sendConfirmation, validateTerms } from './confirm-flow.js';
@@ -11,7 +12,7 @@ import { BILL_KINDS, payeeParMouvements, billLockReason, billPct, changeBlocked,
 import { CONFIRMED_PROD, FOLLOW_DATES, INVOICE_DATES, PAY_KINDS, isOff } from './constants.js';
 import { insert, openStored, purgeStored, refreshFor, refreshShowSide, refreshSummary, remove, removeWhere, restoreShow, save, saveLinger, sb, setProspection, setInsertGuard, setSaveComplement, setSaveConfirm, setSaveGuard } from './data.js';
 import { reactivateRemindersWindow, createArtistFolder, editContact, prospectionBlock, editProject, editProspect, editShow, editStructure, editTask, exportSuivis, linkDrive, newEvent, newSpectacle, projectPhoto, showPrefillFromStructure, showPrefillFromSuivi } from './forms.js';
-import { departments, attachmentsOf, byId, eventsOfStructure, placeOfStructure, contactsExclusPartages, filesOf, linkLabel, logsOf, projIds, projNames, publicLink, setting, showLabel, showsFiltered, structName, unreadNotifs } from './selectors.js';
+import { lienStructure, departments, attachmentsOf, byId, eventsOfStructure, placeOfStructure, contactsExclusPartages, filesOf, linkLabel, logsOf, projIds, projNames, publicLink, setting, showLabel, showsFiltered, structName, unreadNotifs } from './selectors.js';
 import { CFG } from './config.js';
 import { propagateCommission } from './commission.js';
 import { payerLabel } from './budget.js';
@@ -80,6 +81,7 @@ setSaveConfirm(async (table, id, patch) => {
 export const ACTIONS = {
   ...EMP_ACTIONS,
   ...CAL_ACTIONS,
+  ...IMPORT_ACTIONS,   // import Excel, export prospection, sélection des structures (v1.80)
   ...MAIL_ACTIONS,
   ...TEXT_ACTIONS,
   ...BUDGET_ACTIONS,
@@ -172,6 +174,7 @@ export const ACTIONS = {
   copyFiche: async t => { const s = byId('shows', t.dataset.id);
     const link = publicLink('fiche', s.fiche_token);
     await copyText(link, linkLabel('Lien de la fiche copié'), linkLabel('Lien de la fiche')); },
+  copyStructLink: t => copyText(lienStructure(t.dataset.id), 'Lien copié', 'Lien de la fiche'),   // lien direct d'une fiche (Q25, v1.80)
   copyArtistLink: async t => { const p = byId('projects', t.dataset.id); if (!p?.artist_token) return toast('Lien pas encore prêt : recharge la page', true);
     const {artistLink} = await import('./views/projects.js'); const link = artistLink(p);
     await copyText(link, linkLabel('Lien de la fiche artiste copié'), linkLabel('Lien de la fiche artiste')); },

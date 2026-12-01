@@ -1,0 +1,214 @@
+// v1.80 — Partie I priorité 01 : règles de l'import Excel (js/import-regles.js), données FICTIVES (Salle des Lucioles, festival
+// Vent d'Ouest…), sans réseau ni base : les écritures sont appliquées sur une copie en mémoire pour vérifier le réimport.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const src = readFileSync(new URL('../../js/import-regles.js', import.meta.url), 'utf8');
+const R = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
+// mêmes outils que l'application : extraits tels quels de js/utils.js (aucune recopie)
+const u = readFileSync(new URL('../../js/utils.js', import.meta.url), 'utf8');
+const pick = re => { const m = re.exec(u); assert.ok(m, 'utils.js : ' + re); return m[0].replace(/^export /, ''); };
+const outils = new Function(`${pick(/export const MAIL_RE = .*;/)}\n${pick(/const mailText = .*;/)}\n${pick(/export const mailOk = .*;/)}\n${pick(/const APOS = .*;/)}\n${pick(/const plain = .*;/)}\n${pick(/export const norm = .*;/)}\nreturn {mailOk, norm};`)();
+// listes fermées identiques à js/constants.js
+const k = readFileSync(new URL('../../js/constants.js', import.meta.url), 'utf8');
+assert.deepEqual(R.EVENT_KINDS, eval(/export const EVENT_KINDS = (\[.*?\]);/.exec(k)[1]));
+assert.deepEqual(R.PRICING, eval(/export const PRICING = (\[.*?\]);/.exec(k)[1]));
+
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; }; const eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; };
+const TYPES = ['Festival', 'Salle', 'Scène de Musiques Actuelles', 'Association'];
+
+// ── base fictive ──
+const base0 = () => ({
+  structures: [
+    {id: 'aaaaaaaa-0000-4000-8000-000000000001', name: 'La Grange Fictive', postal_code: '23190', city: 'Champagnat', country: 'France', tags: ['Salle'], generic_email: 'contact@grange.example'},
+    {id: 'aaaaaaaa-0000-4000-8000-000000000002', name: 'Le Hangar Fictif', postal_code: '44000', city: 'Nantes', country: 'France', tags: []},
+    {id: 'aaaaaaaa-0000-4000-8000-000000000003', name: 'Le Hangar Fictif', postal_code: '35000', city: 'Rennes', country: 'France', tags: []},
+    {id: 'aaaaaaaa-0000-4000-8000-000000000004', name: 'Salle Sans CP', postal_code: null, city: 'Ailleurs', country: 'France', tags: []},
+  ],
+  contacts: [
+    {id: 'cccccccc-0000-4000-8000-000000000001', first_name: 'Inès', last_name: 'Fictive', display_name: 'Inès Fictive', email: 'ines@grange.example', phone: '05 55 00 00 01', roles: ['Programmation']},
+    {id: 'cccccccc-0000-4000-8000-000000000002', first_name: 'Paul', last_name: 'Double', display_name: 'Paul Double', email: 'equipe@partage.example', roles: []},
+    {id: 'cccccccc-0000-4000-8000-000000000003', first_name: 'Paula', last_name: 'Double', display_name: 'Paula Double', email: 'equipe@partage.example', roles: []},
+    {id: 'cccccccc-0000-4000-8000-000000000004', first_name: 'Jean', last_name: 'Homonyme', display_name: 'Jean Homonyme', email: 'jean.h@ailleurs.example', roles: []},
+  ],
+  contact_structures: [{contact_id: 'cccccccc-0000-4000-8000-000000000001', structure_id: 'aaaaaaaa-0000-4000-8000-000000000001', role: null}],
+  structure_events: [{id: 'eeeeeeee-0000-4000-8000-000000000001', structure_id: 'aaaaaaaa-0000-4000-8000-000000000001', name: 'La Grange Fictive', kind: 'Salle', capacity: 300}],
+});
+let seq = 0;
+/** applique les opérations du plan sur la copie en mémoire (comme js/import.js : créations d'abord, clés résolues) */
+function appliquer(base, plan){
+  const cles = new Map(), id = c => c.id || cles.get(c.cle);
+  for (const o of plan.ops){
+    if (o.table === 'structures' && o.op === 'insert'){ const r = {id: `nouv-s-${++seq}`, tags: [], ...o.valeurs}; base.structures.push(r); cles.set(o.cle, r.id); }
+    if (o.table === 'contacts' && o.op === 'insert'){ const r = {id: `nouv-c-${++seq}`, roles: [], ...o.valeurs}; base.contacts.push(r); cles.set(o.cle, r.id); }
+    if (o.op === 'update' && o.id) Object.assign(base[o.table].find(x => x.id === o.id), o.patch);
+    if (o.table === 'contact_structures' && o.op === 'insert') base.contact_structures.push({contact_id: id(o.contact), structure_id: id(o.structure), role: o.valeurs.role || null});
+    if (o.table === 'contact_structures' && o.op === 'update') Object.assign(base.contact_structures.find(l => l.contact_id === id(o.contact) && l.structure_id === id(o.structure)), o.patch);
+    if (o.table === 'structure_events' && o.op === 'insert') base.structure_events.push({id: `nouv-e-${++seq}`, structure_id: id(o.structure), ...o.valeurs});
+  }
+}
+const plan = (f, base, opts = {}) => R.planImport(f, base, {mode: 'completer', typesConnus: TYPES, ...opts}, outils);
+const L = (ligne, o) => ({ligne, ...o});
+const statuts = p => p.lignes.map(r => `${r.onglet}:${r.ligne}:${r.statut}`);
+const ligne = (p, onglet, l) => p.lignes.find(r => r.onglet === onglet && r.ligne === l);
+
+// ══ 1. Import mixte avec lieux ; contact lié à deux structures avec deux fonctions ══
+const F1 = {
+  structures: [
+    L(2, {ref: 'S1', name: 'Salle des Lucioles', tags: 'Salle ; Scène de Musiques Actuelles', address: '3 rue des Lucioles', postal_code: '1000', city: 'Bourg-en-Bresse', department: '01', website: 'lucioles.example', generic_email: 'Contact@Lucioles.example', generic_phone: '04 74 00 00 00'}),
+    L(3, {ref: 'S2', name: 'Festival Vent d’Ouest', tags: 'Festival', postal_code: '29200', city: 'Brest', country: 'France'}),
+  ],
+  contacts: [
+    L(2, {first_name: 'Léa', last_name: 'Programme', email: 'Lea.Programme@Lucioles.example', phone: '06 00 00 00 01', role: 'Programmation', star: 'Oui', sref: 'S1'}),
+    L(3, {first_name: 'Léa', last_name: 'Programme', email: 'lea.programme@lucioles.example', role: 'Direction artistique', sref: 'S2'}),
+    L(4, {first_name: 'Tom', last_name: 'Régie', role: 'Régie générale', sref: 'S2'}),   // sans e-mail : nom + rattachement
+    L(5, {first_name: 'Inès', last_name: 'Fictive', email: 'ines@grange.example', sref: 'La Grange Fictive', role: 'Direction'}),   // structure déjà dans MATRICE, par son nom
+    L(6, {first_name: 'Solo', last_name: 'Sansstructure', email: 'solo@exemple.example'}),   // contact seul, sans structure
+  ],
+  lieux: [
+    L(2, {sref: 'S1', kind: 'salle', name: 'Salle des Lucioles', capacity: '450', pricing: 'payant', price_avg: '15,50', city: 'Bourg-en-Bresse'}),
+    L(3, {sref: 'S2', kind: 'Festival', name: 'Vent d’Ouest', date_start: new Date(Date.UTC(2027, 6, 9)), date_end: '11/07/2027', period: '2e week-end de juillet'}),
+    L(4, {sref: 'aaaaaaaa-0000-4000-8000-000000000001', kind: 'Festival', name: 'Festival de la Grange', date_start: '2027-08-20'}),
+  ],
+};
+const b1 = base0();
+const p1 = plan(F1, b1);
+eq(statuts(p1), ['Structures:2:creation', 'Structures:3:creation', 'Contacts:2:creation', 'Contacts:3:creation', 'Contacts:4:creation',
+  'Contacts:5:complement', 'Contacts:6:creation', 'Salles / Festivals:2:creation', 'Salles / Festivals:3:creation', 'Salles / Festivals:4:creation'], 'import mixte : statuts');
+const sIns = p1.ops.filter(o => o.table === 'structures' && o.op === 'insert');
+eq(sIns[0].valeurs.postal_code, '01000', 'code postal : zéro initial rétabli (4 chiffres, France)');
+eq(sIns[0].valeurs.generic_email, 'contact@lucioles.example', 'e-mail générique normalisé');
+eq(sIns[0].valeurs.tags, ['Salle', 'Scène de Musiques Actuelles'], 'types séparés par « ; »');
+eq(sIns[0].valeurs.department_code, '01', 'département : numéro');
+eq(sIns[1].valeurs.country, 'France', 'pays vide = France');
+const cIns = p1.ops.filter(o => o.table === 'contacts' && o.op === 'insert');
+eq(cIns.length, 3, 'Léa (2 lignes) = UNE seule fiche ; Tom ; Solo');
+eq(cIns[0].valeurs, {first_name: 'Léa', last_name: 'Programme', display_name: 'Léa Programme', email: 'lea.programme@lucioles.example', phone: '06 00 00 00 01', roles: ['★']}, 'fiche de Léa (étoile, e-mail normalisé)');
+const lIns = p1.ops.filter(o => o.table === 'contact_structures' && o.op === 'insert');
+eq(lIns.filter(o => o.contact.cle === cIns[0].cle).map(o => [o.structure.cle, o.valeurs.role]), [['S1', 'Programmation'], ['S2', 'Direction artistique']], 'Léa : deux rattachements, une fonction propre à chacun');
+ok(lIns.some(o => o.contact.id === 'cccccccc-0000-4000-8000-000000000001' && o.structure.id === 'aaaaaaaa-0000-4000-8000-000000000001') === false, 'Inès : rattachement déjà présent, pas recréé');
+eq(p1.ops.filter(o => o.table === 'contact_structures' && o.op === 'update'), [{table: 'contact_structures', op: 'update', contact: {id: 'cccccccc-0000-4000-8000-000000000001'}, structure: {id: 'aaaaaaaa-0000-4000-8000-000000000001'}, patch: {role: 'Direction'}, src: [['Contacts', 5]]}], 'Inès : fonction propre ajoutée au rattachement existant (vide)');
+ok(!p1.ops.some(o => o.table === 'contact_structures' && o.contact.cle === cIns[2].cle), 'Solo : contact sans structure, aucun rattachement');
+const eIns = p1.ops.filter(o => o.table === 'structure_events' && o.op === 'insert');
+eq(eIns.map(o => [o.structure.cle || o.structure.id, o.valeurs.kind, o.valeurs.capacity ?? null, o.valeurs.pricing ?? null, o.valeurs.price_avg ?? null, o.valeurs.date_start ?? null, o.valeurs.date_end ?? null]),
+  [['S1', 'Salle', 450, 'Payant', 15.5, null, null], ['S2', 'Festival', null, null, null, '2027-07-09', '2027-07-11'], ['aaaaaaaa-0000-4000-8000-000000000001', 'Festival', null, null, null, '2027-08-20', null]],
+  'lieux : type et tarif reconnus sans accents ni majuscules, nombres « 15,50 », dates du tableur ou jj/mm/aaaa, structure du fichier ou de MATRICE');
+
+// ══ 2. Réimport du même fichier : aucune fiche, aucun rattachement, aucun lieu recréé ══
+appliquer(b1, p1);
+const nb = b => [b.structures.length, b.contacts.length, b.contact_structures.length, b.structure_events.length];
+const avant = nb(b1);
+const p2 = plan(F1, b1);
+eq(p2.ops, [], 'réimport : aucune écriture');
+ok(p2.lignes.every(r => r.statut === 'doublon'), 'réimport : toutes les lignes « doublon » (' + statuts(p2).filter(s => !s.endsWith('doublon')).join(', ') + ')');
+appliquer(b1, p2); eq(nb(b1), avant, 'réimport : mêmes nombres de fiches, rattachements et lieux');
+// un 3e passage en mode « mettre à jour » : toujours rien
+eq(plan(F1, b1, {mode: 'mettre_a_jour'}).ops, [], 'réimport en mode mise à jour : rien à écrire');
+
+// ══ 3. Conflit et mode mise à jour ; une cellule vide n'efface rien ══
+const F3 = {structures: [L(2, {id: 'aaaaaaaa-0000-4000-8000-000000000001', name: 'La Grange Fictive', city: 'Champagnat-le-Jeune', website: 'grange.example', generic_phone: ''})],
+  contacts: [L(2, {id: 'https://matrice.example/#contact=cccccccc-0000-4000-8000-000000000001', first_name: 'Inès', last_name: 'Fictive', email: 'ines.nouvelle@grange.example', phone: '', sref: 'La Grange Fictive', role: 'Programmation'})]};
+const b3 = base0();
+const p3 = plan(F3, b3);
+eq(ligne(p3, 'Structures', 2).statut, 'conflit', 'compléter : ville différente = conflit');
+eq(ligne(p3, 'Structures', 2).details.map(d => [d.champ, d.avant, d.apres, d.sort]), [['Ville', 'Champagnat', 'Champagnat-le-Jeune', 'gardé (conflit)'], ['Site web', '', 'grange.example', 'ajouté']], 'compléter : conflit montré, champ vide complété');
+eq(p3.ops.find(o => o.table === 'structures').patch, {website: 'grange.example'}, 'compléter : seule la case vide est écrite');
+eq(ligne(p3, 'Contacts', 2).statut, 'conflit', 'compléter : e-mail différent (contact retrouvé par son identifiant, même dans un lien) = conflit');
+ok(!p3.ops.some(o => o.table === 'contacts'), 'compléter : e-mail gardé, téléphone vide n’efface rien');
+const p3m = plan(F3, b3, {mode: 'mettre_a_jour'});
+eq(ligne(p3m, 'Structures', 2).statut, 'mise_a_jour', 'mise à jour : statut');
+eq(ligne(p3m, 'Structures', 2).details[0], {champ: 'Ville', avant: 'Champagnat', apres: 'Champagnat-le-Jeune', sort: 'mis à jour'}, 'mise à jour : avant / après');
+eq(p3m.ops.find(o => o.table === 'structures').patch, {city: 'Champagnat-le-Jeune', website: 'grange.example'}, 'mise à jour : ville remplacée, cellule vide n’efface pas le téléphone générique');
+eq(p3m.ops.find(o => o.table === 'contacts').patch, {email: 'ines.nouvelle@grange.example'}, 'mise à jour : e-mail remplacé (la synchronisation Brevo garde le désabonnement, voir brevo-regles)');
+ok(!('phone' in p3m.ops.find(o => o.table === 'contacts').patch), 'mise à jour : téléphone vide n’efface rien');
+
+// ══ 4. Import partiel avec rejets motivés et lignes à vérifier ══
+const F4 = {
+  structures: [
+    L(2, {ref: 'A', name: '', city: 'Nulle part'}),
+    L(3, {ref: 'B', name: 'Structure Correcte', postal_code: '75001'}),
+    L(4, {ref: 'C', name: 'Le Hangar Fictif'}),                                  // homonymie : deux « Le Hangar Fictif », pas de CP
+    L(5, {ref: 'D', name: 'Mauvais Mail', generic_email: 'pas-une-adresse'}),
+    L(6, {ref: 'E', name: 'Type Nouveau', tags: 'Péniche'}),
+    L(7, {ref: 'F', name: 'Salle Sans CP', postal_code: '87000'}),                // homonyme sans CP dans MATRICE
+    L(8, {ref: 'G', id: 'aaaaaaaa-0000-4000-8000-0000000000ff', name: 'Inconnue'}),
+    L(9, {ref: 'B', name: 'Autre ligne B'}),
+  ],
+  contacts: [
+    L(2, {first_name: 'Ana', last_name: 'Valide', email: 'ana@valide.example', sref: 'S-INCONNUE'}),
+    L(3, {first_name: 'Bad', last_name: 'Mail', email: 'bad@', sref: 'Le Hangar Fictif'}),
+    L(4, {first_name: '', last_name: '', email: 'sansnom@example.example'}),
+    L(5, {first_name: 'Généric', last_name: 'Adresse', email: 'contact@grange.example', sref: 'La Grange Fictive'}),
+    L(6, {first_name: 'Paul', last_name: 'Double', email: 'equipe@partage.example'}),
+    L(7, {first_name: 'Jean', last_name: 'Homonyme', email: 'jean.h@nouvelle.example'}),
+    L(8, {first_name: 'Ana', last_name: 'Valide', email: 'ana@valide.example', sref: 'Le Hangar Fictif', scp: '44000', role: 'Programmation'}),
+    L(9, {first_name: 'Sans', last_name: 'Rien'}),
+    L(10, {first_name: 'Hugo', last_name: 'Partagé', email: 'meme@adresse.example'}),
+    L(11, {first_name: 'Hugues', last_name: 'Autre', email: 'meme@adresse.example'}),
+  ],
+  lieux: [
+    L(2, {sref: 'La Grange Fictive', kind: 'Péniche', name: 'Le Bateau'}),
+    L(3, {sref: 'La Grange Fictive', kind: 'Salle', name: 'Date Fausse', date_start: '31/02/2027'}),
+    L(4, {sref: 'La Grange Fictive', name: 'Sans Jauge', capacity: 'beaucoup'}),
+    L(5, {sref: 'La Grange Fictive', name: 'Fin Avant', date_start: '10/07/2027', date_end: '01/07/2027'}),
+    L(6, {sref: 'D', name: 'Lieu de D'}),
+    L(7, {name: 'Lieu Orphelin'}),
+    L(8, {sref: 'Le Hangar Fictif', name: 'Lieu Ambigu'}),
+    L(9, {sref: 'La Grange Fictive', name: 'Nouveau Lieu Valide', kind: 'Salle'}),
+  ],
+};
+const p4 = plan(F4, base0());
+const motif = (o, l) => `${ligne(p4, o, l).statut} · ${ligne(p4, o, l).motif}`;
+eq(motif('Structures', 2), 'rejet · Nom manquant', 'nom manquant');
+ok(/^a_verifier · Référence « B » utilisée sur plusieurs lignes/.test(motif('Structures', 3)) && ligne(p4, 'Structures', 9).statut === 'a_verifier', 'référence en double dans le fichier');
+ok(/^a_verifier · Correspondances multiples|^a_verifier · Homonymie/.test(motif('Structures', 4)), 'deux structures du même nom : à vérifier (' + motif('Structures', 4) + ')');
+ok(/^rejet · E-mail générique invalide/.test(motif('Structures', 5)), 'e-mail générique invalide');
+eq(motif('Structures', 6), 'a_verifier · Type nouveau à valider : « Péniche »', 'type nouveau non validé');
+ok(/^a_verifier · Homonymie : « Salle Sans CP » existe dans MATRICE sans code postal/.test(motif('Structures', 7)), 'homonyme sans code postal');
+ok(/^a_verifier · Identifiant MATRICE introuvable/.test(motif('Structures', 8)), 'identifiant introuvable');
+ok(/^a_verifier · Structure introuvable : « S-INCONNUE »/.test(motif('Contacts', 2)), 'référence de structure introuvable');
+eq(ligne(p4, 'Contacts', 8).statut, 'creation', 'Ana : sa 2e ligne (structure retrouvée par nom + code postal) est créée malgré la 1re à vérifier');
+ok(/^rejet · E-mail invalide/.test(motif('Contacts', 3)), 'e-mail invalide');
+eq(motif('Contacts', 4), 'rejet · Prénom ou nom manquant', 'nom manquant');
+ok(/^a_verifier · Adresse générique de la structure « La Grange Fictive »/.test(motif('Contacts', 5)), 'adresse générique d’une structure');
+ok(/^a_verifier · Adresse partagée par 2 contacts/.test(motif('Contacts', 6)), 'adresse partagée dans MATRICE');
+ok(/^a_verifier · Homonymie : « Jean Homonyme » existe déjà/.test(motif('Contacts', 7)), 'homonymie (même nom, autre adresse)');
+ok(/^rejet · Contact sans e-mail ni identifiant/.test(motif('Contacts', 9)), 'sans e-mail ni structure');
+ok(/^a_verifier · Adresse partagée : « meme@adresse.example » est donnée pour des noms différents/.test(motif('Contacts', 10)) && ligne(p4, 'Contacts', 11).statut === 'a_verifier', 'même adresse pour deux noms du fichier');
+ok(/^rejet · Type inconnu/.test(motif('Salles / Festivals', 2)), 'type de lieu hors liste');
+ok(/^rejet · Début illisible/.test(motif('Salles / Festivals', 3)), 'date impossible (31/02)');
+ok(/^rejet · Jauge illisible/.test(motif('Salles / Festivals', 4)), 'jauge non numérique');
+eq(motif('Salles / Festivals', 5), 'rejet · Fin avant le début', 'fin avant début');
+ok(/^a_verifier · Structure de la ligne 5 \(onglet Structures\) non importée/.test(motif('Salles / Festivals', 6)), 'lieu d’une structure rejetée');
+ok(/^rejet · Structure manquante/.test(motif('Salles / Festivals', 7)), 'lieu sans structure');
+ok(/^a_verifier · Structure ambiguë : 2 structures « Le Hangar Fictif »/.test(motif('Salles / Festivals', 8)), 'structure ambiguë');
+eq(ligne(p4, 'Salles / Festivals', 9).statut, 'creation', 'ligne valide importée malgré les autres');
+eq(R.lignesRejetees(p4).length, p4.lignes.filter(r => ['rejet', 'a_verifier'].includes(r.statut)).length, 'lignes rejetées = rejet + à vérifier');
+ok(!p4.ops.some(o => o.valeurs?.name === 'Le Bateau' || o.valeurs?.name === 'Type Nouveau'), 'aucune écriture pour une ligne rejetée ou à vérifier');
+// type nouveau validé explicitement : accepté tel quel
+eq(R.typesNouveaux(F4, TYPES, outils.norm), ['Péniche'], 'types nouveaux listés pour validation');
+const p4b = plan(F4, base0(), {typesAcceptes: ['péniche']});
+eq(ligne(p4b, 'Structures', 6).statut, 'creation', 'type nouveau validé : la ligne est importée');
+eq(p4b.ops.find(o => o.valeurs?.name === 'Type Nouveau').valeurs.tags, ['Péniche'], 'type écrit tel qu’il est dans le fichier');
+
+// ══ 5. Contact sans e-mail : nom + rattachement ; retrouvé au réimport ; homonyme sur deux structures du fichier ══
+const F5 = {contacts: [L(2, {first_name: 'Zoé', last_name: 'Sansmail', sref: 'La Grange Fictive', role: 'Billetterie'})]};
+const b5 = base0(); const p5 = plan(F5, b5);
+eq(ligne(p5, 'Contacts', 2).statut, 'creation', 'sans e-mail : créé avec un nom et une structure');
+appliquer(b5, p5);
+eq(plan(F5, b5).ops, [], 'sans e-mail : retrouvé au réimport par son nom et son rattachement');
+const F5b = {contacts: [L(2, {first_name: 'Zoé', last_name: 'Sansmail', sref: 'Le Hangar Fictif', scp: '44000'})]};
+ok(/^a_verifier · Homonymie/.test(`${ligne(plan(F5b, b5), 'Contacts', 2).statut} · ${ligne(plan(F5b, b5), 'Contacts', 2).motif}`), 'sans e-mail, même nom ailleurs : à vérifier (jamais deux fiches)');
+const F5c = {contacts: [L(2, {first_name: 'Max', last_name: 'Deuxlieux', sref: 'La Grange Fictive'}), L(3, {first_name: 'Max', last_name: 'Deuxlieux', sref: 'Le Hangar Fictif', scp: '35000'})]};
+ok(plan(F5c, base0()).lignes.every(r => r.statut === 'a_verifier'), 'sans e-mail, même nom sur deux structures du fichier : à vérifier');
+
+// ══ 6. Lecture des en-têtes et des valeurs ══
+eq(R.colonnesDe(['Nom *', 'référence (dans ce fichier)', 'CODE POSTAL', 'E-mail generique', 'Colonne libre'], 'structures', outils.norm), ['name', 'ref', 'postal_code', 'generic_email', null], 'en-têtes reconnus sans majuscules, accents ni « * »');
+eq([R.cpKey('1000'), R.cpKey('1000', 'Belgique'), R.cpKey(' 75 001 ')], ['01000', '1000', '75001'], 'codes postaux');
+eq([R.dateOf('09/07/2027'), R.dateOf('2027-07-09'), R.dateOf('9/7/27'), R.dateOf('31/02/2027'), R.dateOf('')], ['2027-07-09', '2027-07-09', '2027-07-09', undefined, null], 'dates');
+eq([R.numOf('1 200,50'), R.numOf('12', true), R.numOf('12,5', true), R.numOf('abc')], [1200.5, 12, undefined, undefined], 'nombres');
+eq(R.idOf('https://x.example/index.html#structure=AAAAAAAA-0000-4000-8000-000000000001'), 'aaaaaaaa-0000-4000-8000-000000000001', 'identifiant tiré d’un lien de fiche');
+ok(p1.ops.every(o => o.src?.length), 'chaque écriture garde la ou les lignes du fichier d’où elle vient');
+eq(p1.ops.find(o => o.table === 'contacts' && o.op === 'insert').src, [['Contacts', 2], ['Contacts', 3]], 'fiche de Léa : ses deux lignes');
+ok(R.estExemple('contacts', {ligne: 9, ...R.EXEMPLES.contacts[0]}) && !R.estExemple('contacts', {...R.EXEMPLES.contacts[0], email: 'autre@x.example'}), 'ligne d’exemple du modèle reconnue (et seulement elle)');
+ok(R.estExemple('lieux', {...R.EXEMPLES.lieux[1], date_start: new Date(Date.UTC(2027, 6, 9)), capacity: 3000, price_avg: 25}), 'exemple reconnu même relu en date et nombres par le tableur');
+console.log(`Import Excel (règles) : ${n}/${n} cas vérifiés.`);

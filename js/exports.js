@@ -13,9 +13,9 @@ import { S } from './state.js';
 import { openModal } from './ui/modal.js';
 import { downloadCSV, fmtDate, r2, toast, today } from './utils.js';
 
-const BRAND = 'FF283C63', TINT = 'FFE8ECF3';
+export const BRAND = 'FF283C63', TINT = 'FFE8ECF3';   // couleurs des fichiers Excel (aussi js/import-xlsx.js)
 let EXCEL = null;
-function loadExcel(){
+export function loadExcel(){   // (aussi lecture des fichiers importés, js/import-xlsx.js)
   if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
   return EXCEL ||= new Promise((ok, ko) => {
     const s = document.createElement('script');
@@ -29,7 +29,7 @@ async function logoBase64(){
   return new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
 }
 // Nom de fichier lisible : « 2026-10-12 Tour The Locos 2026 » (seuls les caractères interdits sont retirés)
-const safe = s => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+export const safe = s => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 /**
  * columns : [{header, key, width, type: 'text'|'date'|'eur'|'number'}] ; rows : objets {key: valeur}
@@ -84,6 +84,10 @@ export async function exportTable({name, title, subtitle = '', columns, rows, fo
   ws.autoFilter = {from: {row: 6, column: 1}, to: {row: 6 + rows.length, column: columns.length}};
   ws.headerFooter.oddFooter = `&L&8L'ArtBoristerie Productions&R&8Page &P / &N`;
   if (last > tc){ ws.mergeCells(`${tc}1:${last}1`); ws.mergeCells(`${tc}2:${last}2`); ws.mergeCells(`${tc}3:${last}3`); }
+  await downloadXlsx(wb, file);
+}
+/** Télécharge un classeur ExcelJS sous « nom.xlsx » (aussi js/import-xlsx.js) */
+export async function downloadXlsx(wb, file){
   const buf = await wb.xlsx.writeBuffer();
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   a.download = file + '.xlsx'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);

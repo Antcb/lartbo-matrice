@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.80.0 — 01/12/2026
+- Partie I, priorité 01 : import Excel des structures, contacts et salles / festivals (modèle, prévisualisation, rapprochement, compléter ou mettre à jour, lignes à vérifier ou rejetées, récapitulatif daté, synchronisation Brevo) ; export prospection depuis Structures (.xlsx ou CSV, sélection ou liste filtrée, fonctions cochées, replis) ; e-mail et téléphone génériques sur la fiche Structure ; lien direct vers une fiche
+
+
 ## 1.79.0 — 30/11/2026
 - pertinence des recherches (point 15) : structures — nom identique sans article d'abord (« Naute » → « La Naute »), puis début du nom, mots du nom, milieu d'un mot, autres champs, dans la liste et les suggestions ; lieu du concert d'un suivi — « Rechercher un autre lieu ou une ville » proposé quand aucun lieu de la structure ne correspond
 

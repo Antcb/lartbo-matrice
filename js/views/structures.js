@@ -4,7 +4,7 @@
  */
 import { lingering } from '../data.js';
 import { distKm } from '../geo.js';
-import { suiviClosed, byId, eventsOfStructure, isInactive, relanceTaskSuspended, lastExchange, linkRole, linksOfContact, linksOfStructure, projName, prospectsOfStructure, showsOfStructure, tasksOfStructure } from '../selectors.js';
+import { importAutorise, suiviClosed, byId, eventsOfStructure, isInactive, relanceTaskSuspended, lastExchange, linkRole, linksOfContact, linksOfStructure, projName, prospectsOfStructure, showsOfStructure, tasksOfStructure } from '../selectors.js';
 import { S } from '../state.js';
 import { archivedTag, curTab, fold, pstBadge, showEditBtn, showRowAttrs, showRowDate, stBadge, stSelect, tabsBar, tag, viewHead } from '../ui/bits.js';
 import { cAc, cIn, cSel } from '../ui/cells.js';
@@ -66,6 +66,7 @@ export function structurePage(st){
     actions:`<button class="btn ${isInactive(st) ? '' : 'primary'}" data-act="prospection" data-id="${st.id}" title="Mail de prospection depuis un modèle : brouillon ou envoi, suivi et relance créés automatiquement">Prospection</button>
       ${(m => m ? `<button class="btn" data-act="relance" data-id="${m.id}" title="Relance en réponse au mail « ${esc(m.mail_subject || '')} »">Relance${m.relances ? ` (${m.relances + 1}e)` : ''}</button>` : '')(lastProspectMail(st.id))}
       <button class="btn" data-act="editStructure" data-id="${st.id}">Modifier la fiche</button>
+      <button class="btn sm ghost" data-act="copyStructLink" data-id="${st.id}" title="Lien direct vers cette fiche (Q25, v1.80)">Copier le lien</button>
       <button class="btn" data-act="newShowFor" data-id="${st.id}">Nouvelle date</button>
       <button class="btn" data-act="newTaskFor" data-id="${st.id}">Nouvelle tâche</button>
       <button class="btn" data-act="newSuiviFor" data-id="${st.id}">Nouveau suivi</button>
@@ -97,10 +98,12 @@ function homeTab(st, contacts, events){
     <div class="panel pad">
       ${(st.tags||[]).length ? `<div class="proj-chips">${st.tags.map(tagLink).join('')}</div>` : ''}
       <div class="facts">${facts.map(([k,v])=>`<span><small>${k}</small>${esc(v)}</span>`).join('')}
-        ${st.website?`<span><small>Site</small><a href="${esc(url(st.website))}" target="_blank" rel="noopener">${esc(st.website.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''))}</a></span>`:''}</div>
+        ${st.website?`<span><small>Site</small><a href="${esc(url(st.website))}" target="_blank" rel="noopener">${esc(st.website.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''))}</a></span>`:''}
+        ${st.generic_email?`<span><small>E-mail générique</small><a href="mailto:${esc(st.generic_email)}">${esc(st.generic_email)}</a></span>`:''}
+        ${st.generic_phone?`<span><small>Téléphone générique</small><a href="tel:${esc(st.generic_phone.replace(/\s/g,''))}">${esc(st.generic_phone)}</a></span>`:''}</div>
       ${eventsSummary(st, events)}
       ${st.notes?`<div class="md mt">${md(st.notes)}</div>`:''}
-      ${!facts.length && !st.notes ? '<p class="muted m0">« Modifier la fiche » pour ajouter l’adresse, le site…</p>' : ''}
+      ${!facts.length && !st.notes && !st.generic_email && !st.generic_phone ? '<p class="muted m0">« Modifier la fiche » pour ajouter l’adresse, le site…</p>' : ''}
     </div>
     <div class="panel pad"><h3 class="block-title">Contacts <span class="count">${contacts.length}</span><span class="spacer"></span><button class="btn sm" data-act="newContactFor" data-id="${st.id}">Nouveau contact</button></h3>
       <div class="attach-contact mb">${acInput('contacts', {attrs: `data-attach-contact="${st.id}" aria-label="Rattacher un contact existant"`, placeholder: 'Rattacher un contact existant (nom ou mail)…'})}</div>
@@ -150,17 +153,18 @@ function adminTab(st){
 /** Étiquette cliquable : ouvre la liste des structures qui l'ont */
 const tagLink = t => `<button type="button" class="badge tag tag-link" data-act="filterTag" data-tag="${esc(t)}" data-only="1" title="Toutes les structures « ${esc(t)} »">${esc(t)}</button>`;
 
-export function viewStructures(){
-  if (S.structurePage) return structurePage(byId('structures', S.structurePage));
+/**
+ * Résultats de la liste Structures, filtres actifs compris (recherche, types, inactives, « autour de »), triés, SANS la limite
+ * d'affichage : la liste en montre les 300 premiers, l'export prospection (v1.80) les prend tous.
+ */
+export function structuresFiltrees(){
   const words = norm(S.search.structures).split(/\s+/).filter(Boolean);
   const sel = S.structTags || [];
-  // structures inactives (fermées, v1.54) : gardées, cachées par défaut, retrouvées avec « Afficher les inactives »
-  const nInactive = S.db.structures.filter(isInactive).length;
   let rows = S.showInactiveStructs ? S.db.structures : S.db.structures.filter(s => !isInactive(s));
   if (sel.length) rows = rows.filter(s => sel.some(t => (s.tags||[]).includes(t)));   // au moins un des types choisis (OU, décision d'Anthony du 01/11/2026)
   if (words.length) rows = rows.filter(s => { const hay = hayOf([s.name,...eventsOfStructure(s.id).map(e=>e.name),s.address,s.city,s.postal_code,s.department_code,s.department_name,s.region,s.country,...(s.tags||[]),
       // les contacts de la structure : nom, mails, téléphones (on retrouve une structure par le mail d'un de ses contacts)
-      ...linksOfStructure(s.id).flatMap(c => [c.display_name, c.email, c.email_2, c.phone, c.phone_2])].join(' '));
+      ...linksOfStructure(s.id).flatMap(c => [c.display_name, c.email, c.email_2, c.phone, c.phone_2]), s.generic_email, s.generic_phone].join(' '));   // + coordonnées génériques (v1.80)
     return words.every(w => hay.includes(w)); });
   const near = S.near;   // {label, lat, lng, km}
   const dist = new Map();
@@ -174,6 +178,15 @@ export function viewStructures(){
     const r = new Map(rows.map(s => [s.id, nameRank(s.name, words)]));
     rows = rows.slice().sort((a,b)=>(r.get(a.id)-r.get(b.id)) || a.name.localeCompare(b.name));
   }
+  return {rows, dist};
+}
+
+export function viewStructures(){
+  if (S.structurePage) return structurePage(byId('structures', S.structurePage));
+  const sel = S.structTags || [];
+  // structures inactives (fermées, v1.54) : gardées, cachées par défaut, retrouvées avec « Afficher les inactives »
+  const nInactive = S.db.structures.filter(isInactive).length;
+  const {rows, dist} = structuresFiltrees(), near = S.near;
   const counts = new Map(); S.db.structures.forEach(s => (s.tags||[]).forEach(t => counts.set(t, (counts.get(t)||0) + 1)));
   const tags = [...counts.keys()].sort((a,b)=>a.localeCompare(b, 'fr'));
   // Types : un menu compact (cases à cocher) au lieu de toute la liste ; les types choisis restent visibles à côté
@@ -182,8 +195,13 @@ export function viewStructures(){
         <div class="tag-dd-list" role="group" aria-label="Filtrer par type">${tags.map(t => `<button type="button" class="ac-item ${sel.includes(t)?'on':''}" data-act="filterTag" data-tag="${esc(t)}" aria-pressed="${sel.includes(t)}"><span class="pp-box" aria-hidden="true">${sel.includes(t)?'✓':''}</span>${esc(t)} <span class="n">${counts.get(t)}</span></button>`).join('')}</div></details>
       ${sel.map(t => `<button type="button" class="tag-chip on" data-act="filterTag" data-tag="${esc(t)}" aria-label="Retirer le filtre ${esc(t)}">${esc(t)} ✕</button>`).join('')}
       ${sel.length ? '<button type="button" class="btn sm ghost" data-act="filterTag" data-tag="">Tout afficher</button>' : ''}</div>` : '';
+  // sélection (v1.80) : gardée d'un filtre à l'autre ; « tout sélectionner » prend TOUS les résultats filtrés, au-delà des 300 affichés
+  const nSel = S.selStructs.size, tous = rows.length && rows.every(s => S.selStructs.has(s.id));
+  const horsListe = nSel ? [...S.selStructs].filter(id => !rows.some(s => s.id === id)).length : 0;
   return viewHead('Structures', {sub:`${rows.length} structure${rows.length>1?'s':''}${near?` à moins de ${near.km} km de ${esc(near.label)}`:''}`,
-      actions:'<button class="btn primary" data-act="newStructure">Nouvelle structure</button>'}) + `
+      actions:`${importAutorise() ? '<button class="btn" data-act="importExcel" title="Importer des structures, contacts et salles / festivals depuis un fichier Excel (prévisualisation avant toute écriture)">Importer (.xlsx)</button>' : ''}
+        <button class="btn" data-act="exportProspection" title="${nSel ? 'Exporter les structures sélectionnées' : 'Exporter tous les résultats de la liste filtrée'} : une ligne par contact des fonctions choisies">Exporter${nSel ? ` la sélection (${nSel})` : ` (${rows.length})`}</button>
+        <button class="btn primary" data-act="newStructure">Nouvelle structure</button>`}) + `
     <form class="near-form" id="near-form" autocomplete="off">
       <input class="search" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" name="recherche" placeholder="Nom, ville, département, type, contact ou mail…" data-search="structures" value="${esc(S.search.structures||'')}">
       <span class="near-box">
@@ -196,13 +214,16 @@ export function viewStructures(){
     ${tagBar}
     ${nInactive ? `<div class="vh-actions mb"><label class="chk"><input type="checkbox" data-act="toggleInactiveStructs" ${S.showInactiveStructs ? 'checked' : ''}><span>Afficher les structures inactives (${nInactive})</span></label></div>` : ''}
     ${near?'<p class="help" style="margin:-6px 0 12px">Seules les structures dont la ville est connue apparaissent dans la recherche par distance.</p>':''}
-    <div class="tbl-wrap"><table><thead><tr><th>Structure</th><th>Ville</th><th>Département · région</th><th class="num">Jauge</th><th class="num">Contacts</th><th>Suivi</th></tr></thead><tbody>
+    ${nSel ? `<div class="vh-actions mb"><span><b>${nSel}</b> structure${nSel>1?'s':''} sélectionnée${nSel>1?'s':''}${horsListe ? ` (dont ${horsListe} hors des résultats actuels)` : ''} — « Exporter » prend la sélection.</span>
+      <button type="button" class="btn sm ghost" data-act="selStructNone">Tout désélectionner</button></div>` : ''}
+    <div class="tbl-wrap"><table><thead><tr><th><input type="checkbox" data-act="selStructAll" ${tous ? 'checked' : ''} aria-label="Sélectionner tous les résultats (${rows.length}), au-delà des 300 affichés"></th><th>Structure</th><th>Ville</th><th>Département · région</th><th class="num">Jauge</th><th class="num">Contacts</th><th>Suivi</th></tr></thead><tbody>
     ${rows.slice(0,300).map(s=>{ const ps = prospectsOfStructure(s.id); return `<tr class="click" data-act="openStructure" data-id="${s.id}">
+      <td><input type="checkbox" data-act="selStruct" data-id="${s.id}" ${S.selStructs.has(s.id) ? 'checked' : ''} aria-label="Sélectionner ${esc(s.name)}"></td>
       <td class="struct-name"><b>${esc(s.name)}</b>${isInactive(s) ? ' <span class="badge">Inactive</span>' : ''}${(s.tags||[]).length?`<div class="proj-chips mt-sm">${s.tags.map(tagLink).join('')}</div>`:''}</td>
       <td>${esc(s.city||'')}${near?` <span class="muted">· ${Math.round(dist.get(s.id))} km</span>`:''}${s.country && s.country!=='France'?`<span class="sub">${esc(s.country)}</span>`:''}</td>
       <td>${esc(s.department_code ? `${s.department_code} ${s.department_name||''}` : '')}<span class="sub">${esc(s.region||'')}</span></td>
       <td class="num">${[...new Set(eventsOfStructure(s.id).map(e=>e.capacity).filter(Boolean))].join(' / ')}</td>
-      <td class="num">${linksOfStructure(s.id).length||''}</td><td>${ps.map(x=>pstBadge(x.status)).join(' ')}</td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">Aucune structure ne correspond. Crée-la avec « Nouvelle structure ».</td></tr>'}
+      <td class="num">${linksOfStructure(s.id).length||''}</td><td>${ps.map(x=>pstBadge(x.status)).join(' ')}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">Aucune structure ne correspond. Crée-la avec « Nouvelle structure ».</td></tr>'}
     </tbody></table>${rows.length>300?`<p class="muted" style="padding:10px 12px;margin:0">300 premiers résultats affichés — affine la recherche.</p>`:''}</div>`;
 }
 

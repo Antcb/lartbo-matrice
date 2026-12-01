@@ -807,6 +807,26 @@ t('relecture 17/11 (R4, R5) : fiche supprimée dans Brevo DÉCOUVERTE pendant le
 });
 
 let ko = 0;
+// v1.80 (Partie I priorité 01) : l'import Excel écrit les contacts comme la saisie à la main (mêmes déclencheurs → brevo-sync) ;
+// en mode « Mettre à jour les champs existants », une adresse changée d'un contact DÉSABONNÉ ne doit jamais le réabonner.
+t('v1.80 import : changement d’adresse d’un contact désabonné = bloqué, désabonnement gardé ; nouveau rattachement importé = fiche à jour, toujours désabonnée', async () => {
+  const x = env({ 'lea@x.invalid': { attributes: { PRENOM: 'Léa', STRUCTURE: 'Salle A' }, listIds: [3], emailBlacklisted: true } },
+    [{ email: 'lea@x.invalid', contact_id: 'k1', champ: 'email' }]);
+  const r = await x.run(C({ email: 'lea.nouvelle@x.invalid' }));   // ligne de l'import : même identifiant, autre e-mail (mode mise à jour)
+  assert.deepEqual(r.conflicts, ['lea@x.invalid']); assert.deepEqual(r.renamed, []);
+  assert.equal(x.b.base.has('lea.nouvelle@x.invalid'), false, 'nouvelle adresse non créée');
+  assert.equal(x.b.base.get('lea@x.invalid').emailBlacklisted, true, 'désabonnement gardé');
+  assert.deepEqual(x.b.base.get('lea@x.invalid').listIds, [3], 'listes inchangées');
+  assert.match(x.r.m.get('lea@x.invalid').detail, /désabonnée/);
+  assert.equal(x.b.appels.filter(a => ['creer', 'renommer', 'supprimer'].includes(a[0])).length, 0);
+  // adresse remise et rattachement importé (2e structure) : la même fiche est mise à jour, sans réabonnement
+  const x2 = env({ 'lea@x.invalid': { attributes: { PRENOM: 'Léa', STRUCTURE: 'Salle A' }, listIds: [3], emailBlacklisted: true } },
+    [{ email: 'lea@x.invalid', contact_id: 'k1', champ: 'email' }]);
+  await x2.run(C(), { links: [LR('Salle A', false), LR('Festival B', false, 'Programmation')] });
+  assert.equal(x2.b.base.get('lea@x.invalid').emailBlacklisted, true, 'toujours désabonnée');
+  assert.deepEqual(x2.b.base.get('lea@x.invalid').listIds, [3]);
+  assert.equal(x2.b.base.get('lea@x.invalid').attributes.STRUCTURE, 'Festival B, Salle A');
+});
 for (const [nom, f] of cas) { try { await f(); console.log('  ✓ ' + nom); } catch (e) { ko++; console.error('  ✗ ' + nom + '\n    ' + e.message); } }
 console.log(`Règles Brevo : ${cas.length - ko}/${cas.length} cas vérifiés.`);
 if (ko) process.exit(1);

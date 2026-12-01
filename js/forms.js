@@ -539,6 +539,8 @@ async function locate(v, before={}){
 /** Champs de la fiche structure (les mêmes partout : onglet Structures, nouveau suivi, nouvelle date, tâche…) */
 const structFormFields = (isNew, nested=false) => [...structFields(),
   {k:'website', label:'Site web'},
+  // v1.80 (Partie I, priorité 01) : coordonnées génériques de la structure (contact@…), reprises à l'import et en repli de l'export prospection
+  {k:'generic_email', label:'E-mail générique', type:'email', placeholder:'ex. contact@…'}, {k:'generic_phone', label:'Téléphone générique'},
   // fenêtre par-dessus un autre formulaire : on choisit des contacts existants (les créer ouvrirait une 3e fenêtre)
   {k:'_contacts', label:'Contacts', type:'links', source:'contacts', create:!nested, full:true},
   {k:'notes', label:'Notes', type:'textarea', full:true},
