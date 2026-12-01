@@ -116,11 +116,11 @@ test('v1.73 — l’artiste annule : avoir rattaché ≠ remboursement, rembours
   await page.locator('dialog.ask button', { hasText: 'Clôturer' }).click();
   await expect(page.locator('.toast').last()).toContainText('Clôture impossible');
   expect((await suivi(page, 'an-r1')).dossier).toBe('pret');
-  // clôture acceptée : « Régularisé », historique, section « Annulées régularisées »
+  // clôture acceptée : « Régularisé », historique, étiquette « Annulée · régularisée » (v1.80 : dans la liste avec les autres dates)
   await page.evaluate(() => { window.__RPC_ERROR = {}; window.__calls.length = 0; });
   await fiche.locator('[data-act=annulationCloturer]').click();
   await page.locator('dialog.ask button', { hasText: 'Clôturer' }).click();
-  await expect(page.locator('#annulees-regularisees #prod-an-r1')).toHaveCount(1);
+  await expect(page.locator('#prod-an-r1.prod-annulee .annulee-tag')).toHaveText('Annulée · régularisée');
   expect((await suivi(page, 'an-r1')).dossier).toBe('regularise');
   expect(await ecritures(page)).toEqual(['annulation_cloturer']);   // aucun avoir ni remboursement créé
   // (23 h 34) « Remettre à rattacher… » : la facture d'origine identifie toujours la date → l'avoir reste sur la fiche et bloque

@@ -3,7 +3,7 @@
  * Chaque date se déplie : suivi admin, commissions, dossier Drive, facturation.
  * Projet en « booking seul » : seulement la conf, le contrat co-signé et la facture de commission.
  */
-import { annulationOf, etatAnnulation, vatConflict, payeeParMouvements, avoirsVisiblesOf, facturesRemplaceesOf, avoirsHorsMatrice, QUALIFICATIONS_AVOIR, virementGroupeEtat, BILL_KINDS, avoirsARattacher, avoirsAVerifier, avoirsOf, origineEcart, resteDu, restesDate, soldeeParAvoir, reglementsTousOf, mouvementsOf, factureNetTtc, encaisseTtc, resteDuTtc, aRembourserTtc, tropPercuTtc, htFiable, canFixInvoice, correctionsOf, acompteRetire, acompteState, allPaymentsOf, counted, isCoproduction, commissionState, billLockReason, billPct, billedPct, billingOf, financeOf, multiSolde, isInvoiced, netArtbo, allPiecesToAttach, pieceShowId, piecesToAttach, tracked, payAmount, payPct, payVat, paymentsOf, showVat, ttc } from '../calc.js';
+import { annulationOf, compteDansTotaux, etatAnnulation, vatConflict, payeeParMouvements, avoirsVisiblesOf, facturesRemplaceesOf, avoirsHorsMatrice, QUALIFICATIONS_AVOIR, virementGroupeEtat, BILL_KINDS, avoirsARattacher, avoirsAVerifier, avoirsOf, origineEcart, resteDu, restesDate, soldeeParAvoir, reglementsTousOf, mouvementsOf, factureNetTtc, encaisseTtc, resteDuTtc, aRembourserTtc, tropPercuTtc, htFiable, canFixInvoice, correctionsOf, acompteRetire, acompteState, allPaymentsOf, counted, isCoproduction, commissionState, billLockReason, billPct, billedPct, billingOf, financeOf, multiSolde, isInvoiced, netArtbo, allPiecesToAttach, pieceShowId, piecesToAttach, tracked, payAmount, payPct, payVat, paymentsOf, showVat, ttc } from '../calc.js';
 import { BOOKING_STEPS, CONFIRMED_PROD, OPTION_PROD, PROD_STEPS } from '../constants.js';
 import { byId, isArchived, projName, setting, showsFiltered, spectacleName, structName } from '../selectors.js';
 import { followedInvoice, lateSteps, remindersOf, staleOf } from '../reminders.js';
@@ -32,15 +32,15 @@ export function viewProduction(){
   // indicateurs FINANCIERS : dates archivées comprises (v1.60.3, réponse d'Anthony du 07/11) — un archivage ne change aucun montant ;
   // la liste de travail et les relances ne les montrent pas
   const archivedFin = showsFiltered({archived: true}).filter(s => isArchived(s) && CONFIRMED_PROD.includes(s.status) && hit(s));
-  // (v1.72, décision 9 du 28/11/2026) dates ENGAGÉES annulées (fiche d'annulation) : section « Annulées à régulariser », hors du
+  // (v1.72, décision 9 du 28/11/2026) dates ENGAGÉES annulées (fiche d'annulation) : hors du
   // compteur des dates confirmées ; leurs montants retenus, encaissements réels et commissions restent dans les chiffres (jamais le
   // cachet initial : financeOf prend le montant dû après annulation)
-  const annuleesToutes = showsFiltered().filter(s => s.status === 'Annulée' && annulationOf(s.id) && hit(s));
-  // (v1.73, L4) dossiers régularisés (clôturés) : sortis de « Annulées à régulariser », repliés à part ; toujours dans les totaux (D9)
-  const regularisees = annuleesToutes.filter(s => annulationOf(s.id)?.cloture_at), annulees = annuleesToutes.filter(s => !annulationOf(s.id)?.cloture_at);
+  // (v1.80, demande d'Anthony du 01/12/2026) TOUTES les dates « Annulée » de l'année, avec ou sans fiche d'annulation : dans la liste,
+  // avec les autres dates de l'artiste (fond rouge pâle + étiquette), et dans les chiffres ; « Sans Suite » reste hors de Production
+  const annuleesToutes = showsFiltered().filter(s => s.status === 'Annulée' && hit(s));
   const finShows = shows.concat(archivedFin, annuleesToutes);
   let artbo=0, partner=0;
-  finShows.forEach(s => paymentsOf(s.id).forEach(p => {
+  finShows.forEach(s => paymentsOf(s.id).filter(p => compteDansTotaux(p, s)).forEach(p => {
     const a = payAmount(p)||0;
     if (p.kind==='artbo') artbo+=a; if (p.kind==='partner') partner+=a;
   }));
@@ -48,12 +48,12 @@ export function viewProduction(){
   const fin = financeOf(finShows);
   const late = shows.reduce((n,s)=>n+remindersOf(s).filter(r=>r.late).length, 0);
   const groups = {};
-  shows.concat(options).sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))).forEach(s => (groups[s.project_id||''] ||= []).push(s));
+  shows.concat(options, annuleesToutes).sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))).forEach(s => (groups[s.project_id||''] ||= []).push(s));
   const order = Object.keys(groups).sort((a,b)=>projName(a).localeCompare(projName(b)));
   const head = viewHead('Production', {
-    sub: `${shows.length} date${shows.length>1?'s':''} confirmée${shows.length>1?'s':''}${options.length ? ` · ${options.length} en option (hors montants)` : ''}`,
+    sub: `${shows.length} date${shows.length>1?'s':''} confirmée${shows.length>1?'s':''}${annuleesToutes.length ? ` · ${annuleesToutes.length} annulée${annuleesToutes.length>1?'s':''}` : ''}${options.length ? ` · ${options.length} en option (hors montants)` : ''}`,
     filters: filterBar() + `<input class="search" type="search" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" name="recherche-prod" placeholder="Artiste, ville, salle, festival, date…" data-search="production" value="${esc(q)}">`,
-    actions: `<button class="btn" data-act="syncPennylane" title="Coche « Payée » les acomptes et soldes réglés dans Pennylane (virement rapproché) et importe les avoirs">Synchroniser Pennylane</button><button class="btn" data-act="expandAll">${shows.length && shows.every(s=>S.openProd.has(s.id)) ? 'Tout replier' : 'Tout déplier'}</button>`});
+    actions: `<button class="btn" data-act="syncPennylane" title="Coche « Payée » les acomptes et soldes réglés dans Pennylane (virement rapproché) et importe les avoirs">Synchroniser Pennylane</button><button class="btn" data-act="expandAll">${shows.concat(annuleesToutes).length && shows.concat(annuleesToutes).every(s=>S.openProd.has(s.id)) ? 'Tout replier' : 'Tout déplier'}</button>`});
   // pièces à rattacher d'une date absente de cette liste (supprimée, annulée, autre année, filtrée) : listées ici
   const listed = new Set(shows.map(s => s.id)), away = allPiecesToAttach().filter(a => !listed.has(pieceShowId(a)));
   const awayHTML = away.length ? `<div class="panel pad mb"><p class="help full"><b>Pièces à rattacher hors de cette liste</b> : factures déposées sur une date qui n’apparaît pas ici. Ouvre-les pour les retrouver ; le rattachement se fait depuis l’onglet Factures de la date.</p>
@@ -69,12 +69,6 @@ export function viewProduction(){
   const staleHTML = stale.length ? `<div class="panel pad mb" id="stale-items"><p class="help full"><b>Anciens éléments à traiter</b> (${stale.length}) : obligations encore ouvertes sur des concerts passés. Plus de notification quotidienne au-delà de la limite (120 jours après le concert, 30 jours pour la facture de solde à faire) ; elles restent ici jusqu’à ce que l’étape soit faite.</p>
     ${stale.map(({s, r}) => `<div class="file-row"><a href="#" data-act="editShow" data-id="${s.id}">${esc([fmtDate(s.date), s.venue, projName(s.project_id)].filter(Boolean).join(' · '))}</a> <span class="warn-txt small">${esc(r.title)}</span> <span class="muted small">— ${esc(r.staleWhy)}, échéance du ${esc(fmtDate(r.due))}</span></div>`).join('')}</div>` : '';
   const avoirsHTML = avoirsPendingHTML();
-  const annulHTML = annulees.length ? `<section class="group" id="annulees-a-regulariser"><div class="group-head"><h2>Annulées à régulariser</h2><span class="count">${annulees.length}</span></div>
-      <p class="help full">Dates engagées passées en « Annulée » : hors des dates confirmées ; leurs montants retenus, encaissements et dépenses restent dans les chiffres ci-dessus. Rien n’est régularisé automatiquement.</p>
-      <div class="prod-list">${annulees.map(prodRow).join('')}</div></section>` : '';
-  const regulHTML = regularisees.length ? `<details class="group" id="annulees-regularisees"><summary class="group-head"><h2>Annulées régularisées</h2><span class="count">${regularisees.length}</span></summary>
-      <p class="help full">Régularisation clôturée : tout reste consultable et compté dans les chiffres ; le dossier se rouvre de lui-même si un mouvement fait réapparaître un reste.</p>
-      <div class="prod-list">${regularisees.map(prodRow).join('')}</div></details>` : '';
   if (!all.length && !archivedFin.length && !options.length && !annuleesToutes.length) return head + awayHTML + avoirsHTML + staleHTML + `<div class="empty panel">Aucune date confirmée salle ou festival en ${S.year}. Une date apparaît ici dès qu'elle passe en « Confirmée Salle » ou « Confirmée Festival ».</div>`;
   return head + awayHTML + avoirsHTML + staleHTML + `
     <div class="stat-row">
@@ -87,10 +81,9 @@ export function viewProduction(){
       <div class="stat"><b style="${late?'color:var(--danger)':''}">${late}</b><span>Relance${late>1?'s':''} en retard</span></div>
     </div>
     ${archHTML}
-    ${shows.length || options.length ? order.map(pid => `<section class="group"><div class="group-head"><h2>${esc(projName(pid)||'Sans projet')}</h2><span class="count">${groups[pid].length}</span></div>
+    ${shows.length || options.length || annuleesToutes.length ? order.map(pid => `<section class="group"><div class="group-head"><h2>${esc(projName(pid)||'Sans projet')}</h2><span class="count">${groups[pid].length}</span></div>
       ${pid ? projectBudgetHTML(pid) : ''}
-      <div class="prod-list">${groups[pid].map(prodRow).join('')}</div></section>`).join('') : annuleesToutes.length ? '' : '<div class="empty panel">Aucune date ne correspond à la recherche.</div>'}
-    ${annulHTML}${regulHTML}`;
+      <div class="prod-list">${groups[pid].map(prodRow).join('')}</div></section>`).join('') : '<div class="empty panel">Aucune date ne correspond à la recherche.</div>'}`;
 }
 
 function prodRow(s){
@@ -102,17 +95,26 @@ function prodRow(s){
   const steps = booking ? BOOKING_STEPS : PROD_STEPS;
   const late = lateSteps(s);
   const checks = steps.map(([k])=>({ok:!!s[k], late:late.has(k)})).concat(pays.filter(p=>p.kind!=='cnm' && !acompteRetire(p)).map(p=>({ok:!!p.paid_at || soldeeParAvoir(p), late:late.has(p.kind)})));
-  const open = S.openProd.has(s.id);
-  return `<div class="prod-row ${open?'open':''}" id="prod-${s.id}">
+  const open = S.openProd.has(s.id), annulee = s.status === 'Annulée';
+  return `<div class="prod-row${annulee ? ' prod-annulee' : ''} ${open?'open':''}" id="prod-${s.id}">
     <div class="prod-head" data-act="toggleProd" data-id="${s.id}" aria-expanded="${open}">
       <div class="day"><b>${d?String(d.getDate()).padStart(2,'0'):'—'}</b><span>${d?d.toLocaleDateString('fr-FR',{month:'short', year:'2-digit'}):''}</span></div>
-      <div class="what"><b>${esc(s.venue)}</b> ${booking?'<span class="badge tag">Booking seul</span>':''}${s.structure_id?` <a href="#" class="struct-link" data-act="openStructure" data-id="${s.structure_id}" title="Ouvrir la fiche de la structure">${esc(structName(s.structure_id))} ↗</a>`:''}<div class="sub">${s.spectacle_id ? `${esc(spectacleName(s.spectacle_id))} · ` : ''}${esc([s.city, s.department && '('+s.department+')'].filter(Boolean).join(' '))} · ${esc(s.contract_type||'Contrat ?')} · ${eur2(s.fee_ht)} HT · ${eur2(ttc(s.fee_ht, showVat(s)))} TTC${billWarn(s, booking)}${(n => n ? ` <span class="warn-badge" title="Factures déposées sans ligne sûre : onglet Factures">${n} pièce${n > 1 ? 's' : ''} à rattacher</span>` : '')(piecesToAttach(s).length)}</div></div>
+      <div class="what"><b>${esc(s.venue)}</b> ${annulee ? annuleeBadge(s) + ' ' : ''}${booking?'<span class="badge tag">Booking seul</span>':''}${s.structure_id?` <a href="#" class="struct-link" data-act="openStructure" data-id="${s.structure_id}" title="Ouvrir la fiche de la structure">${esc(structName(s.structure_id))} ↗</a>`:''}<div class="sub">${s.spectacle_id ? `${esc(spectacleName(s.spectacle_id))} · ` : ''}${esc([s.city, s.department && '('+s.department+')'].filter(Boolean).join(' '))} · ${esc(s.contract_type||'Contrat ?')} · ${eur2(s.fee_ht)} HT · ${eur2(ttc(s.fee_ht, showVat(s)))} TTC${billWarn(s, booking)}${(n => n ? ` <span class="warn-badge" title="Factures déposées sans ligne sûre : onglet Factures">${n} pièce${n > 1 ? 's' : ''} à rattacher</span>` : '')(piecesToAttach(s).length)}</div></div>
       <div class="progress" title="${checks.filter(c=>c.ok).length}/${checks.length} étapes faites${late.size?` · ${late.size} en retard`:''}">${checks.map(c=>`<i class="${c.ok?'ok':c.late?'late':''}"></i>`).join('')}</div>
       ${stSelect(s)}
       <span class="chev" aria-hidden="true">▸</span>
     </div>
     ${open ? prodBody(s, booking, steps, pays, late) : ''}
   </div>`;
+}
+
+/** (v1.80) étiquette d'une date annulée dans la liste : avec fiche → à régulariser / régularisée ; sans fiche → seules ses lignes émises comptent */
+function annuleeBadge(s){
+  const a = annulationOf(s.id);
+  const [txt, why] = !a ? ['Annulée', 'Date annulée sans fiche d’annulation : seules ses factures et commissions émises ou payées comptent dans les chiffres']
+    : a.cloture_at ? ['Annulée · régularisée', 'Régularisation clôturée : tout reste compté dans les chiffres ; le dossier se rouvre de lui-même si un mouvement fait réapparaître un reste']
+    : ['Annulée · à régulariser', 'Montants retenus, encaissements et dépenses comptés dans les chiffres ; rien n’est régularisé automatiquement'];
+  return `<span class="badge tag annulee-tag" title="${esc(why)}">${txt}</span>`;
 }
 
 /** (v1.67) date en option : statut visible, budget prévisionnel préparable avant confirmation ; ni étapes, ni factures, ni relances */

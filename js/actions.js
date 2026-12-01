@@ -155,7 +155,8 @@ export const ACTIONS = {
     S.openProd.add(s.id); go('production');
     document.getElementById('prod-' + s.id)?.scrollIntoView({block: 'start'}); },
   toggleProd: t => { const id=t.dataset.id; S.openProd.has(id)?S.openProd.delete(id):S.openProd.add(id); render(); },
-  expandAll: () => { const ids = showsFiltered().filter(s=>CONFIRMED_PROD.includes(s.status)).map(s=>s.id); if (ids.every(i=>S.openProd.has(i))) S.openProd.clear(); else ids.forEach(i=>S.openProd.add(i)); render(); },
+  // (v1.80) « Tout déplier » : dates confirmées et dates annulées (dans la liste de Production)
+  expandAll: () => { const ids = showsFiltered().filter(s=>CONFIRMED_PROD.includes(s.status) || s.status === 'Annulée').map(s=>s.id); if (ids.every(i=>S.openProd.has(i))) S.openProd.clear(); else ids.forEach(i=>S.openProd.add(i)); render(); },
   reloadShow: async t => { await refreshShowSide(t.dataset.id); render(); },
   retryDrive: async t => {
     const {error} = await sb.rpc('request_drive_folder', {p_show: t.dataset.id});
