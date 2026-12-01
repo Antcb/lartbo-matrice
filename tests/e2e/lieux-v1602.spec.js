@@ -113,6 +113,9 @@ test('v1.60.2 suivi : nom gardé seulement s’il est choisi (v1.77), « non loc
   await inp.blur();
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.__DB.prospects.find(p => p.id === 'pr-1').venue ?? null)).toBeNull();
+  // v1.79 (point 15, option A) : quitter sans choisir termine la recherche élargie ; on reclique pour chercher de nouveau
+  await expect(inp).toHaveCount(1); await inp.focus(); await expect(inp).toHaveCount(0);
+  await page.locator('[data-act=suiviLieuLarge]').click();
   await inp.fill('Zz Lieu Inconnu');
   await page.locator('.ac-item', { hasText: 'Garder « Zz Lieu Inconnu » comme nom du lieu' }).dispatchEvent('mousedown');
   await expect.poll(() => page.evaluate(() => window.__DB.prospects.find(p => p.id === 'pr-1').venue)).toBe('Zz Lieu Inconnu');

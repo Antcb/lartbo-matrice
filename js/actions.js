@@ -704,6 +704,21 @@ ACTIONS['change:shows.fee_ht'] = async (t, v) => {
 document.addEventListener('ac-action', e => { if (e.detail?.act !== 'lieuLarge') return;
   const id = e.target.querySelector?.('.ac-val[data-suivi-lieu]')?.dataset.suiviLieu; if (id) ACTIONS.suiviLieuLarge({dataset: {id}}); });
 
+// Quitter la recherche élargie sans choisir la termine (v1.79, point 15 — option A d'Anthony du 01/12/2026) : rouvert dans le même suivi,
+// le champ ne montre que les lieux de la structure ; il faut recliquer « Rechercher un autre lieu ou une ville ». Aucune écriture (seul
+// l'état d'affichage change) et pas de réaffichage à la sortie, pour ne jamais perdre le clic qui l'a provoquée : le champ se remet en
+// « lieux de la structure » à son prochain focus. Fenêtre du navigateur quittée (autre onglet, autre application) : la recherche reste.
+const lieuLargeId = el => el.closest('.ac')?.querySelector('.ac-val[data-suivi-lieu]')?.dataset.suiviLieu;
+document.addEventListener('focusout', e => {
+  const inp = e.target.closest?.('.ws-who [data-lieu-large]'); if (!inp || !document.hasFocus()) return;
+  const id = lieuLargeId(inp); if (id && S.lieuLarge === id) S.lieuLarge = null;
+});
+document.addEventListener('focusin', e => {   // phase de capture : avant le moteur de suggestions (aucune recherche élargie ne part)
+  const inp = e.target.closest?.('.ws-who [data-lieu-large]'); if (!inp) return;
+  const id = lieuLargeId(inp); if (!id || S.lieuLarge === id) return;
+  e.stopPropagation(); inp.blur(); render(); focusLieu(false);
+}, true);
+
 /** Champ du lieu d'un suivi : focus (la liste des lieux de la structure, ou la recherche élargie, s'ouvre) */
 function focusLieu(large){
   requestAnimationFrame(() => { const el = document.querySelector(large ? '.ws-who [data-lieu-large]' : '.ws-who .ac[data-ac=lieuxStructure] .ac-input');
