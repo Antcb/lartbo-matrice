@@ -14,7 +14,7 @@ import { APP_VERSION, ENV } from './config.js';
 import { VIEWS } from './constants.js';
 import { loadAll, save, sb } from './data.js';
 import { S, localSet, setProjects } from './state.js';
-import { $, esc, fmtDate, MAIL_MSG, fieldError, mailOk } from './utils.js';
+import { $, esc, fmtDate, MAIL_MSG, fieldError, mailOk, toast } from './utils.js';
 import { autosizeAll } from './ui/modal.js';
 import { loginHTML } from './views/auth.js';
 import { attachMap, viewBooking } from './views/booking.js';
@@ -181,17 +181,27 @@ document.addEventListener('input', e => {
 // Accès de dépannage depuis la console du navigateur : window.matrice.S, window.matrice.render()…
 window.matrice = { S, render, loadAll, byId, paymentsOf, payAmount, netArtbo };
 
+/** Lien direct vers une fiche structure (v1.80, export prospection) : index.html#structure=<identifiant> ; ouvert après le chargement */
+export function openDeepLink(){
+  const m = /^#structure=([\w-]{1,64})$/.exec(location.hash || '');   // identifiant vérifié ensuite (fiche existante)
+  if (!m || !S.user) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!byId('structures', m[1])) return toast('Structure introuvable (supprimée, ou lien incomplet)', true);
+  S.view = 'structures'; S.structurePage = m[1]; S.tab.structure = 'home'; render(); window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', openDeepLink);
+
 export async function boot(){
   startDiag(sb);
   const {data:{session}} = await sb.auth.getSession();
   S.user = session?.user || null;
   if (S.user){ $('#app').innerHTML = '<div class="loading"><img src="assets/picto.png" alt="" width="54" height="64"><span>Chargement…</span></div>'; await loadAll(); }
   render();
-  if (S.user){ startRealtime(render); bootTrace(); }
+  if (S.user){ startRealtime(render); bootTrace(); openDeepLink(); }
   sb.auth.onAuthStateChange(async (ev, session) => {
     // (v1.66, relecture B5) autre compte connecté dans un autre onglet : page rechargée (aucune donnée du compte précédent gardée)
     if (ev==='SIGNED_IN' && S.user && session?.user?.id && session.user.id !== S.user.id){ location.reload(); return; }
-    if (ev==='SIGNED_IN' && !S.user){ S.user=session.user; await loadAll(); render(); startRealtime(render); }
+    if (ev==='SIGNED_IN' && !S.user){ S.user=session.user; await loadAll(); render(); startRealtime(render); openDeepLink(); }
     if (ev==='SIGNED_OUT' && S.user){ S.user=null; location.reload(); }
   });
 }
