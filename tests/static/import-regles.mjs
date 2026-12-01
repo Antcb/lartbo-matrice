@@ -1,4 +1,4 @@
-// v1.80 — Partie I priorité 01 : règles de l'import Excel (js/import-regles.js), données FICTIVES (Salle des Lucioles, festival
+// v1.81 — Partie I priorité 01 : règles de l'import Excel (js/import-regles.js), données FICTIVES (Salle des Lucioles, festival
 // Vent d'Ouest…), sans réseau ni base : les écritures sont appliquées sur une copie en mémoire pour vérifier le réimport.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -103,6 +103,35 @@ ok(p2.lignes.every(r => r.statut === 'doublon'), 'réimport : toutes les lignes 
 appliquer(b1, p2); eq(nb(b1), avant, 'réimport : mêmes nombres de fiches, rattachements et lieux');
 // un 3e passage en mode « mettre à jour » : toujours rien
 eq(plan(F1, b1, {mode: 'mettre_a_jour'}).ops, [], 'réimport en mode mise à jour : rien à écrire');
+
+// ══ 2 bis. (01/12/2026) Relance après une INTERRUPTION à n'importe quel moment (onglet fermé, réseau coupé) : le même fichier
+// réimporté termine le travail sans aucun doublon — même résultat qu'un import d'une traite ══
+{
+  const ORDRE = ['structures', 'contacts', 'contact_structures', 'structure_events'];   // ordre d'écriture de js/import.js
+  const ref = base0(); appliquer(ref, plan(F1, ref));
+  const cleS = s => `${outils.norm(s.name)}|${s.postal_code || ''}`, cleC = c => (c.email || '').toLowerCase() || `${outils.norm(c.display_name)}`;
+  // contenu comparable d'une base (sans les identifiants techniques) : fiches, rattachements et lieux par leurs clés lisibles
+  const contenu = b => { const sN = new Map(b.structures.map(x => [x.id, cleS(x)])), cN = new Map(b.contacts.map(x => [x.id, cleC(x)]));
+    return [b.structures.map(cleS).sort(), b.contacts.map(cleC).sort(), b.contact_structures.map(l => `${cN.get(l.contact_id)}|${sN.get(l.structure_id)}|${l.role || ''}`).sort(),
+      b.structure_events.map(e => `${sN.get(e.structure_id)}|${e.kind}|${e.date_start || ''}`).sort()]; };
+  const attenduContenu = contenu(ref);
+  const ops = (pl => ORDRE.flatMap(t => pl.ops.filter(o => o.table === t)))(plan(F1, base0()));
+  for (let k = 0; k < ops.length; k++){
+    const b = base0(); const p = plan(F1, b);
+    appliquer(b, {ops: ORDRE.flatMap(t => p.ops.filter(o => o.table === t)).slice(0, k)});   // interrompu après k écritures
+    const relance = plan(F1, b); appliquer(b, relance);                                       // relance : même fichier
+    const [st, ct, li, ev] = contenu(b);
+    // jamais de doublon : fiches, contacts et lieux identiques à un import d'une traite ; rattachements : ceux d'un import d'une traite
+    eq([st, ct, ev], [attenduContenu[0], attenduContenu[1], attenduContenu[3]], `interruption après ${k} écriture(s) sur ${ops.length}, puis relance : mêmes fiches et lieux, aucun en double`);
+    eq(li.filter(x => !attenduContenu[2].includes(x)), [], `interruption après ${k} écriture(s), puis relance : aucun rattachement en trop`);
+    // seul cas non terminé automatiquement : un contact SANS e-mail créé juste avant l'interruption, pas encore rattaché → à la relance,
+    // « À vérifier » (homonymie : on ne devine pas que c'est la même personne), jamais une 2e fiche
+    const manquants = attenduContenu[2].filter(x => !li.includes(x));
+    const aVerifier = relance.lignes.filter(r => r.onglet === 'Contacts' && r.statut === 'a_verifier');
+    eq(manquants.every(x => aVerifier.some(r => x.startsWith(outils.norm(r.nom) + '|'))), true, `interruption après ${k} écriture(s) : chaque rattachement manquant correspond à une ligne « À vérifier » motivée`);
+    if (!manquants.length) eq(plan(F1, b).ops, [], `interruption après ${k} écriture(s), relance terminée : un 3e passage n’écrit plus rien`);
+  }
+}
 
 // ══ 3. Conflit et mode mise à jour ; une cellule vide n'efface rien ══
 const F3 = {structures: [L(2, {id: 'aaaaaaaa-0000-4000-8000-000000000001', name: 'La Grange Fictive', city: 'Champagnat-le-Jeune', website: 'grange.example', generic_phone: ''})],
@@ -234,4 +263,9 @@ ok(p1.ops.every(o => o.src?.length), 'chaque écriture garde la ou les lignes du
 eq(p1.ops.find(o => o.table === 'contacts' && o.op === 'insert').src, [['Contacts', 2], ['Contacts', 3]], 'fiche de Léa : ses deux lignes');
 ok(R.estExemple('contacts', {ligne: 9, ...R.EXEMPLES.contacts[0]}) && !R.estExemple('contacts', {...R.EXEMPLES.contacts[0], email: 'autre@x.example'}), 'ligne d’exemple du modèle reconnue (et seulement elle)');
 ok(R.estExemple('lieux', {...R.EXEMPLES.lieux[1], date_start: new Date(Date.UTC(2027, 6, 9)), capacity: 3000, price_avg: 25}), 'exemple reconnu même relu en date et nombres par le tableur');
+// (01/12/2026) bilan Brevo de l'import : trois états distincts (plus « non concerné » sans adresse) ; une réponse d'avant le lot ne compte pas
+const D = '2026-12-01T10:00:00.000Z';
+eq([{email: 'a@x.example', brevo_at: '2026-12-01T10:00:05.000Z', brevo_error: null}, {email: 'b@x.example', brevo_at: '2026-12-01T10:00:05.000Z', brevo_error: 'Fiche désabonnée'},
+  {email: 'c@x.example', brevo_at: null}, {email_2: 'd@x.example', brevo_at: '2026-11-30T09:00:00.000Z', brevo_error: null}, {phone: '06'}].map(c => R.etatBrevo(c, D)),
+  ['synchronisé', 'échec', 'en attente', 'en attente', 'sans e-mail (non concerné)'], 'bilan Brevo : synchronisé / échec / en attente (réponse antérieure au lot = en attente) / non concerné');
 console.log(`Import Excel (règles) : ${n}/${n} cas vérifiés.`);

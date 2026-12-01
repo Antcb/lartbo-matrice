@@ -1,4 +1,4 @@
--- v1.80 — Partie I, priorité 01 (demande d'Anthony du 01/12/2026) : import Excel des structures, contacts et salles / festivals,
+-- v1.81 — Partie I, priorité 01 (demande d'Anthony du 01/12/2026) : import Excel des structures, contacts et salles / festivals,
 -- export prospection depuis Structures.
 --   1. Fiche Structure : « E-mail générique » (structures.generic_email) et « Téléphone générique » (structures.generic_phone),
 --      nettoyés comme ceux des contacts (clean_email, clean_phone : minuscules, espaces et caractères invisibles retirés).
@@ -15,15 +15,15 @@ begin;
 do $$ begin
   if to_regprocedure('public.is_team()') is null or to_regprocedure('public.clean_email(text)') is null
      or to_regprocedure('public.clean_phone(text)') is null or to_regclass('public.settings') is null or to_regclass('public.structures') is null then
-    raise exception 'v1.80 : dépendance absente (is_team, clean_email, clean_phone, settings, structures) — rien n’est appliqué';
+    raise exception 'v1.81 : dépendance absente (is_team, clean_email, clean_phone, settings, structures) — rien n’est appliqué';
   end if;
 end $$;
 
 -- 1. Champs génériques de la fiche Structure
 alter table public.structures add column if not exists generic_email text;
 alter table public.structures add column if not exists generic_phone text;
-comment on column public.structures.generic_email is 'E-mail générique de la structure (contact@…) : import, repli de l’export prospection (v1.80)';
-comment on column public.structures.generic_phone is 'Téléphone générique de la structure : import, repli de l’export prospection (v1.80)';
+comment on column public.structures.generic_email is 'E-mail générique de la structure (contact@…) : import, repli de l’export prospection (v1.81)';
+comment on column public.structures.generic_phone is 'Téléphone générique de la structure : import, repli de l’export prospection (v1.81)';
 
 create or replace function public.structures_generique_clean() returns trigger language plpgsql set search_path = public as $$
 begin
@@ -95,7 +95,7 @@ create table if not exists public.import_lots (
   lignes jsonb not null default '[]'::jsonb,
   brevo jsonb not null default '[]'::jsonb
 );
-comment on table public.import_lots is 'Récapitulatif daté de chaque import de masse (v1.80) : bilan, détail ligne par ligne (motifs, avant / après), état de la synchronisation Brevo';
+comment on table public.import_lots is 'Récapitulatif daté de chaque import de masse (v1.81) : bilan, détail ligne par ligne (motifs, avant / après), état de la synchronisation Brevo';
 alter table public.import_lots enable row level security;
 revoke all on public.import_lots from anon;
 drop policy if exists import_lots_lecture on public.import_lots;

@@ -42,7 +42,7 @@ export const structName = id => byId('structures', id)?.name || '';
 export const teamName = email => TEAM_NAMES[email] || (email ? email.split('@')[0] : '');
 
 export function setting(k){ const s = S.db.settings.find(x=>x.key===k); return s ? s.value : null; }
-/** Import de masse (v1.80, décision d'Anthony du 01/12/2026) : réservé aux adresses du réglage import_masse_emails ; même règle que
+/** Import de masse (v1.81, décision d'Anthony du 01/12/2026) : réservé aux adresses du réglage import_masse_emails ; même règle que
  *  import_masse_ok() côté base (seule garantie réelle : création du lot refusée par la base pour une autre adresse) */
 export const importAutorise = () => { const v = setting('import_masse_emails'), moi = String(S.user?.email || '').trim().toLowerCase();
   return !!moi && Array.isArray(v) && v.some(e => String(e).trim().toLowerCase() === moi); };

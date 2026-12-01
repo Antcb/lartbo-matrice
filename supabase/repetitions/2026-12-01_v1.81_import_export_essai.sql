@@ -1,4 +1,4 @@
--- v1.80 — essais de la migration sur la BASE LOCALE JETABLE (voir …_base_locale.sql). Données FICTIVES. S'arrête à la 1re erreur.
+-- v1.81 — essais de la migration sur la BASE LOCALE JETABLE (voir …_base_locale.sql). Données FICTIVES. S'arrête à la 1re erreur.
 \set ON_ERROR_STOP 1
 create or replace function pg_temp.comme(email text) returns void language plpgsql as $$
 begin perform set_config('request.jwt.claims', case when email is null then '' else json_build_object('email', email)::text end, false); end $$;
@@ -80,4 +80,4 @@ select pg_temp.comme('anthony@lartboristerie.com');
 select pg_temp.ok(not import_masse_ok(), 'liste absente : plus personne n’est autorisé (fermé par défaut)');
 select pg_temp.refuse($q$insert into settings (key, value) values ('import_masse_emails', '["anthony@lartboristerie.com"]') on conflict (key) do update set value = excluded.value$q$, 'recréer la liste depuis l’application');
 reset role;
-select 'BILAN v1.80 : tous les essais sont passés' as bilan;
+select 'BILAN v1.81 : tous les essais sont passés' as bilan;

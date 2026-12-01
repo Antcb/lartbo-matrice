@@ -1,7 +1,7 @@
--- v1.80 — BASE LOCALE JETABLE (PostgreSQL 16 nu, jamais Supabase, jamais la production) pour essayer la migration de l'import / export.
--- Usage : createdb essai180 ; psql -d essai180 -f ce_fichier ;
---         psql -d essai180 -v ON_ERROR_STOP=1 -f supabase/migrations/2026-12-01_v1.80_import_export.sql   (DEUX fois : rejouable)
---         psql -d essai180 -v ON_ERROR_STOP=1 -f supabase/repetitions/2026-12-01_v1.80_import_export_essai.sql
+-- v1.81 — BASE LOCALE JETABLE (PostgreSQL 16 nu, jamais Supabase, jamais la production) pour essayer la migration de l'import / export.
+-- Usage : createdb essai181 ; psql -d essai181 -f ce_fichier ;
+--         psql -d essai181 -v ON_ERROR_STOP=1 -f supabase/migrations/2026-12-01_v1.81_import_export.sql   (DEUX fois : rejouable)
+--         psql -d essai181 -v ON_ERROR_STOP=1 -f supabase/repetitions/2026-12-01_v1.81_import_export_essai.sql
 -- Reproduit ce dont la migration dépend (is_team, clean_email / clean_phone de la v1.36, settings et ses règles d'accès de production,
 -- structures) avec les droits PAR DÉFAUT de Supabase. Données FICTIVES (domaines example.*).
 do $$ begin

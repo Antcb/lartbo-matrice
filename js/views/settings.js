@@ -199,7 +199,7 @@ document.addEventListener('change', async e => {
     if (error) return toast(error.message, true);
     e.target.value = ''; toast(v ? 'Jeton Pennylane enregistré' : 'Jeton Pennylane retiré'); refreshAiState(); return;
   }
-  // personnes autorisées à l'import de masse (v1.80) : liste d'adresses valides, la tienne comprise (même contrôle que la base)
+  // personnes autorisées à l'import de masse (v1.81) : liste d'adresses valides, la tienne comprise (même contrôle que la base)
   if (e.target.dataset.importMasse){
     const avant = Array.isArray(setting('import_masse_emails')) ? setting('import_masse_emails') : [];
     const liste = [...new Set(e.target.value.split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean))], moi = String(S.user?.email || '').toLowerCase();

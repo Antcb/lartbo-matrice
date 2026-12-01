@@ -1,5 +1,5 @@
 /**
- * (v1.80, Partie I priorité 01 — demande d'Anthony du 01/12/2026) Import Excel des structures, contacts et salles / festivals :
+ * (v1.81, Partie I priorité 01 — demande d'Anthony du 01/12/2026) Import Excel des structures, contacts et salles / festivals :
  * règles SANS état ni réseau (aucun import : testées telles quelles par tests/static/import-regles.mjs, données fictives).
  * L'écran, la lecture du fichier et les écritures sont dans js/import.js ; le modèle (.xlsx) dans js/import-xlsx.js.
  *
@@ -407,3 +407,11 @@ export function typesNouveaux(fichier, typesConnus, norm){
   for (const l of fichier.structures || []) for (const t of (txt(l.tags) || '').split(/[;,]/).map(txt).filter(Boolean)) if (!connus.has(nk(t)) && !out.has(nk(t))) out.set(nk(t), t);
   return [...out.values()];
 }
+
+/**
+ * (01/12/2026) État de la synchronisation Brevo d'un contact écrit par l'import, lu sur sa fiche (brevo_at, brevo_error posés par
+ * brevo-sync, déclenché par la base — aucune action manuelle) : « synchronisé », « en attente » (pas encore de réponse depuis le
+ * début du lot), « échec » (message de Brevo) ; sans aucune adresse : non concerné.
+ */
+export const etatBrevo = (c, depuis) => !c?.email && !c?.email_2 ? 'sans e-mail (non concerné)'
+  : c.brevo_at && c.brevo_at >= depuis ? (c.brevo_error ? 'échec' : 'synchronisé') : 'en attente';

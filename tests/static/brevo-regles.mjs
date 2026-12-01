@@ -807,9 +807,9 @@ t('relecture 17/11 (R4, R5) : fiche supprimée dans Brevo DÉCOUVERTE pendant le
 });
 
 let ko = 0;
-// v1.80 (Partie I priorité 01) : l'import Excel écrit les contacts comme la saisie à la main (mêmes déclencheurs → brevo-sync) ;
+// v1.81 (Partie I priorité 01) : l'import Excel écrit les contacts comme la saisie à la main (mêmes déclencheurs → brevo-sync) ;
 // en mode « Mettre à jour les champs existants », une adresse changée d'un contact DÉSABONNÉ ne doit jamais le réabonner.
-t('v1.80 import : changement d’adresse d’un contact désabonné = bloqué, désabonnement gardé ; nouveau rattachement importé = fiche à jour, toujours désabonnée', async () => {
+t('v1.81 import : changement d’adresse d’un contact désabonné = bloqué, désabonnement gardé ; nouveau rattachement importé = fiche à jour, toujours désabonnée', async () => {
   const x = env({ 'lea@x.invalid': { attributes: { PRENOM: 'Léa', STRUCTURE: 'Salle A' }, listIds: [3], emailBlacklisted: true } },
     [{ email: 'lea@x.invalid', contact_id: 'k1', champ: 'email' }]);
   const r = await x.run(C({ email: 'lea.nouvelle@x.invalid' }));   // ligne de l'import : même identifiant, autre e-mail (mode mise à jour)
