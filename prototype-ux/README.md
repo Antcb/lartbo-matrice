@@ -1,4 +1,4 @@
-# MATRICE — prototype UX/UI V10.1 « Booking, Suivi et Structures »
+# MATRICE — prototype UX/UI V10.2 « Booking, Suivi et Structures »
 
 Branche `ux/refonte-uxui`, créée depuis `main` au commit `ee1f806` (v1.68.3, 26/11/2026). `main` inchangée depuis.
 Référentiel graphique sur cette branche : **cahier des charges UX/UI v1.0** (arbitrage A2). `DESIGN_SYSTEM.md` reste celui de `main`.
@@ -21,6 +21,11 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Aucune connexion : ni Supabase, ni Google, ni Pennylane, ni Brevo. Aucun appel réseau.
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
+
+## V10.2 (01/12/2026) — Contacts : fiche « carte de visite » (non publiée)
+- Fiche : un seul bloc de largeur contenue ; identité compacte (avatar 52 px, nom 24 px, postes sur la même ligne) avec mail et téléphone juste dessous ; actions compactes à côté ; structures en lignes serrées (nom et fonction sur une ligne) ; prospection et notes côte à côte en pied. Aucune information retirée.
+- Liste : lignes resserrées ; colonne des raccourcis de largeur fixe (corrige le décalage des structures quand un contact n'a pas de téléphone).
+- Présentation seulement. Captures : `captures/v10-2-contacts-avant-apres/` (dont WebKit à 901 px) et `captures/v10-contacts/`.
 
 ## V10.1 (01/12/2026) — Contacts : passe visuelle (site public et artefact non mis à jour)
 - Liste : lettre en marge, nom en premier plan, structures en texte simple, coordonnées regroupées à droite et en retrait ; plus d'en-tête de tableau. iPhone inchangé dans sa composition.

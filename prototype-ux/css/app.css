@@ -2216,3 +2216,70 @@ input.input[type=date]::-webkit-datetime-edit{padding:0}
   .page-contacts .ct-acts{display:flex}   /* Écrire et Appeler se partagent la largeur ; Modifier et « … » en icônes de 44 px */
   .page-contacts .ct-acts a.ct-act{flex:1 1 0;min-width:0}
 }
+
+/* ═════════ V10.2 — Contacts : fiche « carte de visite », liste resserrée (présentation seulement) ═════════ */
+/* fiche : un seul bloc, largeur contenue */
+.page-contacts .ct-card{max-width:62rem;border-radius:var(--r-card);background:var(--c-surface);box-shadow:var(--shadow-card);overflow:hidden}
+.page-contacts .ct-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:4px 16px;padding:18px 20px 16px;border-bottom:1px solid var(--hair);background:none;box-shadow:none;border-radius:0}
+.page-contacts .ct-av.big{width:52px;height:52px;font-size:calc(1rem * var(--ts));font-weight:500;color:var(--c-ink-2);background:none;box-shadow:inset 0 0 0 1px var(--hair-strong)}
+.page-contacts .ct-hero-t{display:grid;gap:3px;justify-items:start;min-width:0}
+.page-contacts .ct-hero h1{font-family:var(--font-ui);font-size:calc(1.5rem * var(--ts));font-weight:600;letter-spacing:-.02em;line-height:1.2}
+.page-contacts .ct-hero h1 .star{font-size:.6em;vertical-align:.25em}
+.page-contacts .ct-hero-p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0;font-size:var(--fs-list);color:var(--c-ink-2)}
+.page-contacts .ct-hero .chip{margin:0}
+.page-contacts .ct-hero .ct-coords{display:flex;flex-wrap:wrap;gap:2px 18px;margin:6px 0 0}
+.page-contacts .ct-hero .ct-coords div{min-width:0}
+.page-contacts .ct-hero .ct-coords a{display:inline-flex;align-items:center;gap:6px;min-height:28px;color:var(--c-ink);font-size:var(--fs-list);text-decoration:none;overflow-wrap:anywhere}
+.page-contacts .ct-hero .ct-coords a:hover{text-decoration:underline;text-underline-offset:3px}
+.page-contacts .ct-hero .ct-coords .ico{color:var(--c-ink-2);flex:none}
+.page-contacts .ct-nocoord{margin:4px 0 0}
+.page-contacts .ct-acts{display:flex;flex-wrap:nowrap;gap:6px;margin:0;align-self:start}
+.page-contacts .ct-act{min-height:34px;padding:0 12px;gap:6px}
+.page-contacts .ct-act.icon{width:34px;padding:0}
+/* corps : structures puis prospection et notes côte à côte */
+.page-contacts .ct-sheet{display:block;max-width:none;border-radius:0;background:none;box-shadow:none;overflow:visible}
+.page-contacts .ct-links{padding:14px 20px 16px}
+.page-contacts .ct-links-l{margin:4px 0 0}
+.page-contacts .ct-link{gap:12px;padding:9px 0}
+.page-contacts .ct-link .stc-mono{width:32px;height:32px;border-radius:9px;font-size:calc(.6875rem * var(--ts))}
+.page-contacts .ct-link-t{gap:0}
+.page-contacts .ct-link-l{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;min-width:0}
+.page-contacts .ct-link-n{font-size:calc(.9688rem * var(--ts));font-weight:600}
+.page-contacts .ct-role{font-size:var(--fs-list)}
+.page-contacts .ct-unlink{min-height:30px;padding:0 8px;font-size:var(--fs-small)}
+.page-contacts .ct-attach{margin-top:6px;padding-top:10px}
+.page-contacts .ct-attach .input{min-height:34px}
+.page-contacts .ct-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-left:0;border-top:1px solid var(--hair);background:none}
+.page-contacts .ct-side section{padding:14px 20px 16px;gap:6px}
+.page-contacts .ct-side section+section{border-top:0;border-left:1px solid var(--hair)}
+/* liste : lignes plus serrées, colonne des raccourcis de largeur fixe (alignement même sans téléphone) */
+.page-contacts .ct-row{padding-top:9px;padding-bottom:9px}
+.page-contacts .ct-av{width:34px;height:34px;font-size:calc(.75rem * var(--ts))}
+.page-contacts .ct-who{gap:12px}
+.page-contacts .ct-name{font-size:calc(.9688rem * var(--ts))}
+.page-contacts .ct-letter{padding-top:12px;font-size:calc(.95rem * var(--ts))}
+.page-contacts .ct-quick{justify-content:flex-end}
+.page-contacts .ct-quick a{width:32px;height:32px}
+@media (max-width:1180px){ .page-contacts .ct-row{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 72px} }
+@media (max-width:1100px){
+  .page-contacts .ct-hero{grid-template-columns:auto minmax(0,1fr)}
+  .page-contacts .ct-acts{grid-column:1 / -1;margin-top:8px}
+  .page-contacts .ct-sheet{grid-template-columns:none}
+}
+@media (max-width:760px){
+  .page-contacts .ct-row{grid-template-columns:minmax(0,1fr) 76px}
+  .page-contacts .ct-quick a{width:36px;height:36px}
+  .page-contacts .ct-sts{padding-left:46px}
+  .page-contacts .ct-hero{padding:14px 14px 12px;gap:2px 12px}
+  .page-contacts .ct-av.big{width:44px;height:44px;font-size:calc(.875rem * var(--ts))}
+  .page-contacts .ct-hero h1{font-size:calc(1.3rem * var(--ts))}
+  .page-contacts .ct-hero .ct-coords{flex-direction:column;gap:0}
+  .page-contacts .ct-acts{display:flex;gap:8px;margin-top:10px}
+  .page-contacts .ct-act{min-height:44px;padding:0 10px}
+  .page-contacts .ct-act.icon,.page-contacts .ct-act-edit{width:44px;padding:0}
+  .page-contacts .ct-links{padding:12px 14px 14px}
+  .page-contacts .ct-side{grid-template-columns:minmax(0,1fr)}
+  .page-contacts .ct-side section{padding:12px 14px 14px}
+  .page-contacts .ct-side section+section{border-left:0;border-top:1px solid var(--hair)}
+}
+.page-contacts .ct-side section{align-content:start}

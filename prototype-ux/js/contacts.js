@@ -67,23 +67,25 @@
     return onlyOff ? 'Hors prospection : lié uniquement à des structures inactives (il y revient si l’une est réactivée ou s’il est rattaché à une structure active).'
       : c.prospection_exclue_at ? `Exclu de la prospection par l’équipe depuis le ${X().dShort?.(c.prospection_exclue_at) || c.prospection_exclue_at}. Un rattachement à une structure ne le remet pas en prospection.` : 'En prospection.';
   }
-  // V10.1 : fiche — identité sur le fond de page (pas de panneau), puis un seul plan : structures au centre, coordonnées / prospection / notes à côté
+  // V10.2 : fiche « carte de visite » — identité compacte avec ses coordonnées, actions à côté ; un seul bloc de largeur contenue
+  // (structures, puis prospection et notes côte à côte). Aucune information retirée par rapport à la V10.1.
   function fiche(c){
-    const { esc, icon, device } = X(), phone = device() === 'phone', p = posts(c);
-    const act = (href, ic, l, cls = '') => `<a class="btn ${cls} ct-act" href="${esc(href)}">${icon(ic, 'sm')}<span>${l}</span></a>`;
+    const { esc, icon } = X(), p = posts(c);
+    const act = (href, ic, l, cls = '') => `<a class="btn sm ${cls} ct-act" href="${esc(href)}">${icon(ic, 'sm')}<span>${l}</span></a>`;
     const acts = `${c.email ? act('mailto:' + c.email, 'mail', 'Écrire', 'primary') : ''}${c.phone ? act('tel:' + tel(c.phone), 'phone', 'Appeler') : ''}
-      <button class="btn ct-act ct-act-edit" type="button" data-act="ctEdit" aria-label="Modifier" title="Modifier">${icon('pencil', 'sm')}<span aria-hidden="true">Modifier</span></button><button class="btn ghost icon ct-act" type="button" data-act="ctMore" aria-haspopup="menu" aria-label="Plus d’actions">${icon('ellipsis', 'sm')}</button>`;
+      <button class="btn sm ct-act ct-act-edit" type="button" data-act="ctEdit" aria-label="Modifier" title="Modifier">${icon('pencil', 'sm')}<span aria-hidden="true">Modifier</span></button><button class="btn sm ghost icon ct-act" type="button" data-act="ctMore" aria-haspopup="menu" aria-label="Plus d’actions">${icon('ellipsis', 'sm')}</button>`;
     const coords = [[c.email, 'Mail', linkMail], [c.email_2, 'Mail 2', linkMail], [c.phone, 'Téléphone', linkTel], [c.phone_2, 'Téléphone 2', linkTel]].filter(([v]) => v);
-    const hero = `<header class="ct-hero">${avatar(c, true)}<div class="ct-hero-t"><h1>${esc(nameOf(c))}${isStar(c) ? ' <span class="star" title="Contact principal (★) — marque portée par le contact, valable dans toutes ses structures" aria-label="contact principal">★</span>' : ''}</h1>
-        <p class="ct-hero-p">${esc(p.join(' · ') || 'Poste non renseigné')}</p><span class="chip">Données fictives</span></div>
+    const hero = `<header class="ct-hero">${avatar(c, true)}<div class="ct-hero-t">
+        <h1>${esc(nameOf(c))}${isStar(c) ? ' <span class="star" title="Contact principal (★) — marque portée par le contact, valable dans toutes ses structures" aria-label="contact principal">★</span>' : ''}</h1>
+        <p class="ct-hero-p"><span>${esc(p.join(' · ') || 'Poste non renseigné')}</span><span class="chip">Données fictives</span></p>
+        ${coords.length ? `<dl class="ct-coords" aria-label="Coordonnées">${coords.map(([v, l, f]) => `<div><dt class="sr">${l}</dt><dd>${f(v)}</dd></div>`).join('')}</dl>` : '<p class="muted ct-nocoord">Aucune coordonnée.</p>'}</div>
       <div class="ct-acts stc-hero-a">${acts}</div></header>`;
-    const side = `<div class="ct-side">
-      <section aria-labelledby="ct-co-h"><h2 class="ct-h" id="ct-co-h">Coordonnées</h2>${coords.length ? `<dl class="ct-coords">${coords.map(([v, l, f]) => `<div><dt class="sr">${l}</dt><dd>${f(v)}${/2$/.test(l) ? ' <span class="hint">2</span>' : ''}</dd></div>`).join('')}</dl>` : '<p class="muted">Aucune coordonnée.</p>'}</section>
+    const foot = `<div class="ct-side">
       <section aria-labelledby="ct-pr-h"><h2 class="ct-h" id="ct-pr-h">Prospection</h2><p>${esc(prospection(c))}</p>
         <details class="ct-help"><summary>${icon('info', 'sm')}<span>Brevo et exclusion</span></summary><p>Le désabonnement Brevo n’est jamais modifié. Exclure ou remettre en prospection (motif demandé, action tracée) n’est pas simulé ici.</p></details></section>
       <section aria-labelledby="ct-no-h"><h2 class="ct-h" id="ct-no-h">Notes</h2>${c.notes ? `<div class="sv-md">${esc(c.notes)}</div>` : '<p class="muted">Aucune note.</p>'}</section></div>`;
-    return `<div class="sv-top"><button class="btn ghost sm" type="button" data-act="ctBack">${icon('arrow-left', 'sm')}Contacts</button></div>${hero}
-      <div class="ct-sheet">${structSec(c)}${side}</div>`;
+    return `<div class="sv-top"><button class="btn ghost sm" type="button" data-act="ctBack">${icon('arrow-left', 'sm')}Contacts</button></div>
+      <article class="ct-card" aria-label="Fiche de ${esc(nameOf(c))}">${hero}<div class="ct-sheet">${structSec(c)}${foot}</div></article>`;
   }
   // Structures rattachées : fonction propre à la structure (contact_structures.role) ou postes du contact ; rattacher / retirer
   function structSec(c){
@@ -91,8 +93,8 @@
     const choices = R().STRUCTURES.filter(s => !linked.includes(s.id) && !s.inactive_at).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
     const item = l => { const s = structById(l.structure_id); if (!s) return '';
       return `<li class="ct-link"><span class="stc-mono ${s.inactive_at ? 'off' : ''}" aria-hidden="true">${esc(s.name.replace(/[’']/g, ' ').split(/[\s-]+/).filter(w => w && !/^(le|la|les|l|de|des|du|d|et)$/i.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase())}</span>
-        <div class="ct-link-t"><button class="ct-link-n" type="button" data-act="ctStruct" data-id="${s.id}">${esc(s.name)}</button>
-          <span class="ct-role ${l.role ? 'own' : ''}">${l.role ? esc(l.role) : `${esc(posts(c).join(', ') || 'Poste non renseigné')}<span class="sr"> (postes du contact)</span>`}</span>
+        <div class="ct-link-t"><span class="ct-link-l"><button class="ct-link-n" type="button" data-act="ctStruct" data-id="${s.id}">${esc(s.name)}</button>
+          <span class="ct-role ${l.role ? 'own' : ''}">${l.role ? esc(l.role) : `${esc(posts(c).join(', ') || 'Poste non renseigné')}<span class="sr"> (postes du contact)</span>`}</span></span>
           <span class="ct-link-m">${esc([s.city, s.inactive_at ? 'inactive' : ''].filter(Boolean).join(' · '))}</span></div>
         <button class="btn ghost sm ct-unlink" type="button" data-act="ctUnlink" data-id="${s.id}" aria-label="Retirer le rattachement à ${esc(s.name)}">Retirer</button></li>`; };
     return `<section class="ct-links" aria-labelledby="ct-st-h"><div class="ct-links-h"><h2 class="ct-h" id="ct-st-h">Structures <span class="count">${ls.length}</span></h2>
