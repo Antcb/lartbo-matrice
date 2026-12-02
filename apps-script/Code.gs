@@ -7,7 +7,7 @@
  *    en copiant le dossier modèle (L'ARTBO TEMPLATES), puis enregistre l'ID sur la date.
  * 2. Brouillons Gmail : le site envoie le mail préparé (action "draft").
  * 3. Chaque matin (déclencheur dailyJob) : brouillons des boucles à envoyer
- *    + récap des notifications par mail à Anthony et Chloé.
+ *    + récap des notifications par mail à Anthony et Chloé, un mail par compte selon ses préférences (v1.82).
  * 4. "contract" / "contract_pdf" : contrat rempli depuis le modèle Google Docs, puis PDF.
  * 5. Salariés : "rh_folders" (dossier « NOM Prénom » de chaque salarié), "rh_file_docs" (range
  *    les pièces reçues, renommées « RIB - NOM Prénom », « BDS-NOM Prénom AAAA-MM-JJ »…).
@@ -36,7 +36,7 @@
  */
 
 /** Version du code (renvoyée par « Tester le script » dans Réglages › Google, pour vérifier le redéploiement) */
-var SCRIPT_VERSION = 'v1.60.8';
+var SCRIPT_VERSION = 'v1.82.0';
 
 function props_() {
   return PropertiesService.getScriptProperties().getProperties();
@@ -288,7 +288,7 @@ function dailyJob() {
     notifs = sb_('GET', 'notifications?emailed_at=is.null&select=*&order=created_at.asc') || [];
   }
   var KIND = { boucle_accueil: 'boucle_tech', boucle_com: 'boucle_com' };
-  var drafted = [];
+  var drafted = [];   // [{ n: notification source, txt }] : brouillon préparé quelles que soient les préférences (automatisme métier)
   notifs.forEach(function (n) {
     var kind = KIND[n.kind];
     if (!kind || !n.show_id) return;
@@ -303,23 +303,79 @@ function dailyJob() {
       var log = show.mail_log || {};
       log[kind] = { at: new Date().toISOString(), to: vars.contact_email || '', draft: true, auto: true };
       sb_('PATCH', 'shows?id=eq.' + show.id, { mail_log: log });
-      drafted.push(n.title + ' → brouillon prêt : ' + out.url);
-    } catch (err) { drafted.push(n.title + ' → brouillon impossible : ' + err); }
+      drafted.push({ n: n, txt: n.title + ' → brouillon prêt : ' + out.url });
+    } catch (err) { drafted.push({ n: n, txt: n.title + ' → brouillon impossible : ' + err }); }
   });
   if (!notifs.length) return;
+  // (Matrice v1.82, Priorité 15) un récapitulatif PAR COMPTE, selon ses préférences (catégories désactivées depuis un instant :
+  // notifications plus récentes retirées de SON mail) ; préférences illisibles ou table absente : tout est envoyé (comme avant)
+  var prefs = notifPrefs_();
   var site = setting_('site_url') || 'https://antcb.github.io/lartbo-matrice/';
-  var rows = notifs.map(function (n) {
-    return '<li><b>' + esc_(n.title) + '</b>' + (n.body ? '<br><span style="color:#5B677D">' + esc_(n.body) + '</span>' : '') + '</li>';
-  }).join('');
-  var html = '<div style="font-family:Helvetica,Arial,sans-serif;font-size:14px;color:#16213A">'
-    + '<p>Bonjour,</p><p>' + notifs.length + ' nouveauté' + (notifs.length > 1 ? 's' : '') + ' dans la Matrice :</p><ul>' + rows + '</ul>'
-    + (drafted.length ? '<p><b>Brouillons préparés dans Gmail (production@) :</b><br>' + drafted.map(esc_).join('<br>') + '</p>' : '')
-    + '<p><a href="' + site + '" style="color:#283C63;font-weight:bold">Ouvrir la Matrice</a></p></div>';
-  GmailApp.sendEmail('anthony@lartboristerie.com,production@lartboristerie.com',
-    'Matrice · ' + notifs.length + ' rappel' + (notifs.length > 1 ? 's' : '') + ' du ' + Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM'),
-    plain_(html), { htmlBody: html, name: 'Matrice L\'ArtBoristerie' });
+  RECAP_DESTINATAIRES_.forEach(function (dest) {
+    var off = prefs[dest] || {};
+    var liste = notifs.filter(function (n) { return !notifMasquee_(n, off); });
+    if (!liste.length) return;
+    var brouillons = drafted.filter(function (d) { return !notifMasquee_(d.n, off); }).map(function (d) { return d.txt; });
+    var rows = liste.map(function (n) {
+      return '<li><b>' + esc_(n.title) + '</b>' + (n.body ? '<br><span style="color:#5B677D">' + esc_(n.body) + '</span>' : '') + '</li>';
+    }).join('');
+    var html = '<div style="font-family:Helvetica,Arial,sans-serif;font-size:14px;color:#16213A">'
+      + '<p>Bonjour,</p><p>' + liste.length + ' nouveauté' + (liste.length > 1 ? 's' : '') + ' dans la Matrice :</p><ul>' + rows + '</ul>'
+      + (brouillons.length ? '<p><b>Brouillons préparés dans Gmail (production@) :</b><br>' + brouillons.map(esc_).join('<br>') + '</p>' : '')
+      + '<p><a href="' + site + '" style="color:#283C63;font-weight:bold">Ouvrir la Matrice</a></p></div>';
+    GmailApp.sendEmail(dest,
+      'Matrice · ' + liste.length + ' rappel' + (liste.length > 1 ? 's' : '') + ' du ' + Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM'),
+      plain_(html), { htmlBody: html, name: 'Matrice L\'ArtBoristerie' });
+  });
   var ids = notifs.map(function (n) { return n.id; });
   sb_('PATCH', 'notifications?id=in.(' + ids.join(',') + ')', { emailed_at: new Date().toISOString() });
+}
+
+// ─────────────── Notifications personnalisables (Matrice v1.82, Priorité 15) ───────────────
+// MÊME règle que js/notif-categories.js (NOTIF_CATEGORIES : types → catégorie, catégories désactivables) et que la migration v1.82
+// (notif_categories_desactivables) : comparées par tests/static/notif-categories.mjs. Type inconnu ou alerte indispensable : jamais retiré.
+var RECAP_DESTINATAIRES_ = ['anthony@lartboristerie.com', 'production@lartboristerie.com'];
+var NOTIF_CATS_ = {
+  contrats_confirmer: ['precontrat'],
+  contrats_envoyer: ['contrat_envoi', 'contrat_cosigne'],
+  contrats_signer: ['contrat_signe'],
+  relances_prospection: ['suivi:mail-relances:'],
+  reponses_mails: ['suivi:mail-reponse:', 'suivi:mail-auto:'],
+  echeances_fin: ['facture_acompte', 'solde_envoi', 'facture_envoi', 'booking_commission', 'acompte_paye', 'solde_paye', 'autre_payee',
+    'booking_commission_payee', 'commission', 'commission_partenaire', 'annulation_facture', 'annulation_avoir', 'annulation_remboursement'],
+  rappels_production: ['boucle_accueil', 'boucle_com'],
+  formulaires: ['fiche', 'artiste', 'rh']
+};
+
+/** Catégorie DÉSACTIVABLE d'une notification ({kind, dedupe_key}), ou '' (indispensable, inconnue : toujours envoyée) */
+function notifCategorie_(n) {
+  var kind = String(n && n.kind || ''), cle = String(n && n.dedupe_key || '');
+  for (var c in NOTIF_CATS_) {
+    for (var i = 0; i < NOTIF_CATS_[c].length; i++) {
+      var t = NOTIF_CATS_[c][i], j = t.indexOf(':');
+      if (j < 0 ? kind === t : (kind === t.slice(0, j) && cle.indexOf(t.slice(j + 1)) === 0)) return c;
+    }
+  }
+  return '';
+}
+
+/** Notification retirée du récapitulatif de ce compte : catégorie désactivée AVANT sa création */
+function notifMasquee_(n, off) {
+  var c = notifCategorie_(n), depuis = c && off && typeof off[c] === 'string' ? Date.parse(off[c]) : NaN;
+  if (isNaN(depuis)) return false;
+  var cree = Date.parse(n.created_at || '');
+  return isNaN(cree) || cree >= depuis;
+}
+
+/** Préférences de tous les comptes : { adresse: notif_off } ; table absente (migration v1.82 pas appliquée) ou erreur : {} (tout envoyé) */
+function notifPrefs_() {
+  var out = {};
+  try {
+    (sb_('GET', 'user_preferences?select=email,notif_off') || []).forEach(function (p) {
+      if (p && p.email && p.notif_off && typeof p.notif_off === 'object') out[String(p.email).toLowerCase()] = p.notif_off;
+    });
+  } catch (e) { Logger.log('Préférences de notifications illisibles, récapitulatif complet : ' + e); }
+  return out;
 }
 
 function esc_(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }

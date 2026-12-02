@@ -236,7 +236,7 @@ for (const f of JS.filter(p => !p.endsWith('js/utils.js'))) {
   try {
     const absent = recap('Supabase 400 : {"code":"42703","message":"column notifications.withdrawn_at does not exist"}');
     const autre = recap('Supabase 503 : service indisponible');
-    if (absent.sent !== 1 || absent.thrown) fail('renommage', `apps-script/Code.gs dailyJob : colonne withdrawn_at absente → lecture d'avant attendue (${JSON.stringify(absent)})`);
+    if (absent.sent !== 2 || absent.thrown) fail('renommage', `apps-script/Code.gs dailyJob : colonne withdrawn_at absente → lecture d'avant attendue, un mail par compte (v1.82) (${JSON.stringify(absent)})`);
     if (autre.sent !== 0 || !/Récap quotidien non envoyé/.test(autre.thrown || '')) fail('renommage', `apps-script/Code.gs dailyJob : autre erreur → récap arrêté attendu, sans repli (${JSON.stringify(autre)})`);
   } catch (e) { fail('renommage', 'apps-script/Code.gs dailyJob : exécution simulée impossible (' + e + ')'); }
   if (!/var SCRIPT_VERSION = 'v\d+\.\d+\.\d+'/.test(gs) || !/version: SCRIPT_VERSION/.test(gs)) fail('renommage', 'apps-script/Code.gs : version du code absente du « ping »');

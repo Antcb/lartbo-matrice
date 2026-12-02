@@ -9,6 +9,7 @@ import { ENV } from './config.js';
 import { S } from './state.js';
 import { addDays, dayOf, daysUntil, fmtDate, matches, norm, today } from './utils.js';
 import { addrsIn } from './export-suivis.js';
+import { estMasquee } from './notif-categories.js';
 
 const CACHE = {};
 /** Index mis en cache tant que les tables listées n'ont pas changé */
@@ -383,7 +384,11 @@ export function projectOptions(onlyActive=false, keep=[]){
 /** Nombre de notifications non lues pour l'utilisateur connecté */
 /** Notifications actives : sans celles retirées (date archivée ou restaurée, v1.60.3), gardées en base pour l'historique */
 export const activeNotifs = () => S.db.notifications.filter(n => !n.withdrawn_at);
-export const unreadNotifs = () => activeNotifs().filter(n => !(n.read_by||[]).includes(S.user?.email));
+/** (v1.82, Priorité 15) préférences personnelles du compte connecté (table user_preferences, une ligne par compte, lue seulement pour soi) */
+export const myPrefs = () => (S.db.user_preferences || []).find(p => String(p.email || '').toLowerCase() === String(S.user?.email || '').toLowerCase()) || null;
+/** Notifications affichées au compte connecté : actives, sans les catégories qu'il a désactivées (js/notif-categories.js) */
+export const visibleNotifs = () => { const off = myPrefs()?.notif_off; return activeNotifs().filter(n => !estMasquee(n, off)); };
+export const unreadNotifs = () => visibleNotifs().filter(n => !(n.read_by||[]).includes(S.user?.email));
 
 /** Pôles des tâches (Réglages) : [{name, color}] */
 export const departments = () => { const d = setting('departments'); return Array.isArray(d) && d.length ? d : DEFAULT_DEPARTMENTS; };

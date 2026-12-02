@@ -9,7 +9,8 @@
   // dates des concerts dans l'année en cours (le filtre par année de l'application les affiche toutes)
   const Y = new Date().getFullYear(), inYear = md => `${Y}-${md}`;
   const ART = 'art-a', ART2 = 'art-b', PART = 'part-1';
-  const USER = 'testeur@example.com';
+  // (v1.82) window.__USER_EMAIL : compte connecté simulé (deux comptes de l'équipe : préférences personnelles des notifications)
+  const USER = window.__USER_EMAIL || 'testeur@example.com';
 
   const seed = {
     app_users: [{ email: USER, display_name: 'Testeur' }, { email: 'collegue@example.com', display_name: 'Collègue' }],
@@ -76,6 +77,18 @@
     const exec = () => {
       window.__calls.push({ table, op: st.op, patch: st.patch, filters: st.filters, url: url || null });
       const rows = DB[table];
+      // (v1.82) imitation de la RLS de user_preferences : la ligne du compte connecté seulement
+      if (table === 'user_preferences' && st.op === 'select') { const d = rows.filter(r => r.email === USER).filter(match); return { data: clone(st.single ? d[0] : d), error: null }; }
+      // (v1.82) imitation du déclencheur user_preferences_guard et des règles d'accès : son compte seulement, catégories désactivables
+      // seulement, instant de la désactivation posé par le serveur (gardé tant que la catégorie reste désactivée)
+      if (table === 'user_preferences' && st.op === 'upsert') { const p = st.patch, email = String(p.email || '').trim().toLowerCase();
+        if (email !== USER) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy for table "user_preferences"' } };
+        const OK = ['contrats_confirmer', 'contrats_envoyer', 'contrats_signer', 'relances_prospection', 'reponses_mails', 'echeances_fin', 'rappels_production', 'formulaires'];
+        const bad = Object.keys(p.notif_off || {}).find(k => !OK.includes(k)); if (bad) return { data: null, error: { code: 'P0001', message: 'Catégorie de notifications inconnue ou impossible à désactiver : ' + bad } };
+        let r = rows.find(x => x.email === email); const avant = r?.notif_off || {}, now = window.__SERVER_NOW || new Date().toISOString();
+        const off = Object.fromEntries(Object.keys(p.notif_off || {}).map(k => [k, avant[k] || now]));
+        if (!r) { r = { email, created_at: now }; rows.push(r); } Object.assign(r, { notif_off: off, updated_at: now });
+        return { data: clone(st.single ? r : [r]), error: null }; }
       if (st.op === 'select') { let d = rows.filter(match); if (st.range) d = d.slice(st.range[0], st.range[1] + 1); return { data: clone(st.single ? d[0] : d), error: null }; }
       if (st.op === 'update') {
         const d = rows.filter(match);

@@ -1,0 +1,71 @@
+/**
+ * Notifications personnalisables (Priorité 15, demande d'Anthony du 02/12/2026) — module PUR (aucun import), même règle que
+ * apps-script/Code.gs (NOTIF_CATS_, récapitulatif quotidien par mail) et que la migration 2026-12-02_v1.82_notifications_preferences.sql
+ * (liste des catégories désactivables) : les trois copies sont comparées par tests/static/notif-categories.mjs.
+ *
+ * Une notification (table notifications, commune à l'équipe) appartient à UNE catégorie, déduite de son type (kind) et, pour les
+ * mails (kind « suivi »), du début de sa clé anti-doublon. Chaque utilisateur désactive pour LUI SEUL les catégories facultatives
+ * (table user_preferences, colonne notif_off = {catégorie: instant de la désactivation}). Une catégorie désactivée masque les
+ * notifications créées APRÈS sa désactivation (les plus anciennes, déjà reçues, restent), dans la cloche et dans le récapitulatif
+ * quotidien par mail ; rien d'autre ne change (rappels, tâches, relances, brouillons de boucles, étapes en rouge, messagerie).
+ * Alertes indispensables et type inconnu : toujours affichés.
+ */
+
+/** Catégories, dans l'ordre d'affichage. emise = au moins un type est émis aujourd'hui par MATRICE ; optionnelle = désactivable */
+export const NOTIF_CATEGORIES = [
+  {id: 'contrats_confirmer', label: 'Contrats à confirmer', emise: true, optionnelle: true,
+    types: ['precontrat'], detail: '« Pré-contrat à compléter » (après l’envoi de la confirmation, du kit et de la fiche technique).'},
+  {id: 'contrats_envoyer', label: 'Contrats à envoyer', emise: true, optionnelle: true,
+    types: ['contrat_envoi', 'contrat_cosigne'], detail: '« Contrat à envoyer » et « Contrat co-signé à renvoyer ».'},
+  {id: 'contrats_signer', label: 'Contrats à signer', emise: true, optionnelle: true,
+    types: ['contrat_signe'], detail: '« Contrat signé à récupérer » (contrat envoyé, signature de l’organisateur attendue).'},
+  {id: 'relances_prospection', label: 'Relances de prospection', emise: true, optionnelle: true,
+    types: ['suivi:mail-relances:'], detail: '« Relances à vérifier » : relances annulées par un mail rattaché depuis à un autre suivi (seul accès pour les rétablir). Les tâches de relance elles-mêmes ne sont pas des notifications.'},
+  {id: 'reponses_mails', label: 'Réponses aux mails', emise: true, optionnelle: true,
+    types: ['suivi:mail-reponse:', 'suivi:mail-auto:'], detail: '« Réponse reçue » et « Réponse automatique » d’un organisateur (le mail reste dans la messagerie et suspend les relances comme aujourd’hui).'},
+  {id: 'taches', label: 'Tâches', emise: false, optionnelle: false, types: [],
+    detail: 'Aucune notification émise aujourd’hui : les tâches et leurs échéances s’affichent dans To Do.'},
+  {id: 'echeances_admin', label: 'Échéances administratives', emise: false, optionnelle: false, types: [],
+    detail: 'Aucune notification émise aujourd’hui (pièces administratives, références de structure : affichées dans les fiches).'},
+  {id: 'echeances_fin', label: 'Échéances financières', emise: true, optionnelle: true,
+    types: ['facture_acompte', 'solde_envoi', 'facture_envoi', 'booking_commission', 'acompte_paye', 'solde_paye', 'autre_payee',
+      'booking_commission_payee', 'commission', 'commission_partenaire', 'annulation_facture', 'annulation_avoir', 'annulation_remboursement'],
+    detail: 'Factures à faire et à envoyer, paiements à vérifier, commissions à verser ou à facturer, avoirs et remboursements d’une date annulée.'},
+  {id: 'rappels_production', label: 'Rappels de production', emise: true, optionnelle: true,
+    types: ['boucle_accueil', 'boucle_com'], detail: '« Boucle accueil & technique » et « Boucle communication » à envoyer (le brouillon Gmail reste préparé chaque matin).'},
+  {id: 'formulaires', label: 'Formulaires reçus', emise: true, optionnelle: true,
+    types: ['fiche', 'artiste', 'rh'], detail: 'Fiche de renseignements d’un organisateur, fiche artiste, dossier d’un salarié remplis par lien.'},
+  {id: 'alertes', label: 'Alertes techniques et de contrôle', emise: true, optionnelle: false,
+    types: ['sauvegarde', 'date_archivee_facture'],
+    detail: 'Échec ou absence de la sauvegarde quotidienne ; facture émise sur une date archivée (plus suivie ailleurs).',
+    pourquoi: 'Ne peuvent pas être désactivées : sans elles, une sauvegarde manquée ou une facture hors suivi passerait inaperçue.'},
+];
+/** Catégorie des types non classés (nouveau type ajouté plus tard) : toujours affichée, jamais masquée par erreur */
+export const CATEGORIE_AUTRE = 'autres';
+export const DESACTIVABLES = NOTIF_CATEGORIES.filter(c => c.optionnelle).map(c => c.id);
+
+/** Catégorie d'une notification ({kind, dedupe_key}) */
+export function categorieDe(n){
+  const kind = String(n?.kind || ''), cle = String(n?.dedupe_key || '');
+  for (const c of NOTIF_CATEGORIES) for (const t of c.types){
+    const i = t.indexOf(':');
+    if (i < 0 ? kind === t : kind === t.slice(0, i) && cle.startsWith(t.slice(i + 1))) return c.id;
+  }
+  return CATEGORIE_AUTRE;
+}
+
+/** Préférences lues (notif_off) : seules les catégories désactivables avec un instant lisible comptent */
+export function desactivees(notifOff){
+  const out = {};
+  if (!notifOff || typeof notifOff !== 'object' || Array.isArray(notifOff)) return out;
+  for (const [k, v] of Object.entries(notifOff)) if (DESACTIVABLES.includes(k) && typeof v === 'string' && !Number.isNaN(Date.parse(v))) out[k] = v;
+  return out;
+}
+
+/** Notification masquée pour cet utilisateur : catégorie désactivée AVANT la création de la notification */
+export function estMasquee(n, notifOff){
+  const depuis = desactivees(notifOff)[categorieDe(n)];
+  if (!depuis) return false;
+  const cree = Date.parse(n?.created_at || '');
+  return Number.isNaN(cree) || cree >= Date.parse(depuis);   // date de création illisible : traitée comme récente (masquée)
+}

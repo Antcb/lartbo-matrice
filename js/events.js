@@ -21,6 +21,12 @@ document.addEventListener('change', async e => {
   await save(tb, pid, {project_ids: ids, project_id: ids[0]});
 });
 
+// Préférences personnelles › Notifications (v1.82, Priorité 15) : enregistrées tout de suite pour le compte connecté
+document.addEventListener('change', async e => {
+  const cat = e.target.dataset?.notifCat; if (!cat) return;
+  const {setNotifCategorie} = await import('./notif-prefs.js'); await setNotifCategorie(cat, e.target.checked);
+});
+
 // Recherche « autour de » une ville (Structures)
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'near-form') return; e.preventDefault();

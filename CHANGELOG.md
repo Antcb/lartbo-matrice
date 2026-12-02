@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.82.0 — 02/12/2026
+- Notifications personnalisables : Mes préférences › Notifications, chaque compte active ou désactive ses catégories (contrats à confirmer, à envoyer, à signer, réponses aux mails, relances de prospection, échéances financières, rappels de production, formulaires reçus) ; réglage gardé sur le serveur ; alertes de sauvegarde et de facture sur date archivée toujours reçues ; récapitulatif quotidien par mail filtré par compte
+
+
 ## 1.81.4 — 02/12/2026
 - Transfert entre espaces : une même réf. de structure sur des lignes aux champs différents (ligne copiée puis modifiée) passe « À vérifier » au lieu d'être fondue dans la première structure
 
