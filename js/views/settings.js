@@ -18,6 +18,7 @@ import { templatesList } from '../mail.js';
 import { templateForm } from '../budget-template.js';
 import { AVENANT_BALISES } from '../avenant.js';
 import { FONTS, SIZES, mailFont, rtStyle, rtToolbar } from '../ui/richtext.js';
+import { notifPrefsPanel } from '../notif-prefs.js';
 
 /** Réglages › Brevo : mode essai (listeEssaiBrevo, même règle que brevo-sync) — adresses réellement retenues, ou tout bloqué */
 function essaiBrevoNote(){
@@ -30,6 +31,7 @@ export function viewSettings(){
   const acRaw = setting('default_acompte_pct'), ac = settingAcompte(), acShown = acRaw == null || String(acRaw).trim() === '' ? '' : ac;   // vide : affiché vide (50 % appliqué), jamais 0 (§6.4)
   return viewHead('Réglages') + `
   <div class="grid-cards" style="grid-template-columns:repeat(auto-fill,minmax(360px,1fr))">
+    ${notifPrefsPanel()}
     <div class="panel pad"><h3 class="panel-title">Pourcentages par défaut</h3>
       <p class="help mb">Appliqués aux nouvelles dates confirmées. Chaque date et chaque projet peuvent les remplacer.</p>
       <div class="steps kv-grid">

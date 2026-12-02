@@ -8,7 +8,7 @@ import './ui/numfield.js';
 import './ui/autocomplete.js';
 import './ui/capwords.js';   // (v1.66.6) majuscule à chaque mot : Prénom, Nom, nom de structure
 import { ACTIONS, cleanupDraft } from './actions.js';
-import { activeNotifs, byId, teamName, unreadNotifs } from './selectors.js';
+import { byId, teamName, unreadNotifs, visibleNotifs } from './selectors.js';
 import { netArtbo, payAmount, paymentsOf } from './calc.js';
 import { APP_VERSION, ENV } from './config.js';
 import { VIEWS } from './constants.js';
@@ -56,6 +56,7 @@ function header(){
   </div>
   ${S.notifOpen ? notifPanel() : ''}
   ${S.userOpen ? `<div class="menu user-menu" role="menu">
+      <button class="menu-item" data-act="openMyPrefs">Mes préférences</button>
       <button class="menu-item" data-view="settings">Réglages</button>
       <button class="menu-item" data-act="changePw">Changer le mot de passe</button>
       <button class="menu-item" id="logout">Déconnexion</button>
@@ -66,7 +67,7 @@ function header(){
 const NOTIF_MAIL = {boucle_accueil:'boucle_tech', boucle_com:'boucle_com'};
 
 function notifPanel(){
-  const list = activeNotifs().sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||'')).slice(0,60);
+  const list = visibleNotifs().sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||'')).slice(0,60);
   const me = S.user.email;
   return `<div class="menu notif-menu" role="dialog" aria-label="Notifications">
     <div class="menu-head"><b>Notifications</b><span class="spacer"></span>${list.some(n=>!(n.read_by||[]).includes(me))?'<button class="btn sm ghost" data-act="readAllNotifs">Tout marquer comme lu</button>':''}</div>

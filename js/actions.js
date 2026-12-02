@@ -104,6 +104,8 @@ export const ACTIONS = {
   // En-tête
   toggleNotifs: () => { S.notifOpen = !S.notifOpen; S.userOpen = false; render(); },
   toggleUser: () => { S.userOpen = !S.userOpen; S.notifOpen = false; render(); },
+  // (v1.82, Priorité 15) menu du compte › Mes préférences : Réglages, panneau personnel en tête (Notifications)
+  openMyPrefs: () => { go('settings'); document.getElementById('prefs-perso')?.scrollIntoView({block: 'start'}); },
   readAllNotifs: async () => { const me = S.user.email;
     for (const n of unreadNotifs()) await save('notifications', n.id, {read_by:[...(n.read_by||[]), me]}, {rerender:false});
     render(); },
