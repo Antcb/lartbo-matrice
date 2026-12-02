@@ -29,7 +29,7 @@ const SCREENS = [
   ['14-contacts-fiche', 'Contacts — fiche (Lucie Fabre, deux structures)', async p => { await p.locator('.ct-name', { hasText: 'Lucie Fabre' }).click(); }],
   ['15-projets-liste', 'Projets — liste des artistes', async p => { await p.goto(U + '#projets'); if (await p.locator('[data-act="pjBack"]').count()) await p.locator('[data-act="pjBack"]').click(); }],
   ['16-projets-fiche', 'Projets — fiche (Lune Ardente) : aperçu', async p => { await p.locator('[data-act="pjOpen"][data-id="lune"]').click(); }],
-  ['17-projets-dates', 'Projets — dates de l’artiste', async p => { await p.locator('[data-act="pjTab"][data-tab="dates"]').click(); }],
+  ['17-projets-dates', 'Projets — dates de l’artiste', async p => { await p.locator('.pj-tabs [data-act="pjTab"][data-tab="dates"]').click(); }],
   ['18-preferences', 'Préférences', async p => { await p.goto(U + '#suivi'); if (await p.locator('[data-act="svBack"]').count()) await p.locator('[data-act="svBack"]').click(); await p.goto(U + '#preferences'); }],
 ];
 const b = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
