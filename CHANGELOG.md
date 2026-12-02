@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.81.4 — 02/12/2026
+- Transfert entre espaces : une même réf. de structure sur des lignes aux champs différents (ligne copiée puis modifiée) passe « À vérifier » au lieu d'être fondue dans la première structure
+
+
 ## 1.81.3 — 02/12/2026
 - Transfert entre espaces : champs complets des structures (notes, jauges, tarification, région, coordonnées, informations administratives dont la TVA) ; deux structures identiques de l'espace d'origine jamais fusionnées ; bilan avec les contacts comptés une fois et les rattachements à part, « Déjà à jour » au rejeu
 
