@@ -8,24 +8,14 @@ import { importAutorise, suiviClosed, byId, eventsOfStructure, isInactive, relan
 import { S } from '../state.js';
 import { archivedTag, curTab, fold, pstBadge, showEditBtn, showRowAttrs, showRowDate, stBadge, stSelect, tabsBar, tag, viewHead } from '../ui/bits.js';
 import { cAc, cIn, cSel } from '../ui/cells.js';
-import { EVENT_KINDS, PRICING, isOff } from '../constants.js';
+import { ADMIN_FIELDS, EVENT_KINDS, PRICING, isOff } from '../constants.js';
 import { acInput } from '../ui/autocomplete.js';
 import { esc, eur, fmtDate, hayOf, md, nameRank, norm, period, url } from '../utils.js';
 import { suiviCard } from './suivi.js';
 import { lastProspectMail } from '../prospection.js';
 import { taskSection } from './todo.js';
 
-// Coordonnées administratives (champ admin de la structure) : [clé, libellé, pleine largeur ?]
-export const ADMIN_FIELDS = [
-  ['legal_name','Raison sociale'], ['legal_form','Forme juridique'], ['siret','SIRET'], ['ape','Code APE / NAF'], ['rna','N° RNA (association)'],
-  ['vat','N° TVA intracommunautaire'], ['licence','Licence(s) d’entrepreneur de spectacles'],
-  ['address','Adresse du siège',true], ['postal_code','Code postal'], ['city','Ville'], ['country','Pays'],
-  ['vat_subject','Soumise à la TVA (Oui / Non)'],
-  ['signatory','Représenté·e par (nom)'], ['signatory_role','Qualité (président·e, directeur·rice…)'],
-  ['signatory_phone','Téléphone du signataire'], ['signatory_email','Mail du signataire'],
-  ['email','Mail administratif'], ['phone','Téléphone administratif'], ['billing_email','Mail de facturation'],
-  ['notes','Remarques pour les contrats',true],
-];
+// Coordonnées administratives : ADMIN_FIELDS (js/constants.js, partagées avec l'export pour transfert, v1.81)
 
 export function structurePage(st){
   if (!st){ S.structurePage=null; return viewStructures(); }

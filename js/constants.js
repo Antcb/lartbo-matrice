@@ -107,3 +107,16 @@ export const PRICING = ['Payant', 'Gratuit', 'Prix libre'];
 export const STRUCT_TAGS = ['Festival', 'Salle', 'Scène de Musiques Actuelles', 'Scène nationale', 'Théâtre', 'Café Concert', 'Bar / Club', 'Association', 'Mairie / Collectivité', 'Comité des fêtes', 'Agent tourneur', 'Producteur de Spectacles', 'Labels', 'Médias', 'Managers', 'Entreprise'];
 /** Postes proposés d'office pour un contact */
 export const CONTACT_ROLES = ['Programmateur·rice', 'Direction', 'Administration', 'Production', 'Régie générale', 'Régie technique', 'Communication', 'Billetterie', 'Président·e', 'Booker', 'Manager'];
+
+// Coordonnées administratives (champ admin de la structure) : [clé, libellé, pleine largeur ?] — fiche Structure et transfert (v1.81)
+export const ADMIN_FIELDS = [
+  ['legal_name','Raison sociale'], ['legal_form','Forme juridique'], ['siret','SIRET'], ['ape','Code APE / NAF'], ['rna','N° RNA (association)'],
+  ['vat','N° TVA intracommunautaire'], ['licence','Licence(s) d’entrepreneur de spectacles'],
+  ['address','Adresse du siège',true], ['postal_code','Code postal'], ['city','Ville'], ['country','Pays'],
+  ['vat_subject','Soumise à la TVA (Oui / Non)'],
+  ['signatory','Représenté·e par (nom)'], ['signatory_role','Qualité (président·e, directeur·rice…)'],
+  ['signatory_phone','Téléphone du signataire'], ['signatory_email','Mail du signataire'],
+  ['email','Mail administratif'], ['phone','Téléphone administratif'], ['billing_email','Mail de facturation'],
+  ['notes','Remarques pour les contrats',true],
+];
+
