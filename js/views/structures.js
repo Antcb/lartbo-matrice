@@ -201,6 +201,7 @@ export function viewStructures(){
   return viewHead('Structures', {sub:`${rows.length} structure${rows.length>1?'s':''}${near?` à moins de ${near.km} km de ${esc(near.label)}`:''}`,
       actions:`${importAutorise() ? '<button class="btn" data-act="importExcel" title="Importer des structures, contacts et salles / festivals depuis un fichier Excel (prévisualisation avant toute écriture)">Importer (.xlsx)</button>' : ''}
         <button class="btn" data-act="exportProspection" title="${nSel ? 'Exporter les structures sélectionnées' : 'Exporter tous les résultats de la liste filtrée'} : une ligne par contact des fonctions choisies">Exporter${nSel ? ` la sélection (${nSel})` : ` (${rows.length})`}</button>
+        <button class="btn" data-act="exportTransfert" title="Exporter ${nSel ? 'la sélection' : 'la liste filtrée'} avec tous ses contacts et salles / festivals, au format d’import (transfert vers un autre espace MATRICE)">Exporter pour transfert</button>
         <button class="btn primary" data-act="newStructure">Nouvelle structure</button>`}) + `
     <form class="near-form" id="near-form" autocomplete="off">
       <input class="search" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" name="recherche" placeholder="Nom, ville, département, type, contact ou mail…" data-search="structures" value="${esc(S.search.structures||'')}">

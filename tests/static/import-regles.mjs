@@ -207,7 +207,7 @@ ok(/^rejet · Type inconnu/.test(motif('Salles / Festivals', 2)), 'type de lieu 
 ok(/^rejet · Début illisible/.test(motif('Salles / Festivals', 3)), 'date impossible (31/02)');
 ok(/^rejet · Jauge illisible/.test(motif('Salles / Festivals', 4)), 'jauge non numérique');
 eq(motif('Salles / Festivals', 5), 'rejet · Fin avant le début', 'fin avant début');
-ok(/^a_verifier · Structure de la ligne 5 \(onglet Structures\) non importée/.test(motif('Salles / Festivals', 6)), 'lieu d’une structure rejetée');
+ok(/^a_verifier · Structure de la ligne 5 non importée/.test(motif('Salles / Festivals', 6)), 'lieu d’une structure rejetée');
 ok(/^rejet · Structure manquante/.test(motif('Salles / Festivals', 7)), 'lieu sans structure');
 ok(/^a_verifier · Structure ambiguë : 2 structures « Le Hangar Fictif »/.test(motif('Salles / Festivals', 8)), 'structure ambiguë');
 eq(ligne(p4, 'Salles / Festivals', 9).statut, 'creation', 'ligne valide importée malgré les autres');
@@ -254,15 +254,114 @@ const pA1 = plan(A1, base0(), {mode: 'mettre_a_jour'});
 ok(/^a_verifier · Adresse « ines@grange\.example » déjà portée par « Inès Fictive »/.test(`${ligne(pA1, 'Contacts', 2).statut} · ${ligne(pA1, 'Contacts', 2).motif}`) && !pA1.ops.length, 'adresse d’un autre contact : jamais donnée par l’import');
 
 // ══ 6. Lecture des en-têtes et des valeurs ══
-eq(R.colonnesDe(['Nom *', 'référence (dans ce fichier)', 'CODE POSTAL', 'E-mail generique', 'Colonne libre'], 'structures', outils.norm), ['name', 'ref', 'postal_code', 'generic_email', null], 'en-têtes reconnus sans majuscules, accents ni « * »');
 eq([R.cpKey('1000'), R.cpKey('1000', 'Belgique'), R.cpKey(' 75 001 ')], ['01000', '1000', '75001'], 'codes postaux');
 eq([R.dateOf('09/07/2027'), R.dateOf('2027-07-09'), R.dateOf('9/7/27'), R.dateOf('31/02/2027'), R.dateOf('')], ['2027-07-09', '2027-07-09', '2027-07-09', undefined, null], 'dates');
 eq([R.numOf('1 200,50'), R.numOf('12', true), R.numOf('12,5', true), R.numOf('abc')], [1200.5, 12, undefined, undefined], 'nombres');
 eq(R.idOf('https://x.example/index.html#structure=AAAAAAAA-0000-4000-8000-000000000001'), 'aaaaaaaa-0000-4000-8000-000000000001', 'identifiant tiré d’un lien de fiche');
 ok(p1.ops.every(o => o.src?.length), 'chaque écriture garde la ou les lignes du fichier d’où elle vient');
 eq(p1.ops.find(o => o.table === 'contacts' && o.op === 'insert').src, [['Contacts', 2], ['Contacts', 3]], 'fiche de Léa : ses deux lignes');
-ok(R.estExemple('contacts', {ligne: 9, ...R.EXEMPLES.contacts[0]}) && !R.estExemple('contacts', {...R.EXEMPLES.contacts[0], email: 'autre@x.example'}), 'ligne d’exemple du modèle reconnue (et seulement elle)');
-ok(R.estExemple('lieux', {...R.EXEMPLES.lieux[1], date_start: new Date(Date.UTC(2027, 6, 9)), capacity: 3000, price_avg: 25}), 'exemple reconnu même relu en date et nombres par le tableur');
+ok(R.estExempleRangee({...R.EXEMPLES_FEUILLE[1], l: [{...R.EXEMPLES_FEUILLE[1].l[0], date_start: new Date(Date.UTC(2027, 6, 9)), capacity: 3000, price_avg: 25}]}), 'exemple relu depuis Excel (date et nombres convertis) : reconnu');
+// ══ (02/12/2026) FORMAT UNIQUE : une ligne par structure, blocs « Contact N » et « Salle ou festival N » ══
+{
+  const nrm = outils.norm;
+  // en-têtes : structure, blocs numérotés librement (Contact 7), colonne technique, colonnes inconnues
+  const cols = R.colonnesFeuille(['Nom de la structure *', 'code postal', 'Contact 1 — Prénom', 'contact 1 - e-mail', 'CONTACT 7 — Fonction dans la structure',
+    'Salle ou festival 2 — Jauge', 'Contact 3 — Réf. transfert (ne pas modifier)', 'Couleur préférée', 'Identifiant MATRICE'], nrm);
+  eq(cols, [{cle: 'name'}, {cle: 'postal_code'}, {cle: 'first_name', bloc: 'contact', n: 1}, {cle: 'email', bloc: 'contact', n: 1}, {cle: 'role', bloc: 'contact', n: 7},
+    {cle: 'capacity', bloc: 'lieu', n: 2}, {cle: 'tref', bloc: 'contact', n: 3}, null, null], 'en-têtes du format unique : blocs numérotés, technique reconnue, identifiant MATRICE non lu');
+  eq(R.entetesFeuille().filter(c => c.tech).length, 0, 'modèle vierge : aucune colonne technique');
+  eq(R.entetesFeuille().map(c => c.lib).filter(l => /identifiant|référence|code de rattachement/i.test(l)), [], 'modèle vierge : aucun identifiant ni code de rattachement à remplir');
+  eq(R.EXEMPLES_FEUILLE.every(r => R.estExempleRangee(r)), true, 'lignes d’exemple du modèle reconnues (ignorées si laissées)');
+  eq(R.estExempleRangee({s: {...R.EXEMPLES_FEUILLE[0].s, city: 'Lyon'}, c: R.EXEMPLES_FEUILLE[0].c, l: R.EXEMPLES_FEUILLE[0].l}), false, 'ligne d’exemple modifiée : lue');
+
+  // ESSAI 1 : modèle vierge rempli à la main — une structure et deux contacts sur la même ligne, aucun identifiant
+  const r1 = [{ligne: 5, s: {name: 'Le Tétras Lyre', tags: 'Salle', postal_code: '38000', city: 'Grenoble'},
+    c: [{first_name: 'Nina', last_name: 'Lyre', email: 'nina@tetras.example', role: 'Programmation', star: 'Oui'}, {first_name: 'Hugo', last_name: 'Lyre', phone: '06 12 34 56 78', role: 'Régie'}],
+    l: [{kind: 'Salle', name: 'Le Tétras Lyre', capacity: '350', pricing: 'Payant'}]}];
+  const f1 = R.fichierDeFeuille(r1, nrm), b1 = base0(), p1 = plan(f1, b1);
+  eq(statuts(p1), ['Structures:5:creation', 'Contacts:5 · Contact 1:creation', 'Contacts:5 · Contact 2:creation', 'Salles / Festivals:5 · Salle ou festival 1:creation'],
+    'essai 1 : structure, deux contacts (dont un sans e-mail) et sa salle créés depuis UNE ligne, sans identifiant');
+  appliquer(b1, p1);
+  const st1 = b1.structures.find(x => x.name === 'Le Tétras Lyre');
+  eq(b1.contact_structures.filter(l => l.structure_id === st1.id).map(l => [b1.contacts.find(c => c.id === l.contact_id).display_name, l.role]).sort(),
+    [['Hugo Lyre', 'Régie'], ['Nina Lyre', 'Programmation']], 'essai 1 : deux rattachements avec leur fonction');
+  eq(plan(f1, b1).ops, [], 'essai 1 : réimport du même fichier → aucune écriture');
+
+  // structure sans contact ; contact sans structure (avec e-mail) ; même e-mail sur deux lignes → une fiche, deux rattachements
+  const r2 = [{ligne: 2, s: {name: 'Solo Structure', postal_code: '75001'}, c: [], l: []},
+    {ligne: 3, s: {}, c: [{first_name: 'Libre', last_name: 'Sans Structure', email: 'libre@exemple.example'}], l: []},
+    {ligne: 4, s: {name: 'Club Alpha', postal_code: '69001'}, c: [{first_name: 'Eva', last_name: 'Deux', email: 'eva@deux.example', role: 'Programmation'}], l: []},
+    {ligne: 5, s: {name: 'Club Beta', postal_code: '69002'}, c: [{first_name: 'Eva', last_name: 'Deux', email: 'EVA@deux.example ', role: 'Direction'}], l: []},
+    {ligne: 6, s: {}, c: [], l: [{kind: 'Salle', name: 'Lieu orphelin'}]}];
+  const b2 = base0(), p2 = plan(R.fichierDeFeuille(r2, nrm), b2);
+  eq(statuts(p2), ['Structures:2:creation', 'Structures:4:creation', 'Structures:5:creation', 'Contacts:3 · Contact 1:creation', 'Contacts:4 · Contact 1:creation', 'Contacts:5 · Contact 1:creation', 'Salles / Festivals:6 · Salle ou festival 1:rejet'],
+    'structure sans contact ; contact sans structure ; même e-mail sur deux lignes ; lieu sans structure rejeté');
+  eq(p2.ops.filter(o => o.table === 'contacts').length, 2, 'même e-mail nominatif sur deux lignes : UNE seule fiche');
+  appliquer(b2, p2);
+  const eva = b2.contacts.find(c => c.email === 'eva@deux.example');
+  eq(b2.contact_structures.filter(l => l.contact_id === eva.id).map(l => [b2.structures.find(x => x.id === l.structure_id).name, l.role]).sort(), [['Club Alpha', 'Programmation'], ['Club Beta', 'Direction']], 'une fiche, deux rattachements avec leur fonction propre');
+  eq(b2.contact_structures.some(l => l.contact_id === b2.contacts.find(c => c.email === 'libre@exemple.example').id), false, 'contact sans structure : aucun rattachement');
+
+  // même structure répétée à l'identique = suite (plus de contacts que de blocs) ; mêmes nom + CP mais autre valeur = à vérifier
+  const r3 = [{ligne: 2, s: {name: 'Suite', postal_code: '13001', city: 'Marseille'}, c: [{first_name: 'A', last_name: 'Un', email: 'a@suite.example'}], l: []},
+    {ligne: 3, s: {name: 'Suite', postal_code: '13001', city: 'Marseille'}, c: [{first_name: 'B', last_name: 'Deux', email: 'b@suite.example'}], l: []},
+    {ligne: 4, s: {name: 'Suite', postal_code: '13001', city: 'Aix'}, c: [{first_name: 'C', last_name: 'Trois', email: 'c@suite.example'}], l: []}];
+  const p3 = plan(R.fichierDeFeuille(r3, nrm), base0());
+  eq(statuts(p3), ['Structures:2:creation', 'Structures:4:a_verifier', 'Contacts:2 · Contact 1:creation', 'Contacts:3 · Contact 1:creation', 'Contacts:4 · Contact 1:a_verifier'],
+    'structure répétée à l’identique : même structure (contacts rattachés) ; nom + CP identiques mais autre ville : à vérifier, ses contacts aussi');
+
+  // ESSAI 2 (règles) : transfert d'un espace A vers un espace B vide, puis rejeu
+  const A = {
+    structures: [
+      {id: 'sa1', name: 'Salle Alpha', tags: ['Salle', 'Scène de Musiques Actuelles'], address: '1 rue A', postal_code: '01000', city: 'Bourg', department_code: '01', country: 'France', website: 'alpha.example', generic_email: 'contact@alpha.example', generic_phone: '04 00 00 00 01'},
+      {id: 'sa2', name: 'Festival Beta', tags: ['Festival'], postal_code: '29200', city: 'Brest', country: 'France'},
+      {id: 'sa3', name: 'Grosse Salle', tags: ['Salle'], postal_code: '75011', city: 'Paris', country: 'France'},
+    ],
+    contacts: [
+      {id: 'ca1', first_name: 'Lou', last_name: 'Deuxfois', display_name: 'Lou Deuxfois', email: 'lou@deux.example', phone: '06 00 00 00 01', roles: ['★']},
+      {id: 'ca2', first_name: 'Max', last_name: 'Sansmail', display_name: 'Max Sansmail', roles: []},
+      {id: 'ca3', first_name: 'Paul', last_name: 'Partage', display_name: 'Paul Partage', email: 'equipe@beta.example', roles: []},
+      {id: 'ca4', first_name: 'Paula', last_name: 'Partage', display_name: 'Paula Partage', email: 'equipe@beta.example', roles: []},
+      {id: 'ca5', first_name: 'Libre', last_name: 'Seul', display_name: 'Libre Seul', email: 'libre@seul.example', roles: []},
+      {id: 'ca6', first_name: 'Sans', last_name: 'Rien', display_name: 'Sans Rien', roles: []},
+      ...Array.from({length: 6}, (_, i) => ({id: 'cg' + i, first_name: 'Membre', last_name: 'N' + i, display_name: 'Membre N' + i, email: `m${i}@grosse.example`, roles: []})),
+    ],
+    contact_structures: [
+      {contact_id: 'ca1', structure_id: 'sa1', role: 'Programmation'}, {contact_id: 'ca1', structure_id: 'sa2', role: 'Direction'},
+      {contact_id: 'ca2', structure_id: 'sa1', role: 'Régie'}, {contact_id: 'ca2', structure_id: 'sa2', role: 'Régie générale'},
+      {contact_id: 'ca3', structure_id: 'sa2', role: null}, {contact_id: 'ca4', structure_id: 'sa2', role: 'Billetterie'},
+      ...Array.from({length: 6}, (_, i) => ({contact_id: 'cg' + i, structure_id: 'sa3', role: 'Équipe'})),
+    ],
+    structure_events: [
+      {id: 'ea1', structure_id: 'sa1', kind: 'Salle', name: 'Salle Alpha', capacity: 400, pricing: 'Payant', price_avg: 18},
+      {id: 'ea2', structure_id: 'sa2', kind: 'Festival', name: 'Beta Fest', date_start: '2027-07-09', date_end: '2027-07-11', period: 'juillet', city: 'Brest', capacity: 5000},
+      {id: 'ea3', structure_id: 'sa2', kind: 'Événement', name: 'Beta Off', notes: 'gratuit'},
+      {id: 'ea4', structure_id: 'sa3', kind: 'Salle', name: 'Club 1'}, {id: 'ea5', structure_id: 'sa3', kind: 'Salle', name: 'Club 2'}, {id: 'ea6', structure_id: 'sa3', kind: 'Salle', name: 'Club 3'},
+    ],
+  };
+  const rangees = R.rangeesTransfert(A.structures, A, {sansStructure: true}).map((r, i) => ({...r, ligne: i + 2}));
+  eq(rangees.map(r => [r.s.name || '', r.c.length, r.l.length]), [['Salle Alpha', 2, 1], ['Festival Beta', 4, 2], ['Grosse Salle', 6, 3], ['', 1, 0], ['', 1, 0]],
+    'transfert : une ligne par structure avec TOUS ses contacts (6 > 3 blocs du modèle) et lieux (3 > 2), puis les contacts sans structure');
+  eq(rangees[0].c[0].star, 'Oui', 'transfert : contact étoilé en premier, étoile gardée');
+  const B = {structures: [], contacts: [], contact_structures: [], structure_events: []};
+  const pT = plan(R.fichierDeFeuille(rangees, nrm), B, {typesConnus: ['Salle', 'Festival', 'Scène de Musiques Actuelles']});
+  eq(pT.lignes.filter(r => ['a_verifier', 'rejet'].includes(r.statut)).map(r => r.ligne + ' ' + r.motif), [], 'transfert : aucune ligne à vérifier ni rejetée');
+  appliquer(B, pT);
+  // contenu comparable : sans identifiants techniques
+  const vue = b => { const sN = new Map(b.structures.map(x => [x.id, x.name])), cN = new Map(b.contacts.map(x => [x.id, x.display_name]));
+    return {structures: b.structures.map(x => [x.name, (x.tags || []).join(';'), x.address || '', x.postal_code || '', x.city || '', x.department_code || '', x.website || '', x.generic_email || '', x.generic_phone || '']).sort(),
+      contacts: b.contacts.map(x => [x.display_name, x.email || '', x.phone || '', (x.roles || []).includes('★')]).sort(),
+      liens: b.contact_structures.map(l => [cN.get(l.contact_id), sN.get(l.structure_id), l.role || '']).sort(),
+      lieux: b.structure_events.map(e => [sN.get(e.structure_id), e.kind, e.name, String(e.date_start || '').slice(0, 10), String(e.date_end || '').slice(0, 10), e.period || '', e.city || '', e.capacity ?? '', e.pricing || '', e.price_avg ?? '', e.notes || '']).sort()}; };
+  const vA = vue(A), vB = vue(B);
+  eq(vB.structures, vA.structures, 'transfert : structures identiques (champs compris)');
+  eq(vB.contacts, vA.contacts, 'transfert : contacts identiques (dont un sans e-mail, deux personnes à adresse partagée, deux sans structure)');
+  eq(vB.liens, vA.liens.map(([c, s, r]) => [c, s, r || (c === 'Paul Partage' ? '' : r)]), 'transfert : rattachements et fonctions identiques (dont Lou et Max liés à deux structures)');
+  eq(vB.lieux, vA.lieux, 'transfert : salles et festivals identiques');
+  eq(B.contacts.filter(c => c.display_name === 'Max Sansmail').length, 1, 'transfert : contact SANS e-mail lié à deux structures → une seule fiche');
+  eq(plan(R.fichierDeFeuille(rangees, nrm), B, {typesConnus: ['Salle', 'Festival', 'Scène de Musiques Actuelles']}).ops, [], 'transfert rejoué : aucune écriture, aucun doublon');
+}
+
 // (01/12/2026) bilan Brevo de l'import : trois états distincts (plus « non concerné » sans adresse) ; une réponse d'avant le lot ne compte pas
 const D = '2026-12-01T10:00:00.000Z';
 eq([{email: 'a@x.example', brevo_at: '2026-12-01T10:00:05.000Z', brevo_error: null}, {email: 'b@x.example', brevo_at: '2026-12-01T10:00:05.000Z', brevo_error: 'Fiche désabonnée'},

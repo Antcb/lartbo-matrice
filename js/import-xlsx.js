@@ -1,46 +1,76 @@
 /**
- * (v1.81, Partie I priorité 01) Fichiers Excel de l'import : modèle à télécharger (trois onglets, lignes d'exemple, consignes en
- * commentaire des en-têtes, codes postaux et téléphones en texte), lecture d'un classeur, fichier des lignes rejetées (mêmes
- * colonnes + motif : corrigé, il se réimporte tel quel) et récapitulatif daté d'un lot. Module Excel : copie locale d'ExcelJS
- * (js/exports.js loadExcel), aucune dépendance ajoutée. Règles : js/import-regles.js.
+ * (v1.81, Partie I priorité 01 ; format unique du 02/12/2026) Fichiers Excel de l'import : UNE feuille « Structures et contacts »,
+ * une ligne par structure avec ses blocs « Contact N » et « Salle ou festival N » (aucun identifiant ni code de rattachement à
+ * saisir). Le même format sert au modèle vierge, au transfert d'un espace MATRICE à un autre (export complet, colonnes techniques
+ * masquées « Réf. transfert ») et au fichier des lignes laissées de côté (corrigé, il se réimporte tel quel). Module Excel : copie
+ * locale d'ExcelJS (js/exports.js loadExcel), aucune dépendance ajoutée. Règles : js/import-regles.js.
  */
 import { BRAND, TINT, downloadXlsx, loadExcel, safe } from './exports.js';
-import { EXEMPLES, ONGLETS, STATUTS, colonnesDe, estExemple, MODES } from './import-regles.js';
+import { BLOCS, COLS_STRUCTURE, EXEMPLES_FEUILLE, FEUILLE, STATUTS, TEXTE_FEUILLE, VISIBLES, colonnesFeuille, entetesFeuille, estExempleRangee, fichierDeFeuille, MODES } from './import-regles.js';
 import { dayOf, fmtDate, fmtTime, norm, today } from './utils.js';
 
-const ORDRE = ['structures', 'contacts', 'lieux'];
-const TEXTE = new Set(['ref', 'id', 'postal_code', 'generic_phone', 'phone', 'sref', 'scp', 'email', 'generic_email', 'department']);   // écrites comme du texte
-const LARGEUR = {name: 34, address: 30, email: 32, generic_email: 30, sref: 30, role: 26, tags: 28, notes: 30, website: 24, id: 24};
-const LISTES = {lieux: {kind: ['Festival', 'Salle', 'Événement'], pricing: ['Payant', 'Gratuit', 'Prix libre']}, contacts: {star: ['Oui']}};
+const LARGEUR = {name: 34, address: 30, email: 30, generic_email: 28, role: 24, tags: 28, notes: 28, website: 24, first_name: 16, last_name: 18, tref: 14};
+const LISTES = {kind: ['Festival', 'Salle', 'Événement'], pricing: ['Payant', 'Gratuit', 'Prix libre'], star: ['Oui']};
+const TEINTE_BLOC = {contact: 'FF3E5A8C', lieu: 'FF5B6B4A'};   // en-têtes des blocs : variantes de la couleur de la marque
 const police = (o = {}) => ({name: 'Geist', size: 10, ...o});
+const nbBlocs = (rangees, k, min) => Math.max(min, ...rangees.map(r => (r[k] || []).length));
 
-/** Onglet au format du modèle : en-têtes de la marque, consignes en commentaire, colonnes texte, listes de choix */
-function onglet(wb, cle, lignes, {motif = false} = {}){
-  const def = ONGLETS[cle], cols = [...(motif ? [['_statut', 'Statut', ''], ['_motif', 'Motif du rejet', '']] : []), ...def.colonnes];
-  const ws = wb.addWorksheet(def.titre, {views: [{state: 'frozen', ySplit: 1}]});
-  ws.columns = cols.map(([k]) => ({key: k, width: k === '_motif' ? 48 : LARGEUR[k] || 18, style: TEXTE.has(k) ? {numFmt: '@'} : {}}));
-  const tete = ws.getRow(1); tete.height = 32;
-  cols.forEach(([k, lib, aide], i) => { const c = tete.getCell(i + 1); c.value = lib;
-    c.font = police({bold: true, color: {argb: 'FFFFFFFF'}}); c.alignment = {vertical: 'middle', wrapText: true};
-    c.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: k.startsWith('_') ? 'FFB42318' : BRAND}};
-    if (aide) c.note = aide; });
-  lignes.forEach((l, n) => { const row = ws.getRow(2 + n);
-    cols.forEach(([k], i) => { const c = row.getCell(i + 1); const v = l[k]; c.value = v == null || v === '' ? null : v instanceof Date ? v : TEXTE.has(k) ? String(v) : v;
-      c.font = police(); if (n % 2) c.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: TINT}}; }); });
-  // listes de choix (sur 1 000 lignes) ; une valeur hors liste reste possible mais est signalée par Excel
-  for (const [k, vals] of Object.entries(LISTES[cle] || {})){ const i = cols.findIndex(([x]) => x === k); if (i < 0) continue;
-    const L = String.fromCharCode(65 + i);
-    for (let r = 2; r <= 1000; r++) ws.getCell(L + r).dataValidation = {type: 'list', allowBlank: true, showErrorMessage: false, formulae: ['"' + vals.join(',') + '"']}; }
+/**
+ * Feuille au format unique : en-têtes de la marque (consignes en commentaire), une ligne par rangée {s, c: [], l: [], _statut, _motif},
+ * colonnes texte, listes de choix ; technique = colonnes « Réf. transfert » ajoutées et masquées ; motif = colonnes Statut / Motifs
+ */
+function feuille(wb, rangees, {nC = VISIBLES.contact, nL = VISIBLES.lieu, technique = false, motif = false} = {}){
+  nC = nbBlocs(rangees, 'c', nC); nL = nbBlocs(rangees, 'l', nL);
+  const cols = [...(motif ? [{cle: '_statut', lib: 'Statut', aide: ''}, {cle: '_motif', lib: 'Motifs (à corriger avant de réimporter)', aide: ''}] : []), ...entetesFeuille(nC, nL, technique)];
+  const ws = wb.addWorksheet(FEUILLE, {views: [{state: 'frozen', ySplit: 1, xSplit: (motif ? 2 : 0) + 1}]});
+  ws.columns = cols.map(c => ({key: c.bloc ? `${c.bloc}${c.n}_${c.cle}` : c.cle, width: c.cle === '_motif' ? 50 : LARGEUR[c.cle] || 16,
+    style: TEXTE_FEUILLE.has(c.cle) ? {numFmt: '@'} : {}, hidden: !!c.tech}));
+  const tete = ws.getRow(1); tete.height = 44;
+  cols.forEach((c, i) => { const x = tete.getCell(i + 1); x.value = c.lib;
+    x.font = police({bold: true, color: {argb: 'FFFFFFFF'}}); x.alignment = {vertical: 'middle', wrapText: true};
+    x.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: c.cle.startsWith('_') ? 'FFB42318' : c.bloc ? TEINTE_BLOC[c.bloc] : BRAND}};
+    if (c.aide) x.note = c.aide; });
+  rangees.forEach((r, n) => { const row = ws.getRow(2 + n);
+    cols.forEach((c, i) => { const x = row.getCell(i + 1);
+      const v = c.cle === '_statut' ? r._statut : c.cle === '_motif' ? r._motif : c.bloc ? r[c.bloc === 'contact' ? 'c' : 'l']?.[c.n - 1]?.[c.cle] : r.s?.[c.cle];
+      x.value = v == null || v === '' ? null : v instanceof Date ? v : TEXTE_FEUILLE.has(c.cle) ? String(v) : v;
+      x.font = police(); if (n % 2) x.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: TINT}};
+      if (c.cle === '_motif') x.alignment = {wrapText: true, vertical: 'top'}; }); });
+  // listes de choix (1 000 lignes) ; une valeur hors liste reste possible mais est signalée par Excel
+  const fin = Math.max(1000, rangees.length + 200);
+  cols.forEach((c, i) => { const vals = c.bloc && LISTES[c.cle]; if (!vals) return; const L = ws.getColumn(i + 1).letter;
+    for (let r = 2; r <= fin; r++) ws.getCell(L + r).dataValidation = {type: 'list', allowBlank: true, showErrorMessage: false, formulae: ['"' + vals.join(',') + '"']}; });
   ws.autoFilter = {from: {row: 1, column: 1}, to: {row: 1, column: cols.length}};
   return ws;
 }
 
-/** Modèle d'import à télécharger (trois onglets, lignes d'exemple ignorées à l'import si elles sont laissées) */
+/** Onglet « Mode d'emploi » (ignoré à l'import) */
+function modeEmploi(wb){
+  const ws = wb.addWorksheet('Mode d’emploi'); ws.getColumn(1).width = 110;
+  ['Import MATRICE — mode d’emploi',
+    `• Une ligne = une structure (colonnes « Nom de la structure » à « Téléphone générique »), puis ses contacts (blocs « Contact 1 », « Contact 2 »…) et ses salles ou festivals (blocs « Salle ou festival 1 »…). Rien à relier à la main : le rattachement, c’est la ligne.`,
+    '• Aucun identifiant MATRICE ni code à saisir. Une structure est retrouvée par son nom et son code postal ; un contact par son e-mail nominatif.',
+    '• Plus de contacts que de blocs : ajoute des colonnes « Contact 4 — Prénom »…, ou répète la structure à l’identique sur une autre ligne.',
+    '• Une même personne sur plusieurs lignes avec le même e-mail = une seule fiche, rattachée à chaque structure avec sa fonction.',
+    '• Structure sans contact : laisse les blocs vides. Contact sans structure : laisse les colonnes de la structure vides (un e-mail est alors nécessaire).',
+    '• Les trois lignes d’exemple sont ignorées si tu les laisses. Rien n’est écrit avant la prévisualisation et ta confirmation.',
+  ].forEach((t, i) => { const c = ws.getCell(1 + i, 1); c.value = t; c.font = police(i ? {} : {bold: true, size: 12}); c.alignment = {wrapText: true, vertical: 'top'}; });
+}
+
+/** Modèle d'import vierge (lignes d'exemple ignorées à l'import si elles sont laissées) */
 export async function telechargerModele(){
   const ExcelJS = await loadExcel();
   const wb = new ExcelJS.Workbook(); wb.creator = "L'ArtBoristerie Productions"; wb.created = new Date();
-  for (const k of ORDRE) onglet(wb, k, EXEMPLES[k]);
+  feuille(wb, EXEMPLES_FEUILLE); modeEmploi(wb);
   await downloadXlsx(wb, 'Modèle import MATRICE (structures, contacts, salles et festivals)');
+}
+
+/** Transfert vers un autre espace MATRICE : même format, tous les contacts et lieux du périmètre, réf. transfert masquées */
+export async function telechargerTransfert(rangees, titre){
+  const ExcelJS = await loadExcel();
+  const wb = new ExcelJS.Workbook(); wb.creator = "L'ArtBoristerie Productions"; wb.created = new Date();
+  feuille(wb, rangees, {technique: true}); modeEmploi(wb);
+  await downloadXlsx(wb, safe(`${today()} ${titre}`));
 }
 
 /** Valeur lisible d'une cellule ExcelJS (texte enrichi, lien, formule, date gardée en Date) */
@@ -60,50 +90,54 @@ function valeur(v, texte){
 }
 
 /**
- * Lit un classeur .xlsx → {fichier: {structures, contacts, lieux}, notes: [...]} ; onglets reconnus par leur nom (Structures,
- * Contacts, Salles / Festivals), en-têtes sur la 1re ligne ; lignes vides et lignes d'exemple du modèle ignorées.
+ * Lit un classeur .xlsx au format unique → {fichier (pour planImport), rangees (lignes lues, pour les rejets), notes} ; feuille
+ * « Structures et contacts » (ou la première feuille dont les en-têtes sont reconnus) ; lignes vides et lignes d'exemple ignorées.
  */
 export async function lireClasseur(file){
   const ExcelJS = await loadExcel();
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(await file.arrayBuffer()); } catch { throw new Error('Fichier illisible : enregistre-le au format Excel (.xlsx) puis réessaie.'); }
-  const fichier = {structures: [], contacts: [], lieux: []}, notes = [];
-  const nom = ws => norm(ws.name).replace(/[^a-z]+/g, ' ').trim();
-  const trouve = {structures: ws => /^structures?$/.test(nom(ws)), contacts: ws => /^contacts?$/.test(nom(ws)), lieux: ws => /salle|festival|lieu/.test(nom(ws))};
-  for (const k of ORDRE){
-    const ws = wb.worksheets.find(trouve[k]);
-    if (!ws){ continue; }
-    const entetes = []; ws.getRow(1).eachCell({includeEmpty: true}, (c, i) => { entetes[i - 1] = valeur(c.value, true); });
-    const cles = colonnesDe(entetes, k, norm);
-    const inconnues = entetes.filter((h, i) => h && !cles[i] && !/^(statut|motif du rejet)$/i.test(String(h).trim()));
-    if (inconnues.length) notes.push(`Onglet « ${ws.name} » : colonne${inconnues.length > 1 ? 's' : ''} ignorée${inconnues.length > 1 ? 's' : ''} (non reconnue${inconnues.length > 1 ? 's' : ''}) : ${inconnues.map(h => `« ${h} »`).join(', ')}`);
-    const manque = ONGLETS[k].colonnes.filter(([c, lib]) => /\*$/.test(lib) && !cles.includes(c));
-    if (manque.length){ notes.push(`Onglet « ${ws.name} » : colonne obligatoire absente : ${manque.map(([, l]) => `« ${l} »`).join(', ')} — onglet ignoré`); continue; }
-    let ex = 0;
-    ws.eachRow({includeEmpty: false}, (row, n) => {
-      if (n === 1) return;
-      const l = {ligne: n};
-      cles.forEach((c, i) => { if (c) l[c] = valeur(row.getCell(i + 1).value, TEXTE.has(c)); });
-      if (!ONGLETS[k].colonnes.some(([c]) => l[c] != null && String(l[c]).trim() !== '')) return;   // ligne vide
-      if (estExemple(k, l)){ ex++; return; }
-      fichier[k].push(l);
-    });
-    if (ex) notes.push(`Onglet « ${ws.name} » : ${ex} ligne${ex > 1 ? 's' : ''} d’exemple du modèle ignorée${ex > 1 ? 's' : ''}`);
+  const entetesDe = ws => { const h = []; ws.getRow(1).eachCell({includeEmpty: true}, (c, i) => { h[i - 1] = valeur(c.value, true); }); return h; };
+  const reconnues = ws => colonnesFeuille(entetesDe(ws), norm).filter(Boolean).length;
+  const ws = wb.worksheets.find(w => norm(w.name) === norm(FEUILLE) && reconnues(w)) || wb.worksheets.slice().sort((a, b) => reconnues(b) - reconnues(a))[0];
+  if (!ws || !reconnues(ws)){
+    const ancien = wb.worksheets.some(w => /^contacts?$/i.test(w.name.trim()));
+    throw new Error(ancien ? 'Ancien modèle à trois onglets : télécharge le nouveau modèle (une ligne par structure, ses contacts sur la même ligne).'
+      : 'Aucune colonne reconnue (« Nom de la structure », « Contact 1 — Prénom »…) : pars du modèle à télécharger.');
   }
-  if (!ORDRE.some(k => wb.worksheets.find(trouve[k]))) throw new Error('Aucun onglet « Structures », « Contacts » ou « Salles / Festivals » dans ce fichier : pars du modèle à télécharger.');
-  return {fichier, notes};
+  const entetes = entetesDe(ws), cols = colonnesFeuille(entetes, norm), notes = [];
+  const inconnues = entetes.filter((h, i) => h && !cols[i] && !/^(statut|motifs?\b.*)$/i.test(String(h).trim()));
+  if (inconnues.length) notes.push(`Colonne${inconnues.length > 1 ? 's' : ''} ignorée${inconnues.length > 1 ? 's' : ''} (non reconnue${inconnues.length > 1 ? 's' : ''}) : ${inconnues.map(h => `« ${h} »`).join(', ')}`);
+  const vues = new Set(); cols.forEach((c, i) => { if (!c) return; const k = c.bloc ? `${c.bloc}${c.n}_${c.cle}` : c.cle; if (vues.has(k)) notes.push(`Colonne « ${entetes[i]} » en double : seule la première est lue`); vues.add(k); });
+  if (!cols.some(c => c?.cle === 'name' && !c.bloc)) notes.push('Colonne « Nom de la structure » absente : toutes les lignes sont lues comme des contacts sans structure');
+  const rangees = []; let ex = 0;
+  ws.eachRow({includeEmpty: false}, (row, n) => {
+    if (n === 1) return;
+    const r = {ligne: n, s: {}, c: [], l: []}, deja = new Set();
+    cols.forEach((c, i) => { if (!c) return; const k = c.bloc ? `${c.bloc}${c.n}_${c.cle}` : c.cle; if (deja.has(k)) return; deja.add(k);
+      const v = valeur(row.getCell(i + 1).value, TEXTE_FEUILLE.has(c.cle));
+      if (!c.bloc){ r.s[c.cle] = v; return; }
+      const t = c.bloc === 'contact' ? r.c : r.l; (t[c.n - 1] ||= {})[c.cle] = v; });
+    r.c = Array.from(r.c, x => x || {}); r.l = Array.from(r.l, x => x || {});
+    const vide = o => !Object.values(o).some(v => v != null && String(v instanceof Date ? 'd' : v).trim() !== '');
+    if (vide(r.s) && r.c.every(vide) && r.l.every(vide)) return;   // ligne vide
+    if (estExempleRangee(r)){ ex++; return; }
+    rangees.push(r);
+  });
+  if (ex) notes.push(`${ex} ligne${ex > 1 ? 's' : ''} d’exemple du modèle ignorée${ex > 1 ? 's' : ''}`);
+  return {fichier: fichierDeFeuille(rangees, norm), rangees, notes};
 }
 
-/** Lignes laissées de côté (rejetées ou à vérifier), par onglet, avec le motif : à corriger puis réimporter */
-export async function telechargerRejets(lignes, fichierNom = ''){
+/** Lignes laissées de côté (au moins un élément rejeté ou à vérifier) : la ligne ENTIÈRE du fichier + ses motifs, à corriger puis réimporter */
+export async function telechargerRejets(lignes, fichierNom = '', rangees = []){
+  const parRangee = new Map();
+  for (const r of lignes){ const n = r.brut?.rangee ?? r.rangee ?? parseInt(String(r.ligne), 10); if (!parRangee.has(n)) parRangee.set(n, []); parRangee.get(n).push(r); }
+  const sortie = rangees.filter(r => parRangee.has(r.ligne)).map(r => ({...r, _statut: [...new Set(parRangee.get(r.ligne).map(x => STATUTS[x.statut]))].join(' · '),
+    _motif: parRangee.get(r.ligne).map(x => `Ligne ${x.ligne}${x.nom && !x.nom.startsWith('(') ? ` (${x.nom})` : ''} : ${x.motif}`).join('\n')}));
+  if (!sortie.length) return false;
   const ExcelJS = await loadExcel();
   const wb = new ExcelJS.Workbook(); wb.creator = "L'ArtBoristerie Productions"; wb.created = new Date();
-  const cleDe = {Structures: 'structures', Contacts: 'contacts', 'Salles / Festivals': 'lieux'};
-  for (const k of ORDRE){
-    const ls = lignes.filter(r => cleDe[r.onglet] === k);
-    if (ls.length) onglet(wb, k, ls.map(r => ({...r.brut, _statut: STATUTS[r.statut], _motif: `Ligne ${r.ligne} : ${r.motif}`})), {motif: true});
-  }
-  if (!wb.worksheets.length) return false;
+  feuille(wb, sortie, {motif: true, technique: sortie.some(r => (r.c || []).some(c => c?.tref))});
   await downloadXlsx(wb, safe(`${today()} Lignes non importées ${fichierNom.replace(/\.xlsx$/i, '')}`));
   return true;
 }
@@ -126,7 +160,7 @@ export async function telechargerRecap(lot){
     ['Synchronisation Brevo', Object.entries((lot.brevo || []).reduce((m, x) => (m[x.etat] = (m[x.etat] || 0) + 1, m), {})).map(([e, n]) => `${e} : ${n}`).join(' · ') || '—'],
   ].forEach(v => ligne(r, v));
   const d = wb.addWorksheet('Détail');
-  tete(d, [['o', 'Onglet', 18], ['l', 'Ligne', 8], ['n', 'Nom', 30], ['s', 'Statut', 20], ['m', 'Motif', 40], ['c', 'Changements (avant → après)', 60], ['e', 'Écriture dans MATRICE', 30]]);
+  tete(d, [['o', 'Élément', 18], ['l', 'Ligne', 8], ['n', 'Nom', 30], ['s', 'Statut', 20], ['m', 'Motif', 40], ['c', 'Changements (avant → après)', 60], ['e', 'Écriture dans MATRICE', 30]]);
   for (const x of lot.lignes || []) ligne(d, [x.onglet, x.ligne, x.nom, STATUTS[x.statut] || x.statut, x.motif || '',
     (x.details || []).map(c => `${c.champ} : ${c.avant ? `${c.avant} → ` : ''}${c.apres} (${c.sort})`).join('\n'), x.ecriture || '']);
   d.autoFilter = {from: {row: 1, column: 1}, to: {row: 1, column: 7}};

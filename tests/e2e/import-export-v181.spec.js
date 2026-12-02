@@ -7,18 +7,19 @@ import { createRequire } from 'node:module';
 import { openApp, preparePage, expectClean } from './helpers.js';
 const ExcelJS = createRequire(import.meta.url)('../../assets/vendor/exceljs-4.4.0/exceljs.min.js');
 
-/** Classeur construit dans la page (en-têtes du modèle) puis déposé dans le champ de fichier de l'import */
-async function deposer(page, donnees, nom = 'import-fictif.xlsx'){
-  await page.evaluate(async ([d, nom]) => {
+/** Classeur au format unique (en-têtes du modèle : une ligne par structure, blocs Contact N / Salle ou festival N) déposé dans l'import */
+async function deposer(page, rangees, nom = 'import-fictif.xlsx'){
+  await page.evaluate(async ([rangees, nom]) => {
     const ExcelJS = await (await import('./js/exports.js')).loadExcel();
-    const { ONGLETS } = await import('./js/import-regles.js');
-    const wb = new ExcelJS.Workbook();
-    for (const [k, rows] of Object.entries(d)){ const def = ONGLETS[k], ws = wb.addWorksheet(def.titre);
-      ws.addRow(def.colonnes.map(c => c[1])); for (const r of rows) ws.addRow(def.colonnes.map(([c]) => r[c] ?? null)); }
+    const { entetesFeuille, FEUILLE } = await import('./js/import-regles.js');
+    const nC = Math.max(1, ...rangees.map(r => (r.c || []).length)), nL = Math.max(1, ...rangees.map(r => (r.l || []).length));
+    const cols = entetesFeuille(nC, nL), wb = new ExcelJS.Workbook(), ws = wb.addWorksheet(FEUILLE);
+    ws.addRow(cols.map(c => c.lib));
+    for (const r of rangees) ws.addRow(cols.map(c => (c.bloc ? (r[c.bloc === 'contact' ? 'c' : 'l'] || [])[c.n - 1]?.[c.cle] : r.s?.[c.cle]) ?? null));
     const f = new File([await wb.xlsx.writeBuffer()], nom, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const inp = document.querySelector('#modal [data-imp-file]'), dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files;
     inp.dispatchEvent(new Event('change', { bubbles: true }));
-  }, [donnees, nom]);
+  }, [rangees, nom]);
 }
 const ouvrirImport = async page => { await page.evaluate(async () => (await import('./js/app.js')).go('structures')); await page.locator('[data-act=importExcel]').click(); await expect(page.locator('#modal [data-imp-zone]')).toBeVisible(); };
 const bilan = page => page.locator('#modal [data-imp-zone] table').first();
@@ -32,24 +33,18 @@ const brevoSimule = page => page.evaluate(() => { window.__brevoSim = setInterva
   c.brevo_at = new Date(Date.now() + 1000).toISOString(); c.brevo_error = c.email === 'desabo@lucioles.example' ? 'Fiche désabonnée dans Brevo : changement d’adresse bloqué' : null; } }, 300); });
 const DB = (page, t) => page.evaluate(t => window.__DB[t], t);
 
-const FICHIER = {
-  structures: [
-    { ref: 'S1', name: 'Salle des Lucioles', tags: 'Salle', postal_code: '01000', city: 'Bourg-en-Bresse', department: '01', generic_email: 'contact@lucioles.example', generic_phone: '04 74 00 00 00' },
-    { ref: 'S2', name: 'Festival Vent d’Ouest', tags: 'Festival', postal_code: '29200', city: 'Brest' },
-  ],
-  contacts: [
-    { first_name: 'Léa', last_name: 'Fictive', email: 'lea@lucioles.example', phone: '06 00 00 00 01', role: 'Programmation', star: 'Oui', sref: 'S1' },
-    { first_name: 'Léa', last_name: 'Fictive', email: 'lea@lucioles.example', role: 'Direction artistique', sref: 'S2' },
-    { first_name: 'Tom', last_name: 'Régie', role: 'Régie générale', sref: 'S2' },
-    { first_name: 'Camille', last_name: 'Exemple', email: 'camille@example.com', role: 'Direction', sref: 'Salle Exemple' },
-  ],
-  lieux: [
-    { sref: 'S1', kind: 'Salle', name: 'Salle des Lucioles', capacity: '450', pricing: 'Payant' },
-    { sref: 'S2', kind: 'Festival', name: 'Vent d’Ouest', date_start: '09/07/2027', date_end: '11/07/2027' },
-  ],
-};
+// une ligne par structure, ses contacts et lieux sur la même ligne ; aucun identifiant ni référence (Salle Exemple : déjà dans la base)
+const FICHIER = [
+  { s: { name: 'Salle des Lucioles', tags: 'Salle', postal_code: '01000', city: 'Bourg-en-Bresse', department: '01', generic_email: 'contact@lucioles.example', generic_phone: '04 74 00 00 00' },
+    c: [{ first_name: 'Léa', last_name: 'Fictive', email: 'lea@lucioles.example', phone: '06 00 00 00 01', role: 'Programmation', star: 'Oui' }],
+    l: [{ kind: 'Salle', name: 'Salle des Lucioles', capacity: '450', pricing: 'Payant' }] },
+  { s: { name: 'Festival Vent d’Ouest', tags: 'Festival', postal_code: '29200', city: 'Brest' },
+    c: [{ first_name: 'Léa', last_name: 'Fictive', email: 'lea@lucioles.example', role: 'Direction artistique' }, { first_name: 'Tom', last_name: 'Régie', role: 'Régie générale' }],
+    l: [{ kind: 'Festival', name: 'Vent d’Ouest', date_start: '09/07/2027', date_end: '11/07/2027' }] },
+  { s: { name: 'Salle Exemple' }, c: [{ first_name: 'Camille', last_name: 'Exemple', email: 'camille@example.com', role: 'Direction' }] },
+];
 
-test('modèle : trois onglets, colonnes, exemples, codes postaux et téléphones en texte, consignes', async ({ page }) => {
+test('modèle : une feuille, une ligne par structure, blocs Contact N / Salle ou festival N, aucun identifiant ; exemples ; textes ; consignes', async ({ page }) => {
   const ctx = await openApp(page);
   await ouvrirImport(page);
   // nom demandé par l'application (le navigateur de test remplace tout nom accentué par « download »)
@@ -57,16 +52,20 @@ test('modèle : trois onglets, colonnes, exemples, codes postaux et téléphones
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#modal [data-imp=modele]').click()]);
   expect(await page.evaluate(() => window.__dlNoms)).toEqual(['Modèle import MATRICE (structures, contacts, salles et festivals).xlsx']);
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(readFileSync(await dl.path()));
-  expect(wb.worksheets.map(w => w.name)).toEqual(['Structures', 'Contacts', 'Salles et festivals']);   // Excel interdit « / » dans un nom d'onglet
-  const tete = ws => ws.getRow(1).values.slice(1);
-  expect(tete(wb.worksheets[0])).toEqual(['Référence (dans ce fichier)', 'Identifiant MATRICE', 'Nom *', 'Type', 'Adresse', 'Code postal', 'Ville', 'Département', 'Pays', 'Site web', 'E-mail générique', 'Téléphone générique']);
-  expect(tete(wb.worksheets[1])).toEqual(['Identifiant MATRICE', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Fonction dans la structure', 'Étoile (contact principal)', 'Structure (référence, identifiant ou nom)', 'Code postal de la structure']);
-  expect(tete(wb.worksheets[2])[0]).toBe('Structure (référence, identifiant ou nom) *');
-  const cp = wb.worksheets[0].getCell('F2');
+  expect(wb.worksheets.map(w => w.name)).toEqual(['Structures et contacts', 'Mode d’emploi']);
+  const ws = wb.worksheets[0], tete = ws.getRow(1).values.slice(1);
+  expect(tete.slice(0, 10)).toEqual(['Nom de la structure', 'Type de structure', 'Adresse', 'Code postal', 'Ville', 'Département', 'Pays', 'Site web', 'E-mail générique', 'Téléphone générique']);
+  expect(tete.slice(10, 16)).toEqual(['Contact 1 — Prénom', 'Contact 1 — Nom', 'Contact 1 — E-mail', 'Contact 1 — Téléphone', 'Contact 1 — Fonction dans la structure', 'Contact 1 — Étoile']);
+  expect(tete.filter(h => /^Contact \d/.test(h)).length).toBe(18);   // 3 blocs visibles
+  expect(tete.filter(h => /^Salle ou festival \d/.test(h)).length).toBe(22);   // 2 blocs visibles
+  expect(tete.filter(h => /identifiant|référence|réf\.|code de rattachement/i.test(h)), 'aucun identifiant ni code de rattachement').toEqual([]);
+  const cp = ws.getCell('D2');
   expect([cp.value, cp.numFmt]).toEqual(['01000', '@']);
-  expect(wb.worksheets[0].getCell('F50').numFmt, 'colonne entière en texte (lignes à remplir)').toBe('@');
-  expect(wb.worksheets[1].getRow(2).values.slice(2, 4)).toEqual(['Léa', 'Exemple']);
-  expect(String(wb.worksheets[0].getCell('C1').note?.texts?.[0]?.text ?? wb.worksheets[0].getCell('C1').note)).toContain('Obligatoire');
+  expect(ws.getCell('D50').numFmt, 'colonne entière en texte (lignes à remplir)').toBe('@');
+  expect(ws.getCell('M50').numFmt, 'e-mail du contact 1 en texte').toBe('@');
+  expect([ws.getCell('K2').value, ws.getCell('L2').value, ws.getCell('Q2').value, ws.getCell('R2').value]).toEqual(['Léa', 'Exemple', 'Tom', 'Exemple']);   // deux contacts sur la même ligne
+  expect(ws.getRow(4).values.slice(1, 11).filter(Boolean)).toEqual([]);   // exemple de contact sans structure
+  expect(String(ws.getCell('A1').note?.texts?.[0]?.text ?? ws.getCell('A1').note)).toContain('Obligatoire');
   // le modèle réimporté tel quel : lignes d'exemple ignorées, rien à écrire
   const buf = readFileSync(await dl.path());
   await page.evaluate(async b => { const f = new File([new Uint8Array(b)], 'modele.xlsx'); const inp = document.querySelector('#modal [data-imp-file]'), dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true })); }, [...buf]);
@@ -127,7 +126,7 @@ test('import mixte avec lieux, contact sur deux structures, Brevo distinct ; ré
 test('conflit en mode compléter, puis mode « Mettre à jour les champs existants » avec avant / après ; cellule vide n’efface rien', async ({ page }) => {
   const ctx = await openApp(page);
   await ouvrirImport(page);
-  const F = { structures: [{ name: 'Salle Exemple', city: 'Autreville', website: 'salle-exemple.example', postal_code: '' }] };   // retrouvée par nom + code postal (vide des deux côtés)
+  const F = [{ s: { name: 'Salle Exemple', city: 'Autreville', website: 'salle-exemple.example', postal_code: '' } }];   // retrouvée par nom + code postal (vide des deux côtés)
   await deposer(page, F);
   const zone = page.locator('#modal [data-imp-zone]');
   await expect(bilan(page)).toContainText('Conflit (valeur gardée)');
@@ -145,25 +144,32 @@ test('conflit en mode compléter, puis mode « Mettre à jour les champs existan
 test('import partiel : rejets et lignes à vérifier motivés, téléchargeables ; type nouveau accepté seulement après validation', async ({ page }) => {
   const ctx = await openApp(page);
   await ouvrirImport(page);
-  const F = {
-    structures: [{ ref: 'A', name: 'Péniche Fictive', tags: 'Péniche', postal_code: '75019' }, { ref: 'B', name: '' , city: 'Nulle part' }, { ref: 'C', name: 'Salle Valide', postal_code: '44000' }],
-    contacts: [{ first_name: 'Ana', last_name: 'Valide', email: 'ana@valide.example', sref: 'C' }, { first_name: 'Bad', last_name: 'Mail', email: 'bad@', sref: 'C' },
-      { first_name: 'Zoé', last_name: 'Ailleurs', email: 'zoe@ailleurs.example', sref: 'Structure Inconnue' }],
-  };
+  const F = [
+    { s: { name: 'Péniche Fictive', tags: 'Péniche', postal_code: '75019' } },
+    { s: { name: '', city: 'Nulle part' }, c: [{ first_name: 'Zoé', last_name: 'Ailleurs', email: 'zoe@ailleurs.example' }] },
+    { s: { name: 'Salle Valide', postal_code: '44000' }, c: [{ first_name: 'Ana', last_name: 'Valide', email: 'ana@valide.example' }, { first_name: 'Bad', last_name: 'Mail', email: 'bad@' }] },
+  ];
   await deposer(page, F);
   await brevoSimule(page);
   const zone = page.locator('#modal [data-imp-zone]');
   await expect(zone).toContainText('Types de structure nouveaux');
   await expect(zone).toContainText('Type nouveau à valider : « Péniche »');
   await expect(zone).toContainText('E-mail invalide : « bad@ »');
-  await expect(zone).toContainText('Structure introuvable : « Structure Inconnue »');
+  await expect(zone).toContainText('Structure de la ligne 3 non importée : Nom manquant');
   await expect(zone).toContainText('Nom manquant');
   // lignes non importées : téléchargées avec leur motif, aux colonnes du modèle (corrigées, elles se réimportent)
   const [dl] = await Promise.all([page.waitForEvent('download'), zone.locator('[data-imp=rejets]').click()]);
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(readFileSync(await dl.path()));
-  expect(wb.worksheets.map(w => w.name)).toEqual(['Structures', 'Contacts']);
-  expect(wb.worksheets[0].getRow(1).values.slice(1, 5)).toEqual(['Statut', 'Motif du rejet', 'Référence (dans ce fichier)', 'Identifiant MATRICE']);
-  expect(wb.worksheets[1].getColumn(2).values.filter(Boolean).slice(1).join(' | ')).toMatch(/Ligne 3 : E-mail invalide.*Ligne 4 : Structure introuvable/);
+  expect(wb.worksheets.map(w => w.name)).toEqual(['Structures et contacts']);   // même format : corrigé, il se réimporte tel quel
+  const wr = wb.worksheets[0];
+  expect(wr.getRow(1).values.slice(1, 4)).toEqual(['Statut', 'Motifs (à corriger avant de réimporter)', 'Nom de la structure']);
+  expect(wr.getColumn(3).values.slice(2)).toEqual(['Péniche Fictive', undefined, 'Salle Valide']);
+  const motifs = wr.getColumn(2).values.filter(Boolean).slice(1).join(' | ');
+  expect(motifs).toMatch(/Ligne 2 \(Péniche Fictive\) : Type nouveau/);
+  expect(motifs).toMatch(/Ligne 3 : Nom manquant/);
+  expect(motifs).toMatch(/Ligne 3 · Contact 1 \(Zoé Ailleurs\) : Structure de la ligne 3/);
+  expect(motifs).toMatch(/Ligne 4 · Contact 2 \(Bad Mail\) : E-mail invalide/);
+  expect(wr.actualRowCount, 'les trois lignes du fichier concernées, entières').toBe(4);
   // type validé explicitement : la ligne devient une création
   await zone.locator('[data-imp-type][value="Péniche"]').check({ force: true });   // la prévisualisation est recalculée (case redessinée)
   await expect(zone.locator('[data-imp-type][value="Péniche"]')).toBeChecked();

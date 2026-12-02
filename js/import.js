@@ -13,8 +13,8 @@ import { render } from './app.js';
 import { STRUCT_TAGS } from './constants.js';
 import { FORMAT_FIELD, exportTable } from './exports.js';
 import { COLONNES_PROSPECTION, fonctionsExistantes, lignesProspection } from './export-prospection.js';
-import { MODES, STATUTS, etatBrevo, lignesRejetees, planImport, typesNouveaux } from './import-regles.js';
-import { lireClasseur, telechargerModele, telechargerRecap, telechargerRejets } from './import-xlsx.js';
+import { MODES, STATUTS, etatBrevo, lignesRejetees, planImport, rangeesTransfert, typesNouveaux } from './import-regles.js';
+import { lireClasseur, telechargerModele, telechargerRecap, telechargerRejets, telechargerTransfert } from './import-xlsx.js';
 import { importAutorise, lienStructure } from './selectors.js';
 import { S, touch } from './state.js';
 import { fold } from './ui/bits.js';
@@ -33,7 +33,7 @@ const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 // ═══════════════ Import ═══════════════
 export async function importExcel(){
   if (!importAutorise()) return inform({title: 'Import réservé', text: 'L’import de masse est réservé aux personnes autorisées dans Réglages › Import de masse. Demande à une personne autorisée de t’ajouter.'});
-  const st = {nom: '', fichier: null, notes: [], plan: null, mode: 'completer', types: new Set(), etape: 'fichier', lot: null, occupe: false};
+  const st = {nom: '', fichier: null, rangees: [], notes: [], plan: null, mode: 'completer', types: new Set(), etape: 'fichier', lot: null, occupe: false};
   const zone = () => document.querySelector('#modal [data-imp-zone]');
   const bouton = () => document.querySelector('#modal .modal-foot .btn.primary');
   const replan = () => { st.plan = planImport(st.fichier, base(), {mode: st.mode, typesConnus: typesConnus(), typesAcceptes: [...st.types]}, outils); };
@@ -64,7 +64,7 @@ export async function importExcel(){
     if (t.matches('[data-imp-file]')){
       const f = t.files?.[0]; if (!f) return;
       if (!/\.xlsx$/i.test(f.name)){ toast('Choisis un fichier Excel (.xlsx) : pars du modèle à télécharger', true); t.value = ''; return; }
-      try { const r = await lireClasseur(f); st.nom = f.name; st.fichier = r.fichier; st.notes = r.notes; st.types = new Set(); st.etape = 'apercu'; replan(); affiche(); }
+      try { const r = await lireClasseur(f); st.nom = f.name; st.fichier = r.fichier; st.rangees = r.rangees; st.notes = r.notes; st.types = new Set(); st.etape = 'apercu'; replan(); affiche(); }
       catch (err){ toast(err.message || 'Fichier illisible', true); t.value = ''; }
       return;
     }
@@ -75,9 +75,9 @@ export async function importExcel(){
     const b = e.target.closest('button[data-imp]'); if (!b) return;
     e.preventDefault();
     if (b.dataset.imp === 'modele') return void telechargerModele().catch(err => toast(err.message, true));
-    if (b.dataset.imp === 'rejets'){ const ls = st.lot?.lignesRejetees || lignesRejetees(st.plan); if (!await telechargerRejets(ls, st.nom)) toast('Aucune ligne laissée de côté'); return; }
+    if (b.dataset.imp === 'rejets'){ const ls = st.lot?.lignesRejetees || lignesRejetees(st.plan); if (!await telechargerRejets(ls, st.nom, st.rangees)) toast('Aucune ligne laissée de côté'); return; }
     if (b.dataset.imp === 'recap' && st.lot) return void telechargerRecap(st.lot).catch(err => toast(err.message, true));
-    if (b.dataset.imp === 'autre'){ Object.assign(st, {nom: '', fichier: null, notes: [], plan: null, types: new Set(), etape: 'fichier', lot: null}); affiche(); chargerLots(); return; }
+    if (b.dataset.imp === 'autre'){ Object.assign(st, {nom: '', fichier: null, rangees: [], notes: [], plan: null, types: new Set(), etape: 'fichier', lot: null}); affiche(); chargerLots(); return; }
     if (b.dataset.imp === 'lot'){ const {data, error} = await sb.from('import_lots').select('*').eq('id', b.dataset.id).single();
       if (error) return toast('Récapitulatif indisponible : ' + error.message, true); return void telechargerRecap(data).catch(err => toast(err.message, true)); }
   });
@@ -86,7 +86,8 @@ export async function importExcel(){
 
 function etapeFichier(st){
   return `<div class="panel pad">
-    <p class="m0"><b>1. Fichier.</b> Pars du modèle (trois onglets : Structures, Contacts, Salles / Festivals ; consignes dans les en-têtes).
+    <p class="m0"><b>1. Fichier.</b> Pars du modèle : une ligne par structure, ses contacts (« Contact 1 », « Contact 2 »…) et ses salles ou festivals sur la même ligne ;
+      aucun identifiant ni code à saisir (consignes dans les en-têtes). Un fichier exporté « pour transfert » depuis un autre espace MATRICE s’importe tel quel.
       Rien n’est écrit avant la prévisualisation et ta confirmation.</p>
     <div class="vh-actions mt-sm"><button type="button" class="btn" data-imp="modele">Télécharger le modèle (.xlsx)</button>
       <label class="btn primary file-btn">Choisir le fichier à importer…<input type="file" class="file-input" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-imp-file></label></div>
@@ -113,7 +114,7 @@ async function chargerLots(){
 /** Tableau d'une catégorie de lignes (au plus 300 affichées ; toutes dans les fichiers téléchargeables) */
 function tableLignes(ls, avecMotif){
   const vues = ls.slice(0, 300);
-  return `<div class="tbl-wrap"><table><thead><tr><th>Onglet</th><th class="num">Ligne</th><th>Nom</th>${avecMotif ? '<th>Motif</th>' : ''}<th>Changements</th></tr></thead><tbody>
+  return `<div class="tbl-wrap"><table><thead><tr><th>Élément</th><th class="num">Ligne</th><th>Nom</th>${avecMotif ? '<th>Motif</th>' : ''}<th>Changements</th></tr></thead><tbody>
     ${vues.map(r => `<tr><td>${esc(r.onglet)}</td><td class="num">${r.ligne}</td><td>${esc(r.nom || '')}</td>${avecMotif ? `<td>${esc(r.motif || '')}</td>` : ''}
       <td>${(r.details || []).map(d => `<div class="small">${esc(d.champ)} : ${d.avant !== '' && d.avant != null ? `<s class="muted">${esc(String(d.avant))}</s> → ` : ''}${esc(String(d.apres))} <span class="muted">(${esc(d.sort)})</span></div>`).join('') || (r.motif && !avecMotif ? `<span class="muted small">${esc(r.motif)}</span>` : '')}${r.ecriture ? `<div class="small ${/^échec/.test(r.ecriture) ? 'warn-txt' : 'muted'}">${esc(r.ecriture)}</div>` : ''}</td></tr>`).join('')}
   </tbody></table>${ls.length > 300 ? `<p class="help m0">300 premières lignes affichées sur ${ls.length}.</p>` : ''}</div>`;
@@ -121,7 +122,7 @@ function tableLignes(ls, avecMotif){
 function bilanTable(lignes){
   const b = {}; for (const r of lignes){ b[r.onglet] ||= {}; b[r.onglet][r.statut] = (b[r.onglet][r.statut] || 0) + 1; }
   const cols = ORDRE_STATUTS.filter(s => lignes.some(r => r.statut === s));
-  return `<div class="tbl-wrap"><table><thead><tr><th>Onglet</th>${cols.map(s => `<th class="num">${esc(STATUTS[s])}</th>`).join('')}</tr></thead><tbody>
+  return `<div class="tbl-wrap"><table><thead><tr><th>Élément</th>${cols.map(s => `<th class="num">${esc(STATUTS[s])}</th>`).join('')}</tr></thead><tbody>
     ${ONGLETS.filter(o => b[o]).map(o => `<tr><td>${esc(o)}</td>${cols.map(s => `<td class="num">${b[o][s] || ''}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length + 1}" class="empty">Aucune ligne lue.</td></tr>`}
   </tbody></table></div>`;
 }
@@ -250,7 +251,32 @@ export async function exportProspection(){
     }});
 }
 
+// ═══════════════ Export pour transfert (format d'import) ═══════════════
+/**
+ * (02/12/2026) Transfert vers un autre espace MATRICE : la sélection, sinon toute la liste filtrée, avec TOUS les contacts et TOUTES
+ * les salles / festivals de chaque structure (autant de blocs que nécessaire), au format du modèle d'import ; contacts sans
+ * structure en option. Réimporté tel quel dans l'autre espace (« Importer (.xlsx) »), sans doublon s'il est rejoué.
+ */
+export async function exportTransfert(){
+  const liste = structuresFiltrees().rows, sel = S.selStructs.size, dansListe = new Set(liste.map(s => s.id));
+  const structures = !sel ? liste : [...liste.filter(s => S.selStructs.has(s.id)), ...S.db.structures.filter(s => S.selStructs.has(s.id) && !dansListe.has(s.id))];
+  const lies = new Set(S.db.contact_structures.map(l => l.contact_id)), sans = S.db.contacts.filter(c => !lies.has(c.id)).length;
+  await openModal({title: 'Exporter pour transfert (format d’import)', saveLabel: 'Exporter (.xlsx)', values: {sans_structure: !sel && structures.length === S.db.structures.length},
+    extraTop: `<p class="help"><b>${pluriel(structures.length, 'structure')}</b> ${sel ? 'sélectionnée(s)' : ': tous les résultats de la liste filtrée'}, avec tous leurs contacts et toutes leurs salles / festivals (autant de blocs « Contact N » que nécessaire).
+      Le fichier s’importe tel quel dans un autre espace MATRICE (« Importer (.xlsx) ») : rattachements et fonctions conservés, sans doublon s’il est réimporté.
+      Ce n’est pas l’export prospection (une ligne par contact, pour un envoi).</p>`,
+    fields: [{k: 'sans_structure', label: `Ajouter les contacts sans structure (${sans})`, type: 'checkbox', full: true}],
+    onSave: async v => {
+      if (!structures.length && !v.sans_structure){ toast('Rien à exporter : la liste filtrée est vide', true); return false; }
+      const rangees = rangeesTransfert(structures, base(), {sansStructure: !!v.sans_structure});
+      await telechargerTransfert(rangees, 'Transfert MATRICE (structures, contacts, salles et festivals)');
+      const nc = new Set(rangees.flatMap(r => r.c.map(c => c.tref))).size, nl = rangees.reduce((n, r) => n + r.l.length, 0);
+      toast(`Export prêt : ${pluriel(structures.length, 'structure')}, ${pluriel(nc, 'contact')}, ${nl} salle${nl > 1 ? 's' : ''} / festival${nl > 1 ? 's' : ''}`);
+    }});
+}
+
 export const IMPORT_ACTIONS = {
+  exportTransfert: () => exportTransfert(),
   importExcel: () => importExcel(),
   exportProspection: () => exportProspection(),
   selStruct: t => { t.checked ? S.selStructs.add(t.dataset.id) : S.selStructs.delete(t.dataset.id); render(); },
