@@ -25,8 +25,10 @@ export const EVENT_KINDS = ['Festival', 'Salle', 'Événement'];   // = js/const
 export const PRICING = ['Payant', 'Gratuit', 'Prix libre'];
 
 export const MODES = {completer: 'Compléter les champs vides', mettre_a_jour: 'Mettre à jour les champs existants'};
-export const STATUTS = {creation: 'Création', complement: 'Complément', doublon: 'Doublon (déjà à jour)', conflit: 'Conflit (valeur gardée)',
+export const STATUTS = {creation: 'Création', complement: 'Complément', doublon: 'Déjà à jour', conflit: 'Conflit (valeur gardée)',
   mise_a_jour: 'Mise à jour', a_verifier: 'À vérifier', rejet: 'Rejetée'};
+/** Éléments du bilan (02/12) : un contact est compté UNE fois (sa fiche), ses rattachements à part */
+export const ELEMENTS = ['Structures', 'Contacts (fiches)', 'Rattachements', 'Salles / Festivals'];
 
 // ─────────────── Normalisation ───────────────
 const INVISIBLES = /[​-‏‪-‮⁠﻿]/g;
@@ -75,6 +77,7 @@ export function planImport(fichier, base, options, outils){
   const mode = options.mode === 'mettre_a_jour' ? 'mettre_a_jour' : 'completer';
   const nk = s => norm(txt(s) || '').replace(/\s+/g, ' ').trim();
   const typesConnus = new Set((options.typesConnus || []).map(nk)), typesAcceptes = new Set((options.typesAcceptes || []).map(nk));
+  const libAdmin = new Map((options.admin || []).map(([k, l]) => [k, l]));
   const lignes = [], ops = [];
   const R = (onglet, l, statut, nom, motif = '', details = []) => { const r = {onglet, ligne: l.ligne, statut, nom, motif, details, brut: l}; lignes.push(r); return r; };
 
@@ -105,6 +108,11 @@ export function planImport(fichier, base, options, outils){
   const notePar = (name, o) => { const k = nk(name); if (!k) return; if (!parNomFichier.has(k)) parNomFichier.set(k, []); parNomFichier.get(k).push(o); };
   const cleFichier = new Map();   // nom+CP → ligne déjà vue (doublon interne)
   const refCount = new Map(); for (const l of fichier.structures || []){ const r = txt(l.ref)?.toLowerCase(); if (r) refCount.set(r, (refCount.get(r) || 0) + 1); }
+  // (02/12) transfert : réf. de la structure d'origine (colonne technique masquée) ; plusieurs réf. pour un même nom + CP =
+  // structures DISTINCTES de l'espace d'origine (jamais fusionnées), chacune avec ses contacts et lieux
+  const strefsDe = new Map(); for (const l of fichier.structures || []){ const r = txt(l.stref); if (!r || !txt(l.name)) continue;
+    const k = nk(l.name) + '|' + (cpKey(l.postal_code, txt(l.country)) || ''); if (!strefsDe.has(k)) strefsDe.set(k, new Set()); strefsDe.get(k).add(r.toLowerCase()); }
+  const stByRef = new Map(); for (const s of base.structures){ const r = txt(s.transfert_ref)?.toLowerCase(); if (r){ if (!stByRef.has(r)) stByRef.set(r, []); stByRef.get(r).push(s); } }
   let nNew = 0;
   for (const l of fichier.structures || []){
     const ref = txt(l.ref)?.toLowerCase(), name = txt(l.name), pays = txt(l.country);
@@ -115,6 +123,11 @@ export function planImport(fichier, base, options, outils){
     const gmail = txt(l.generic_email);
     if (gmail && !mailOk(gmail)){ bloque('rejet', `E-mail générique invalide : « ${gmail} »`); continue; }
     const tags = (txt(l.tags) || '').split(/[;,]/).map(txt).filter(Boolean);
+    const stref = txt(l.stref)?.toLowerCase() || null;
+    const cap1 = numOf(l.capacity_1, true), cap2 = numOf(l.capacity_2, true), lat = numOf(l.lat), lng = numOf(l.lng);
+    const illisible = [[cap1, 'Jauge 1', l.capacity_1], [cap2, 'Jauge 2', l.capacity_2], [lat, 'Latitude', l.lat], [lng, 'Longitude', l.lng]].find(([v]) => v === undefined);
+    if (illisible){ bloque('rejet', `${illisible[1]} illisible : « ${txt(illisible[2])} »`); continue; }
+    const admin = Object.fromEntries(Object.entries(l).filter(([k, v]) => k.startsWith('adm_') && txt(v)).map(([k, v]) => [k.slice(4), txt(v instanceof Date ? v.toISOString().slice(0, 10) : v)]));
     const nouveaux = tags.filter(t => !typesConnus.has(nk(t)) && !typesAcceptes.has(nk(t)));
     if (nouveaux.length){ bloque('a_verifier', `Type nouveau à valider : ${nouveaux.map(t => `« ${t} »`).join(', ')}`); continue; }
     const cp = cpKey(l.postal_code, pays);
@@ -127,37 +140,56 @@ export function planImport(fichier, base, options, outils){
       if (cleFichier.has('id:' + id)){ bloque('a_verifier', `Même identifiant MATRICE que la ligne ${cleFichier.get('id:' + id)} du fichier`); continue; }
       cleFichier.set('id:' + id, l.ligne);
       st = stById.get(id);
+    } else if (stref && stByRef.has(stref)){
+      // déjà transférée : retrouvée par sa réf. (rejeu sans doublon, même entre structures identiques)
+      const parRef = stByRef.get(stref);
+      if (parRef.length > 1){ bloque('a_verifier', `Réf. transfert portée par ${parRef.length} structures dans MATRICE`); continue; }
+      st = parRef[0];
     } else {
       const meme = stByName.get(nk(name)) || [];
       const cands = meme.filter(s => (cpKey(s.postal_code, s.country) || '') === (cp || ''));
+      const kf0 = nk(name) + '|' + (cp || ''), soeurs = stref ? strefsDe.get(kf0)?.size || 0 : 0;
+      if (stref && cands.length && (soeurs > 1 || cands.some(c => txt(c.transfert_ref) && txt(c.transfert_ref).toLowerCase() !== stref))){
+        bloque('a_verifier', soeurs > 1 ? `Rapprochement ambigu : ${soeurs} structures « ${name} »${cp ? ` ${cp}` : ''} distinctes dans le fichier, ${cands.length} déjà dans MATRICE`
+          : `Rapprochement ambigu : la structure « ${name} » de MATRICE vient d’une autre structure transférée`); continue; }
       if (cands.length > 1){ bloque('a_verifier', `Correspondances multiples dans MATRICE (${cands.length} structures « ${name} »${cp ? ` ${cp}` : ''})`); continue; }
       if (!cands.length && meme.some(s => !cpKey(s.postal_code, s.country) || !cp)){
         bloque('a_verifier', `Homonymie : « ${name} » existe dans MATRICE ${cp ? 'sans code postal' : 'avec un code postal'} — ajoute l’identifiant MATRICE ou le code postal`); continue; }
       st = cands[0] || null;
-      const kf = nk(name) + '|' + (cp || '');
+      const kf = nk(name) + '|' + (cp || '') + (stref ? '|' + stref : '');   // réf. différentes = structures distinctes
       if (cleFichier.has(kf)){ bloque('a_verifier', `Même nom et même code postal que la ligne ${cleFichier.get(kf)} du fichier`); continue; }
       cleFichier.set(kf, l.ligne);
     }
     const dep = txt(l.department), depCode = dep && /^(\d{2,3}|2a|2b)$/i.test(dep) ? dep.toUpperCase() : null;
     const valeurs = {name, address: txt(l.address), postal_code: cp, city: txt(l.city), country: pays,
-      department_code: depCode, department_name: dep && !depCode ? dep : null, website: txt(l.website), generic_email: mailKey(gmail), generic_phone: txt(l.generic_phone)};
+      department_code: depCode, department_name: dep && !depCode ? dep : null, website: txt(l.website), generic_email: mailKey(gmail), generic_phone: txt(l.generic_phone),
+      // (02/12) colonnes du transfert (absentes du modèle vierge) : notes, jauges, tarification, région, coordonnées
+      notes: txt(l.notes), capacity_1: cap1, capacity_2: cap2, pricing: txt(l.pricing), region: txt(l.region), lat, lng};
     if (!st){
-      const cle = 'S' + (++nNew), row = {...Object.fromEntries(Object.entries(valeurs).filter(([, v]) => v != null)), tags, country: pays || 'France'};
+      const cle = 'S' + (++nNew), row = {...Object.fromEntries(Object.entries(valeurs).filter(([, v]) => v != null)), tags, country: pays || 'France',
+        ...(Object.keys(admin).length ? {admin} : {}), ...(stref ? {transfert_ref: stref} : {})};
       ops.push({table: 'structures', op: 'insert', cle, valeurs: row, src: [['Structures', l.ligne]]});
-      const r = R('Structures', l, 'creation', name, '', Object.entries(row).filter(([k]) => k !== 'name').map(([k, v]) => ({champ: k, avant: '', apres: Array.isArray(v) ? v.join(' ; ') : v, sort: 'ajouté'})));
+      const r = R('Structures', l, 'creation', name, '', Object.entries(row).filter(([k]) => !['name', 'transfert_ref', 'admin'].includes(k)).map(([k, v]) => ({champ: k, avant: '', apres: Array.isArray(v) ? v.join(' ; ') : v, sort: 'ajouté'}))
+        .concat(Object.entries(row.admin || {}).map(([k, v]) => ({champ: 'Administratif — ' + (libAdmin.get(k) || k), avant: '', apres: v, sort: 'ajouté'}))));
       r.cle = cle; if (ref) refs.set(ref, {cible: {cle}, ligne: l.ligne, nom: name});
       notePar(name, {cible: {cle}, nom: name, cp, ligne: l.ligne});
       continue;
     }
     const patch = {}, details = [], sorts = [];
     const L = {name: 'Nom', address: 'Adresse', postal_code: 'Code postal', city: 'Ville', country: 'Pays', department_code: 'Département', department_name: 'Département',
-      website: 'Site web', generic_email: 'E-mail générique', generic_phone: 'Téléphone générique'};
+      website: 'Site web', generic_email: 'E-mail générique', generic_phone: 'Téléphone générique', notes: 'Notes', capacity_1: 'Jauge 1', capacity_2: 'Jauge 2',
+      pricing: 'Tarification', region: 'Région', lat: 'Latitude', lng: 'Longitude'};
     for (const [k, v] of Object.entries(valeurs)){
       if (k === 'name' && !id) continue;   // retrouvée par son nom : rien à comparer
       const eq = k === 'postal_code' ? (a, b) => cpKey(a, st.country) === cpKey(b, pays) : k === 'generic_email' ? (a, b) => mailKey(a) === mailKey(b)
-        : k === 'generic_phone' ? (a, b) => telKey(a) === telKey(b) : (a, b) => nk(a) === nk(b);
+        : k === 'generic_phone' ? (a, b) => telKey(a) === telKey(b) : ['capacity_1', 'capacity_2', 'lat', 'lng'].includes(k) ? (a, b) => Number(a) === Number(b) : (a, b) => nk(a) === nk(b);
       sorts.push(champ(patch, details, k, L[k], st[k], v, eq));
     }
+    // informations administratives (transfert) : complétées clé par clé, comme les autres champs
+    if (Object.keys(admin).length){ const a = {...(st.admin || {})}; let change = false;
+      for (const [k, v] of Object.entries(admin)){ const p = {}; sorts.push(champ(p, details, k, 'Administratif — ' + (libAdmin.get(k) || k), st.admin?.[k], v, (x, y) => nk(x) === nk(y)));
+        if (p[k] !== undefined){ a[k] = p[k]; change = true; } }
+      if (change) patch.admin = a; }
     const ajout = tags.filter(t => !(st.tags || []).some(x => nk(x) === nk(t)));
     if (ajout.length){ patch.tags = [...(st.tags || []), ...ajout]; details.push({champ: 'Type', avant: (st.tags || []).join(' ; '), apres: patch.tags.join(' ; '), sort: 'ajouté'}); sorts.push('ajout'); }
     const statut = statutDe(sorts, false);
@@ -189,13 +221,16 @@ export function planImport(fichier, base, options, outils){
   const cibleCle = c => c ? (c.id ? 'id:' + c.id : 'cle:' + c.cle) : null;
 
   // ══ 2. Contacts (plusieurs lignes = une seule fiche, un rattachement par ligne) ══
+  // bilan (02/12) : fiche comptée une fois par personne ; un rattachement par ligne qui vise une structure
+  const compteur = {fiches: {}, liens: {}}, F = st => { compteur.fiches[st] = (compteur.fiches[st] || 0) + 1; }, LK = st => { compteur.liens[st] = (compteur.liens[st] || 0) + 1; };
   const groupes = new Map();
   for (const l of fichier.contacts || []){
     const prenom = txt(l.first_name), nom = txt(l.last_name), mail = txt(l.email);
     const nomAff = [prenom, nom].filter(Boolean).join(' ');
-    if (!nomAff && !txt(l.id)){ R('Contacts', l, 'rejet', mail || '(sans nom)', 'Prénom ou nom manquant'); continue; }
-    if (mail && !mailOk(mail)){ R('Contacts', l, 'rejet', nomAff, `E-mail invalide : « ${mail} »`); continue; }
-    if (txt(l.email_2) && !mailOk(txt(l.email_2))){ R('Contacts', l, 'rejet', nomAff, `E-mail 2 invalide : « ${txt(l.email_2)} »`); continue; }
+    const rejet = motif => { R('Contacts', l, 'rejet', nomAff || mail || '(sans nom)', motif); F('rejet'); if (txt(l.sref)) LK('rejet'); };
+    if (!nomAff && !txt(l.id)){ rejet('Prénom ou nom manquant'); continue; }
+    if (mail && !mailOk(mail)){ rejet(`E-mail invalide : « ${mail} »`); continue; }
+    if (txt(l.email_2) && !mailOk(txt(l.email_2))){ rejet(`E-mail 2 invalide : « ${txt(l.email_2)} »`); continue; }
     // (02/12) réf. transfert (colonne technique écrite par l'export de transfert) : une personne de l'espace d'origine = un groupe,
     // même sans e-mail ou avec une adresse partagée par plusieurs personnes ; jamais lue comme un identifiant de cet espace
     const k = txt(l.id) ? 'id:' + (idOf(l.id) || txt(l.id)) : txt(l.tref) ? 't:' + txt(l.tref).toLowerCase() : mail ? 'm:' + mailKey(mail) : 'n:' + nk(nomAff);
@@ -206,7 +241,7 @@ export function planImport(fichier, base, options, outils){
   let nNewC = 0;
   for (const [k, rows] of groupes){
     const premier = rows[0], ref = rows.find(r => r.nomAff) || premier;
-    const bloqueTout = (statut, motif) => rows.forEach(r => R('Contacts', r.l, statut, r.nomAff || r.mail || '', motif));
+    const bloqueTout = (statut, motif) => { rows.forEach(r => { R('Contacts', r.l, statut, r.nomAff || r.mail || '', motif); if (txt(r.l.sref)) LK(statut); }); F(statut); };
     // structures visées, ligne par ligne
     const visees = rows.map(r => ({...r, ...structureVisee(r.l.sref, r.l.scp)}));
     const valides = visees.filter(v => !v.motif);
@@ -257,8 +292,8 @@ export function planImport(fichier, base, options, outils){
     } else {
       // sans e-mail ni identifiant : un nom et au moins un rattachement
       if (!valides.some(v => v.cible)){
-        rows.forEach((r, i) => R('Contacts', r.l, visees[i].motif ? 'a_verifier' : 'rejet', r.nomAff, visees[i].motif || 'Contact sans e-mail ni identifiant : un nom et une structure sont obligatoires'));
-        continue; }
+        rows.forEach((r, i) => { const st = visees[i].motif ? 'a_verifier' : 'rejet'; R('Contacts', r.l, st, r.nomAff, visees[i].motif || 'Contact sans e-mail ni identifiant : un nom et une structure sont obligatoires'); if (txt(r.l.sref)) LK(st); });
+        F(visees.some(v => v.motif) ? 'a_verifier' : 'rejet'); continue; }
       // même nom qu'un contact du fichier qui a un e-mail ou un identifiant (relecture B1) : jamais deux fiches pour une personne
       const autre = [...groupes].find(([k2, rs]) => k2 !== k && !k2.startsWith('n:') && rs.some(r => nk(r.nomAff) === nk(ref.nomAff)));
       if (autre){ bloqueTout('a_verifier', `Même nom que la ligne ${autre[1].find(r => nk(r.nomAff) === nk(ref.nomAff)).l.ligne} du fichier (avec ${autre[0].startsWith('id:') ? 'identifiant' : autre[0].startsWith('m:') ? 'e-mail' : 'sa réf. transfert'}) : répète son e-mail sur cette ligne`); continue; }
@@ -278,7 +313,7 @@ export function planImport(fichier, base, options, outils){
     const mail = rows.map(r => r.mail).find(Boolean) || null;
     let cleC = null, details = [], sorts = [], cree = false;
     if (!ct){
-      if (!valides.length && visees.length){ visees.forEach(v => R('Contacts', v.l, 'a_verifier', v.nomAff, v.motif)); continue; }
+      if (!valides.length && visees.length){ visees.forEach(v => { R('Contacts', v.l, 'a_verifier', v.nomAff, v.motif); if (txt(v.l.sref)) LK('a_verifier'); }); F('a_verifier'); continue; }
       cleC = 'C' + (++nNewC); cree = true;
       const valeurs = {first_name: prenom, last_name: nom, display_name: [prenom, nom].filter(Boolean).join(' '), email: mail, phone: tel,
         email_2: mail2 && mail2 !== mail ? mail2 : null, phone_2: tel2, roles: [...(etoile ? ['★'] : []), ...fonctions]};
@@ -307,32 +342,34 @@ export function planImport(fichier, base, options, outils){
       if (Object.keys(patch).length) ops.push({table: 'contacts', op: 'update', id: ct.id, patch, src: valides.map(v => ['Contacts', v.l.ligne])});
     }
     const cibleContact = ct ? {id: ct.id} : {cle: cleC};
+    F(cree ? 'creation' : statutDe(sorts, false));
     // rattachements : une ligne = une structure (fonction propre à chacune)
     const vus = new Map();
     visees.forEach((v, i) => {
       const nomL = ct ? ct.display_name : v.nomAff;
-      if (v.motif){ R('Contacts', v.l, 'a_verifier', nomL, v.motif); return; }
-      const d = i === 0 ? [...details] : [], s = i === 0 ? [...sorts] : [];
+      if (v.motif){ R('Contacts', v.l, 'a_verifier', nomL, v.motif); LK('a_verifier'); return; }
+      const d = i === 0 ? [...details] : [], s = i === 0 ? [...sorts] : [], ls = [];
       const role = txt(v.l.role);
       if (v.cible){
         const kc = cibleCle(v.cible);
         if (vus.has(kc)){
           const autre = vus.get(kc);
-          if (role && autre.role && nk(role) !== nk(autre.role)){ R('Contacts', v.l, 'a_verifier', nomL, `Même structure que la ligne ${autre.ligne} avec une autre fonction`); return; }
+          if (role && autre.role && nk(role) !== nk(autre.role)){ R('Contacts', v.l, 'a_verifier', nomL, `Même structure que la ligne ${autre.ligne} avec une autre fonction`); LK('a_verifier'); return; }
           R('Contacts', v.l, 'doublon', nomL, `Même rattachement que la ligne ${autre.ligne}`); return;
         }
         vus.set(kc, {ligne: v.l.ligne, role});
         const lien = ct && v.cible.id ? liens.get(ct.id + '|' + v.cible.id) : null;
         if (!lien){
           ops.push({table: 'contact_structures', op: 'insert', contact: cibleContact, structure: v.cible, valeurs: role ? {role} : {}, src: [['Contacts', v.l.ligne]]});
-          d.push({champ: 'Rattachement', avant: '', apres: v.nom + (role ? ` (${role})` : ''), sort: 'ajouté'}); s.push('ajout');
+          d.push({champ: 'Rattachement', avant: '', apres: v.nom + (role ? ` (${role})` : ''), sort: 'ajouté'}); s.push('ajout'); ls.push('nouveau');
         } else if (role){
           const actuel = lien.role || (ct.roles || []).filter(r => r !== '★').join(', ');
           if (!lien.role && nk(actuel) === nk(role)) { /* même fonction que celle du contact : rien */ }
-          else { const p = {}; const r = champ(p, d, 'role', `Fonction (${v.nom})`, lien.role, role, (a, b) => nk(a) === nk(b)); s.push(r);
+          else { const p = {}; const r = champ(p, d, 'role', `Fonction (${v.nom})`, lien.role, role, (a, b) => nk(a) === nk(b)); s.push(r); ls.push(r);
             if (p.role) ops.push({table: 'contact_structures', op: 'update', contact: cibleContact, structure: v.cible, patch: {role: p.role}, src: [['Contacts', v.l.ligne]]}); }
         }
       }
+      if (v.cible) LK(ls.includes('nouveau') ? 'creation' : statutDe(ls, false));
       // contact créé : chaque ligne crée la fiche (1re) ou un nouveau rattachement ; contact existant : selon ce qui change
       const r = R('Contacts', v.l, cree ? 'creation' : statutDe(s, false), nomL, '', d);
       r.contact = cibleContact;
@@ -377,7 +414,9 @@ export function planImport(fichier, base, options, outils){
   }
 
   const bilan = {};
-  for (const r of lignes){ bilan[r.onglet] ||= {}; bilan[r.onglet][r.statut] = (bilan[r.onglet][r.statut] || 0) + 1; }
+  for (const r of lignes) if (r.onglet !== 'Contacts'){ bilan[r.onglet] ||= {}; bilan[r.onglet][r.statut] = (bilan[r.onglet][r.statut] || 0) + 1; }
+  if (Object.keys(compteur.fiches).length) bilan['Contacts (fiches)'] = compteur.fiches;
+  if (Object.keys(compteur.liens).length) bilan.Rattachements = compteur.liens;
   return {lignes, ops, bilan, mode};
 }
 
@@ -413,6 +452,13 @@ export const COLS_STRUCTURE = [
   ['department', 'Département', 'Numéro (ex. 23) ou nom.'], ['country', 'Pays', 'Vide = France.'], ['website', 'Site web', ''],
   ['generic_email', 'E-mail générique', 'Adresse générale de la structure (contact@…).'], ['generic_phone', 'Téléphone générique', 'Écrit comme du texte.'],
 ];
+// colonnes de structure du transfert seulement (absentes du modèle vierge, lues si présentes) ; informations administratives :
+// une colonne « Administratif — … » par champ de la fiche (liste ADMIN_FIELDS de js/constants.js, passée par l'appelant)
+export const COLS_STRUCTURE_TRANSFERT = [['notes', 'Notes de la structure', ''], ['capacity_1', 'Jauge 1', 'Nombre entier.'], ['capacity_2', 'Jauge 2', 'Nombre entier.'],
+  ['pricing', 'Tarification', ''], ['region', 'Région', ''], ['lat', 'Latitude', 'Coordonnées sur la carte.'], ['lng', 'Longitude', 'Coordonnées sur la carte.']];
+export const ADMIN_PREFIXE = 'Administratif — ';
+export const STREF = ['stref', 'Réf. transfert de la structure (ne pas modifier)', 'Colonne écrite par MATRICE (export de transfert) : distingue deux structures identiques de l’espace d’origine. À ne pas remplir ni modifier.'];
+const colsStructure = (technique, admin = []) => [...COLS_STRUCTURE, ...(technique ? [...COLS_STRUCTURE_TRANSFERT, ...admin.map(([k, l]) => ['adm_' + k, ADMIN_PREFIXE + l, ''])] : [])];
 export const BLOCS = {
   contact: {titre: 'Contact', champs: [
     ['first_name', 'Prénom', ''], ['last_name', 'Nom', 'Prénom ou nom obligatoire.'],
@@ -430,11 +476,13 @@ export const BLOCS = {
     ['pricing', 'Payant ou gratuit', 'Payant, Gratuit ou Prix libre.'], ['price_avg', 'Prix moyen du billet (€)', 'Nombre.'], ['notes', 'Notes', '']]},
 };
 export const VISIBLES = {contact: 3, lieu: 2};   // blocs du modèle vierge (on peut en ajouter, ou répéter la structure sur une autre ligne)
-export const TEXTE_FEUILLE = new Set(['postal_code', 'generic_phone', 'generic_email', 'department', 'phone', 'email', 'phone_2', 'email_2', 'tref']);
+export const TEXTE_FEUILLE = new Set(['postal_code', 'generic_phone', 'generic_email', 'department', 'phone', 'email', 'phone_2', 'email_2', 'tref', 'stref', 'notes', 'region', 'pricing']);
+export const estTexte = cle => TEXTE_FEUILLE.has(cle) || cle.startsWith('adm_');   // informations administratives : toujours du texte (SIRET…)
 
 /** En-têtes de la feuille, dans l'ordre : [{cle, lib, aide, bloc, n, tech}] */
-export function entetesFeuille(nC = VISIBLES.contact, nL = VISIBLES.lieu, technique = false){
-  const out = COLS_STRUCTURE.map(([cle, lib, aide]) => ({cle, lib, aide}));
+export function entetesFeuille(nC = VISIBLES.contact, nL = VISIBLES.lieu, technique = false, admin = []){
+  const out = colsStructure(technique, admin).map(([cle, lib, aide]) => ({cle, lib, aide}));
+  if (technique) out.push({cle: STREF[0], lib: STREF[1], aide: STREF[2], tech: true});
   for (const [b, nb] of [['contact', nC], ['lieu', nL]]) for (let n = 1; n <= nb; n++){
     for (const [cle, lib, aide] of [...BLOCS[b].champs, ...(technique ? BLOCS[b].transfert || [] : [])]) out.push({cle, lib: `${BLOCS[b].titre} ${n} — ${lib}`, aide, bloc: b, n});
     if (technique && BLOCS[b].tech) out.push({cle: BLOCS[b].tech[0], lib: `${BLOCS[b].titre} ${n} — ${BLOCS[b].tech[1]}`, aide: BLOCS[b].tech[2], bloc: b, n, tech: true});
@@ -442,9 +490,9 @@ export function entetesFeuille(nC = VISIBLES.contact, nL = VISIBLES.lieu, techni
   return out;
 }
 /** En-têtes lus (1re ligne) → {cle, bloc?, n?} par colonne, null = colonne non reconnue ; majuscules, accents, « * », tirets ignorés */
-export function colonnesFeuille(entetes, norm){
+export function colonnesFeuille(entetes, norm, admin = []){
   const n = s => norm(String(s ?? '').replace(/\*/g, '')).replace(/[^a-z0-9€]+/g, ' ').trim();
-  const st = new Map(COLS_STRUCTURE.map(([c, lib]) => [n(lib), c]));
+  const st = new Map([...colsStructure(true, admin), STREF].map(([c, lib]) => [n(lib), c]));
   return entetes.map(h => { const k = n(h); if (!k) return null;
     if (st.has(k)) return {cle: st.get(k)};
     for (const [b, def] of Object.entries(BLOCS)){
@@ -454,7 +502,7 @@ export function colonnesFeuille(entetes, norm){
     }
     return null; });
 }
-const plein = o => Object.entries(o || {}).some(([k, v]) => k !== 'tref' && v != null && String(v instanceof Date ? 'd' : v).trim() !== '');
+const plein = o => Object.entries(o || {}).some(([k, v]) => k !== 'tref' && k !== 'stref' && v != null && String(v instanceof Date ? 'd' : v).trim() !== '');
 
 /** Lignes d'exemple du modèle (fictives) : reconnues et IGNORÉES si elles sont laissées dans le fichier */
 export const EXEMPLES_FEUILLE = [
@@ -486,7 +534,8 @@ export function fichierDeFeuille(rangees, norm){
   for (const r of rangees){
     let ref = null;
     if (plein(r.s)){
-      const emp = COLS_STRUCTURE.map(([c]) => c === 'postal_code' ? cpKey(r.s[c], r.s.country) ?? '' : nk(r.s[c])).join('|');
+      // transfert : la réf. d'origine décide (deux structures identiques restent deux) ; sinon, mêmes champs = même structure
+      const emp = txt(r.s.stref) ? 'ref:' + txt(r.s.stref).toLowerCase() : COLS_STRUCTURE.map(([c]) => c === 'postal_code' ? cpKey(r.s[c], r.s.country) ?? '' : nk(r.s[c])).join('|');
       if (vues.has(emp)) ref = vues.get(emp);
       else { ref = 'L' + r.ligne; vues.set(emp, ref); fichier.structures.push({...r.s, ligne: r.ligne, rangee: r.ligne, ref}); }
     }
@@ -501,7 +550,7 @@ export function fichierDeFeuille(rangees, norm){
  * puis par nom) et TOUS ses lieux ; puis, si demandé, une rangée par contact sans structure. Réf. transfert = identifiant du
  * contact dans l'espace d'origine (relie une même personne sans e-mail sur plusieurs lignes ; jamais lu comme identifiant ailleurs).
  */
-export function rangeesTransfert(structures, base, {sansStructure = false} = {}){
+export function rangeesTransfert(structures, base, {sansStructure = false, admin = []} = {}){
   const ctById = new Map(base.contacts.map(c => [c.id, c]));
   const liensDe = new Map(); for (const l of base.contact_structures){ if (!liensDe.has(l.structure_id)) liensDe.set(l.structure_id, []); liensDe.get(l.structure_id).push(l); }
   const evDe = new Map(); for (const e of base.structure_events){ if (!evDe.has(e.structure_id)) evDe.set(e.structure_id, []); evDe.get(e.structure_id).push(e); }
@@ -514,7 +563,10 @@ export function rangeesTransfert(structures, base, {sansStructure = false} = {})
   const rangees = structures.map(s => ({
     s: {name: s.name, tags: (s.tags || []).join(' ; ') || null, address: s.address ?? null, postal_code: s.postal_code ?? null, city: s.city ?? null,
       department: s.department_code || s.department_name || null, country: s.country ?? null, website: s.website ?? null,
-      generic_email: s.generic_email ?? null, generic_phone: s.generic_phone ?? null},
+      generic_email: s.generic_email ?? null, generic_phone: s.generic_phone ?? null,
+      notes: s.notes ?? null, capacity_1: s.capacity_1 ?? null, capacity_2: s.capacity_2 ?? null, pricing: s.pricing ?? null, region: s.region ?? null, lat: s.lat ?? null, lng: s.lng ?? null,
+      ...Object.fromEntries(admin.map(([k]) => ['adm_' + k, s.admin?.[k] ?? null])),
+      stref: s.id},
     c: (liensDe.get(s.id) || []).map(l => ({l, c: ctById.get(l.contact_id)})).filter(x => x.c)
       .sort((a, b) => ((b.c.roles || []).includes('★') - (a.c.roles || []).includes('★')) || nomC(a.c).localeCompare(nomC(b.c), 'fr'))
       .map(x => contact(x.c, x.l)),

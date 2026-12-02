@@ -113,7 +113,7 @@ test('import mixte avec lieux, contact sur deux structures, Brevo distinct ; ré
   await zone.locator('[data-imp=autre]').click();
   const n0 = await page.evaluate(() => window.__calls.filter(c => c.op !== 'select' && c.table !== 'client_errors' && c.table !== 'import_lots').length);
   await deposer(page, FICHIER);
-  await expect(bilan(page)).toContainText('Doublon');
+  await expect(bilan(page)).toContainText('Déjà à jour');
   await expect(bilan(page)).not.toContainText('Création');
   await expect(page.locator('#modal .modal-foot .btn.primary')).toHaveText('Rien à importer');
   await expect(page.locator('#modal .modal-foot .btn.primary')).toBeDisabled();

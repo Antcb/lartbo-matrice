@@ -8,6 +8,8 @@
 --   3. Table import_lots : récapitulatif daté de chaque lot (création autorisée par Anthony le 01/12/2026, application en production
 --      seulement avec son feu vert). Lecture : l'équipe ; création et suivi : personnes autorisées, pour leurs propres lots ; aucune
 --      suppression (historique).
+--   4. (02/12/2026) structures.transfert_ref : réf. de la structure d'origine posée par l'import d'un fichier « Exporter pour transfert »
+--      (rejeu sans doublon, même entre deux structures identiques de l'espace d'origine) ; jamais saisie à la main.
 -- AUCUNE donnée existante modifiée. Rejouable. Aucune fonction existante réécrite (objets nouveaux seulement).
 -- Après application : redéployer backup-export (table import_lots ajoutée à la sauvegarde JSON).
 begin;
@@ -37,6 +39,11 @@ do $$ begin
       for each row execute function public.structures_generique_clean();
   end if;
 end $$;
+
+-- 1 bis. Réf. de transfert d'une structure (02/12/2026)
+alter table public.structures add column if not exists transfert_ref text;
+comment on column public.structures.transfert_ref is 'Réf. de la structure dans l’espace MATRICE d’origine, posée par l’import d’un fichier de transfert (v1.81) ; jamais saisie à la main';
+create index if not exists structures_transfert_ref_idx on public.structures (lower(transfert_ref)) where transfert_ref is not null;
 
 -- 2. Personnes autorisées à l'import de masse
 insert into public.settings (key, value) values ('import_masse_emails', '["anthony@lartboristerie.com"]'::jsonb)

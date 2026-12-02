@@ -315,7 +315,11 @@ ok(R.estExempleRangee({...R.EXEMPLES_FEUILLE[1], l: [{...R.EXEMPLES_FEUILLE[1].l
     structures: [
       {id: 'sa1', name: 'Salle Alpha', tags: ['Salle', 'Scène de Musiques Actuelles'], address: '1 rue A', postal_code: '01000', city: 'Bourg', department_code: '01', country: 'France', website: 'alpha.example', generic_email: 'contact@alpha.example', generic_phone: '04 00 00 00 01'},
       {id: 'sa2', name: 'Festival Beta', tags: ['Festival'], postal_code: '29200', city: 'Brest', country: 'France'},
-      {id: 'sa3', name: 'Grosse Salle', tags: ['Salle'], postal_code: '75011', city: 'Paris', country: 'France'},
+      {id: 'sa3', name: 'Grosse Salle', tags: ['Salle'], postal_code: '75011', city: 'Paris', country: 'France', notes: 'Accès décors par la cour', capacity_1: 1200, capacity_2: 800,
+        pricing: 'Payant', region: 'Île-de-France', lat: 48.8566, lng: 2.3789, admin: {legal_name: 'SAS Grosse Salle', siret: '01234567800011', vat: 'FR12012345678', vat_subject: 'Oui', signatory: 'A. Signataire'}},
+      // deux structures DISTINCTES aux champs identiques, rattachements et informations administratives différents
+      {id: 'sa4', name: 'Salle Jumelle', tags: ['Salle'], postal_code: '69001', city: 'Lyon', country: 'France', admin: {legal_name: 'Association Jumelle Nord', vat_subject: 'Non'}},
+      {id: 'sa5', name: 'Salle Jumelle', tags: ['Salle'], postal_code: '69001', city: 'Lyon', country: 'France', admin: {legal_name: 'SARL Jumelle Sud', vat: 'FR99000000001', vat_subject: 'Oui'}},
     ],
     contacts: [
       {id: 'ca1', first_name: 'Lou', last_name: 'Deuxfois', display_name: 'Lou Deuxfois', email: 'lou@deux.example', email_2: 'lou.perso@ailleurs.example', phone: '06 00 00 00 01', phone_2: '01 00 00 00 01', roles: ['★', 'Programmation']},
@@ -324,23 +328,28 @@ ok(R.estExempleRangee({...R.EXEMPLES_FEUILLE[1], l: [{...R.EXEMPLES_FEUILLE[1].l
       {id: 'ca4', first_name: 'Paula', last_name: 'Partage', display_name: 'Paula Partage', email: 'equipe@beta.example', roles: []},
       {id: 'ca5', first_name: 'Libre', last_name: 'Seul', display_name: 'Libre Seul', email: 'libre@seul.example', roles: []},
       {id: 'ca6', first_name: 'Sans', last_name: 'Rien', display_name: 'Sans Rien', roles: []},
+      {id: 'cj1', first_name: 'Nora', last_name: 'Nord', display_name: 'Nora Nord', email: 'nora@jumelle-nord.example', roles: []},
+      {id: 'cj2', first_name: 'Sacha', last_name: 'Sud', display_name: 'Sacha Sud', roles: []},
       ...Array.from({length: 6}, (_, i) => ({id: 'cg' + i, first_name: 'Membre', last_name: 'N' + i, display_name: 'Membre N' + i, email: `m${i}@grosse.example`, roles: []})),
     ],
     contact_structures: [
       {contact_id: 'ca1', structure_id: 'sa1', role: 'Programmation'}, {contact_id: 'ca1', structure_id: 'sa2', role: 'Direction'},
       {contact_id: 'ca2', structure_id: 'sa1', role: 'Régie'}, {contact_id: 'ca2', structure_id: 'sa2', role: 'Régie générale'},
       {contact_id: 'ca3', structure_id: 'sa2', role: null}, {contact_id: 'ca4', structure_id: 'sa2', role: 'Billetterie'},
+      {contact_id: 'cj1', structure_id: 'sa4', role: 'Programmation'}, {contact_id: 'cj2', structure_id: 'sa5', role: 'Régie'}, {contact_id: 'ca1', structure_id: 'sa5', role: 'Conseil'},
       ...Array.from({length: 6}, (_, i) => ({contact_id: 'cg' + i, structure_id: 'sa3', role: 'Équipe'})),
     ],
     structure_events: [
       {id: 'ea1', structure_id: 'sa1', kind: 'Salle', name: 'Salle Alpha', capacity: 400, pricing: 'Payant', price_avg: 18},
       {id: 'ea2', structure_id: 'sa2', kind: 'Festival', name: 'Beta Fest', date_start: '2027-07-09', date_end: '2027-07-11', period: 'juillet', city: 'Brest', capacity: 5000},
       {id: 'ea3', structure_id: 'sa2', kind: 'Événement', name: 'Beta Off', notes: 'gratuit'},
+      {id: 'ej1', structure_id: 'sa4', kind: 'Salle', name: 'Grande salle', capacity: 300}, {id: 'ej2', structure_id: 'sa5', kind: 'Salle', name: 'Grande salle', capacity: 900},
       {id: 'ea4', structure_id: 'sa3', kind: 'Salle', name: 'Club 1'}, {id: 'ea5', structure_id: 'sa3', kind: 'Salle', name: 'Club 2'}, {id: 'ea6', structure_id: 'sa3', kind: 'Salle', name: 'Club 3'},
     ],
   };
-  const rangees = R.rangeesTransfert(A.structures, A, {sansStructure: true}).map((r, i) => ({...r, ligne: i + 2}));
-  eq(rangees.map(r => [r.s.name || '', r.c.length, r.l.length]), [['Salle Alpha', 2, 1], ['Festival Beta', 4, 2], ['Grosse Salle', 6, 3], ['', 1, 0], ['', 1, 0]],
+  const ADMIN = eval(/export const ADMIN_FIELDS = (\[[\s\S]*?\]);/.exec(k)[1]);
+  const rangees = R.rangeesTransfert(A.structures, A, {sansStructure: true, admin: ADMIN}).map((r, i) => ({...r, ligne: i + 2}));
+  eq(rangees.map(r => [r.s.name || '', r.c.length, r.l.length]), [['Salle Alpha', 2, 1], ['Festival Beta', 4, 2], ['Grosse Salle', 6, 3], ['Salle Jumelle', 1, 1], ['Salle Jumelle', 2, 1], ['', 1, 0], ['', 1, 0]],
     'transfert : une ligne par structure avec TOUS ses contacts (6 > 3 blocs du modèle) et lieux (3 > 2), puis les contacts sans structure');
   eq(rangees[0].c[0].star, 'Oui', 'transfert : contact étoilé en premier, étoile gardée');
   const B = {structures: [], contacts: [], contact_structures: [], structure_events: []};
@@ -349,7 +358,8 @@ ok(R.estExempleRangee({...R.EXEMPLES_FEUILLE[1], l: [{...R.EXEMPLES_FEUILLE[1].l
   appliquer(B, pT);
   // contenu comparable : sans identifiants techniques
   const vue = b => { const sN = new Map(b.structures.map(x => [x.id, x.name])), cN = new Map(b.contacts.map(x => [x.id, x.display_name]));
-    return {structures: b.structures.map(x => [x.name, (x.tags || []).join(';'), x.address || '', x.postal_code || '', x.city || '', x.department_code || '', x.website || '', x.generic_email || '', x.generic_phone || '']).sort(),
+    return {structures: b.structures.map(x => [x.name, (x.tags || []).join(';'), x.address || '', x.postal_code || '', x.city || '', x.department_code || '', x.website || '', x.generic_email || '', x.generic_phone || '',
+      x.notes || '', x.capacity_1 ?? '', x.capacity_2 ?? '', x.pricing || '', x.region || '', x.lat ?? '', x.lng ?? '', JSON.stringify(Object.entries(x.admin || {}).sort())]).sort(),
       contacts: b.contacts.map(x => [x.display_name, x.email || '', x.email_2 || '', x.phone || '', x.phone_2 || '', [...(x.roles || [])].sort().join(';')]).sort(),
       liens: b.contact_structures.map(l => [cN.get(l.contact_id), sN.get(l.structure_id), l.role || '']).sort(),
       lieux: b.structure_events.map(e => [sN.get(e.structure_id), e.kind, e.name, String(e.date_start || '').slice(0, 10), String(e.date_end || '').slice(0, 10), e.period || '', e.city || '', e.capacity ?? '', e.pricing || '', e.price_avg ?? '', e.notes || '']).sort()}; };
@@ -359,7 +369,22 @@ ok(R.estExempleRangee({...R.EXEMPLES_FEUILLE[1], l: [{...R.EXEMPLES_FEUILLE[1].l
   eq(vB.liens, vA.liens, 'transfert : rattachements et fonctions propres identiques (dont Lou et Max liés à deux structures, et Paul sans fonction propre)');
   eq(vB.lieux, vA.lieux, 'transfert : salles et festivals identiques');
   eq(B.contacts.filter(c => c.display_name === 'Max Sansmail').length, 1, 'transfert : contact SANS e-mail lié à deux structures → une seule fiche');
-  eq(plan(R.fichierDeFeuille(rangees, nrm), B, {typesConnus: ['Salle', 'Festival', 'Scène de Musiques Actuelles']}).ops, [], 'transfert rejoué : aucune écriture, aucun doublon');
+  // deux structures identiques : chacune ses propres contacts et lieux (rattachements par structure, comparés via les fiches)
+  const parStructure = b => b.structures.filter(x => x.name === 'Salle Jumelle').map(x => [x.admin?.legal_name, b.contact_structures.filter(l => l.structure_id === x.id).map(l => b.contacts.find(c => c.id === l.contact_id).display_name + ' (' + l.role + ')').sort(),
+    b.structure_events.filter(e => e.structure_id === x.id).map(e => e.name + ' ' + e.capacity)]).sort((a, b2) => a[0].localeCompare(b2[0]));
+  eq(parStructure(B), parStructure(A), 'deux structures identiques : jamais fusionnées, chacune avec ses contacts, ses lieux et ses informations administratives');
+  eq(parStructure(B).length, 2, 'deux structures « Salle Jumelle » dans l’espace B');
+  // bilan : fiches uniques et rattachements comptés à part
+  eq([pT.bilan['Contacts (fiches)'], pT.bilan.Rattachements], [{creation: A.contacts.length}, {creation: A.contact_structures.length}], 'bilan : contacts comptés une fois (fiches uniques), rattachements à part');
+  const rejeu = plan(R.fichierDeFeuille(rangees, nrm), B, {typesConnus: ['Salle', 'Festival', 'Scène de Musiques Actuelles']});
+  eq(rejeu.ops, [], 'transfert rejoué : aucune écriture, aucun doublon (structures identiques comprises)');
+  eq([rejeu.bilan.Structures, rejeu.bilan['Contacts (fiches)'], rejeu.bilan.Rattachements], [{doublon: A.structures.length}, {doublon: A.contacts.length}, {doublon: A.contact_structures.length}], 'rejeu : tout « Déjà à jour » (fiches et liens)');
+  // espace cible qui a DÉJÀ une « Salle Jumelle » (même nom, même CP) : rapprochement ambigu → « À vérifier » (jamais une fusion au hasard)
+  const C = {structures: [{id: 'cible-1', name: 'Salle Jumelle', postal_code: '69001', city: 'Lyon', country: 'France', tags: []}], contacts: [], contact_structures: [], structure_events: []};
+  const pC = plan(R.fichierDeFeuille(rangees, nrm), C, {typesConnus: ['Salle', 'Festival', 'Scène de Musiques Actuelles']});
+  eq(pC.lignes.filter(r => r.onglet === 'Structures' && /Jumelle/.test(r.nom)).map(r => r.statut + ' · ' + r.motif.split(' :')[0]), ['a_verifier · Rapprochement ambigu', 'a_verifier · Rapprochement ambigu'],
+    'espace cible avec une structure de même nom + CP : les deux structures identiques du fichier « À vérifier »');
+  eq(pC.ops.filter(o => o.table === 'structures').length, 3, 'les autres structures restent importées');
   // réf. transfert copiée avec un bloc puis modifiée à la main (relecture B2) : jamais deux personnes fondues en une fiche
   const rc = [{ligne: 2, s: {name: 'Copie', postal_code: '44000'}, c: [{first_name: 'Ana', last_name: 'Copie', tref: 'x1'}, {first_name: 'Bob', last_name: 'Autre', email: 'bob@copie.example', tref: 'x1'}], l: []},
     {ligne: 3, s: {name: 'Copie 2', postal_code: '44000'}, c: [{first_name: 'Cé', last_name: 'Line', email: 'ce@copie.example', tref: 'x2'}, {first_name: 'Cé', last_name: 'Line', email: 'autre@copie.example', tref: 'x2'}], l: []}];

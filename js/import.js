@@ -10,10 +10,10 @@
  */
 import { insertRow, sb } from './data.js';
 import { render } from './app.js';
-import { STRUCT_TAGS } from './constants.js';
+import { ADMIN_FIELDS, STRUCT_TAGS } from './constants.js';
 import { FORMAT_FIELD, exportTable } from './exports.js';
 import { COLONNES_PROSPECTION, fonctionsExistantes, lignesProspection } from './export-prospection.js';
-import { MODES, STATUTS, etatBrevo, lignesRejetees, planImport, rangeesTransfert, typesNouveaux } from './import-regles.js';
+import { ELEMENTS, MODES, STATUTS, etatBrevo, lignesRejetees, planImport, rangeesTransfert, typesNouveaux } from './import-regles.js';
 import { lireClasseur, telechargerModele, telechargerRecap, telechargerRejets, telechargerTransfert } from './import-xlsx.js';
 import { importAutorise, lienStructure } from './selectors.js';
 import { S, touch } from './state.js';
@@ -25,7 +25,6 @@ import { structuresFiltrees } from './views/structures.js';
 
 const outils = {mailOk, norm};
 const ORDRE_STATUTS = ['creation', 'complement', 'mise_a_jour', 'conflit', 'doublon', 'a_verifier', 'rejet'];
-const ONGLETS = ['Structures', 'Contacts', 'Salles / Festivals'];
 const typesConnus = () => [...STRUCT_TAGS, ...S.db.structures.flatMap(s => s.tags || [])];
 const base = () => ({structures: S.db.structures, contacts: S.db.contacts, contact_structures: S.db.contact_structures, structure_events: S.db.structure_events});
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
@@ -36,7 +35,7 @@ export async function importExcel(){
   const st = {nom: '', fichier: null, rangees: [], notes: [], plan: null, mode: 'completer', types: new Set(), etape: 'fichier', lot: null, occupe: false};
   const zone = () => document.querySelector('#modal [data-imp-zone]');
   const bouton = () => document.querySelector('#modal .modal-foot .btn.primary');
-  const replan = () => { st.plan = planImport(st.fichier, base(), {mode: st.mode, typesConnus: typesConnus(), typesAcceptes: [...st.types]}, outils); };
+  const replan = () => { st.plan = planImport(st.fichier, base(), {mode: st.mode, typesConnus: typesConnus(), typesAcceptes: [...st.types], admin: ADMIN_FIELDS}, outils); };
   const affiche = () => { const z = zone(); if (!z) return; z.innerHTML = st.etape === 'fichier' ? etapeFichier(st) : st.etape === 'apercu' ? apercu(st) : st.etape === 'ecriture' ? z.innerHTML : recap(st);
     const b = bouton(); if (!b) return;
     b.textContent = st.etape === 'apercu' ? (st.plan.ops.length ? `Importer (${pluriel(st.plan.ops.length, 'écriture')})` : 'Rien à importer') : 'Prévisualiser';
@@ -52,7 +51,7 @@ export async function importExcel(){
       // la base a pu changer depuis la prévisualisation : plan recalculé, revu si différent
       const avant = JSON.stringify(st.plan.ops); replan();
       if (JSON.stringify(st.plan.ops) !== avant){ affiche(); toast('MATRICE a changé depuis la prévisualisation : vérifie le nouvel aperçu puis importe.', true); return false; }
-      const b = st.plan.bilan, compte = s => ONGLETS.reduce((n, o) => n + (b[o]?.[s] || 0), 0);
+      const b = st.plan.bilan, compte = s => ELEMENTS.reduce((n, o) => n + (b[o]?.[s] || 0), 0);
       const ecartees = compte('a_verifier') + compte('rejet');
       if (!await confirmAsk('Importer ce fichier ?', `${st.plan.ops.length} écriture(s) dans MATRICE : ${compte('creation')} ligne(s) à créer, ${compte('complement')} à compléter${st.mode === 'mettre_a_jour' ? `, ${compte('mise_a_jour')} à mettre à jour` : ''}${compte('conflit') ? `, ${compte('conflit')} avec conflit (valeurs existantes gardées)` : ''}. ${ecartees ? `${ecartees} ligne(s) à vérifier ou rejetée(s) restent hors de l’import. ` : ''}Les contacts créés ou modifiés sont ensuite synchronisés avec Brevo (désabonnements et protections inchangés).`, 'Importer')) return false;
       await executer(st, zone, bouton);
@@ -119,11 +118,11 @@ function tableLignes(ls, avecMotif){
       <td>${(r.details || []).map(d => `<div class="small">${esc(d.champ)} : ${d.avant !== '' && d.avant != null ? `<s class="muted">${esc(String(d.avant))}</s> → ` : ''}${esc(String(d.apres))} <span class="muted">(${esc(d.sort)})</span></div>`).join('') || (r.motif && !avecMotif ? `<span class="muted small">${esc(r.motif)}</span>` : '')}${r.ecriture ? `<div class="small ${/^échec/.test(r.ecriture) ? 'warn-txt' : 'muted'}">${esc(r.ecriture)}</div>` : ''}</td></tr>`).join('')}
   </tbody></table>${ls.length > 300 ? `<p class="help m0">300 premières lignes affichées sur ${ls.length}.</p>` : ''}</div>`;
 }
-function bilanTable(lignes){
-  const b = {}; for (const r of lignes){ b[r.onglet] ||= {}; b[r.onglet][r.statut] = (b[r.onglet][r.statut] || 0) + 1; }
-  const cols = ORDRE_STATUTS.filter(s => lignes.some(r => r.statut === s));
+/** Bilan (02/12) : structures, contacts comptés une fois (fiches uniques), rattachements, salles / festivals */
+function bilanTable(b = {}){
+  const cols = ORDRE_STATUTS.filter(s => ELEMENTS.some(o => b[o]?.[s]));
   return `<div class="tbl-wrap"><table><thead><tr><th>Élément</th>${cols.map(s => `<th class="num">${esc(STATUTS[s])}</th>`).join('')}</tr></thead><tbody>
-    ${ONGLETS.filter(o => b[o]).map(o => `<tr><td>${esc(o)}</td>${cols.map(s => `<td class="num">${b[o][s] || ''}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length + 1}" class="empty">Aucune ligne lue.</td></tr>`}
+    ${ELEMENTS.filter(o => b[o]).map(o => `<tr><td>${esc(o)}</td>${cols.map(s => `<td class="num">${b[o][s] || ''}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length + 1}" class="empty">Aucune ligne lue.</td></tr>`}
   </tbody></table></div>`;
 }
 function apercu(st){
@@ -136,7 +135,7 @@ function apercu(st){
     ${nouveaux.length ? `<div class="mt-sm"><p class="m0"><b>Types de structure nouveaux dans MATRICE</b> : coche ceux à accepter (après vérification) ; sinon leurs lignes restent « À vérifier ».</p>
       <div class="checks pills">${nouveaux.map(t => `<label><input type="checkbox" value="${esc(t)}" data-imp-type ${st.types.has(t) ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</div></div>` : ''}
   </div>
-  <h3 class="block-title mt">Bilan</h3>${bilanTable(p.lignes)}
+  <h3 class="block-title mt">Bilan</h3>${bilanTable(p.bilan)}
   ${rej.length ? `<div class="vh-actions mt-sm"><span class="warn-txt">${pluriel(rej.length, 'ligne')} hors de l’import (à vérifier ou rejetée${rej.length > 1 ? 's' : ''})</span>
     <button type="button" class="btn sm" data-imp="rejets">Télécharger ces lignes avec leur motif (.xlsx)</button></div>` : ''}
   ${ORDRE_STATUTS.map(s => { const ls = parStatut(s); return ls.length ? fold('imp-' + s, STATUTS[s], tableLignes(ls, ['a_verifier', 'rejet', 'doublon'].includes(s)), {count: ls.length, open: ['conflit', 'mise_a_jour', 'a_verifier', 'rejet'].includes(s)}) : ''; }).join('')}`;
@@ -222,7 +221,7 @@ function recap(st){
       ${l.lignesRejetees?.length ? `<button type="button" class="btn" data-imp="rejets">Lignes non importées (${l.lignesRejetees.length})</button>` : ''}
       <button type="button" class="btn ghost" data-imp="autre">Importer un autre fichier</button></div>
   </div>
-  <h3 class="block-title mt">Bilan</h3>${bilanTable(l.lignes)}
+  <h3 class="block-title mt">Bilan</h3>${bilanTable(l.bilan?.onglets)}
   ${(l.brevo || []).some(x => x.etat === 'échec') ? fold('imp-brevo', 'Échecs de synchronisation Brevo', `<div class="tbl-wrap"><table><thead><tr><th>Contact</th><th>E-mail</th><th>Détail</th></tr></thead><tbody>
     ${l.brevo.filter(x => x.etat === 'échec').map(x => `<tr><td>${esc(x.nom)}</td><td>${esc(x.email)}</td><td>${esc(x.erreur || '')}</td></tr>`).join('')}</tbody></table></div>`, {open: true, count: br['échec']}) : ''}
   ${l.lignes.some(x => /^échec/.test(x.ecriture)) ? fold('imp-echecs', 'Échecs d’écriture dans MATRICE', tableLignes(l.lignes.filter(x => /^échec/.test(x.ecriture)), true), {open: true}) : ''}`;
@@ -268,7 +267,7 @@ export async function exportTransfert(){
     fields: [{k: 'sans_structure', label: `Ajouter les contacts sans structure (${sans})`, type: 'checkbox', full: true}],
     onSave: async v => {
       if (!structures.length && !v.sans_structure){ toast('Rien à exporter : la liste filtrée est vide', true); return false; }
-      const rangees = rangeesTransfert(structures, base(), {sansStructure: !!v.sans_structure});
+      const rangees = rangeesTransfert(structures, base(), {sansStructure: !!v.sans_structure, admin: ADMIN_FIELDS});
       await telechargerTransfert(rangees, 'Transfert MATRICE (structures, contacts, salles et festivals)');
       const nc = new Set(rangees.flatMap(r => r.c.map(c => c.tref))).size, nl = rangees.reduce((n, r) => n + r.l.length, 0);
       toast(`Export prêt : ${pluriel(structures.length, 'structure')}, ${pluriel(nc, 'contact')}, ${nl} salle${nl > 1 ? 's' : ''} / festival${nl > 1 ? 's' : ''}`);

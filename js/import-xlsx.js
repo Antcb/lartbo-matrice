@@ -6,7 +6,8 @@
  * locale d'ExcelJS (js/exports.js loadExcel), aucune dépendance ajoutée. Règles : js/import-regles.js.
  */
 import { BRAND, TINT, downloadXlsx, loadExcel, safe } from './exports.js';
-import { BLOCS, COLS_STRUCTURE, EXEMPLES_FEUILLE, FEUILLE, STATUTS, TEXTE_FEUILLE, VISIBLES, colonnesFeuille, entetesFeuille, estExempleRangee, fichierDeFeuille, MODES } from './import-regles.js';
+import { EXEMPLES_FEUILLE, FEUILLE, STATUTS, VISIBLES, colonnesFeuille, entetesFeuille, estExempleRangee, estTexte, fichierDeFeuille, MODES } from './import-regles.js';
+import { ADMIN_FIELDS } from './constants.js';
 import { dayOf, fmtDate, fmtTime, norm, today } from './utils.js';
 
 const LARGEUR = {name: 34, address: 30, email: 30, generic_email: 28, role: 24, tags: 28, notes: 28, website: 24, first_name: 16, last_name: 18, tref: 14};
@@ -21,10 +22,10 @@ const nbBlocs = (rangees, k, min) => Math.max(min, ...rangees.map(r => (r[k] || 
  */
 function feuille(wb, rangees, {nC = VISIBLES.contact, nL = VISIBLES.lieu, technique = false, motif = false} = {}){
   nC = nbBlocs(rangees, 'c', nC); nL = nbBlocs(rangees, 'l', nL);
-  const cols = [...(motif ? [{cle: '_statut', lib: 'Statut', aide: ''}, {cle: '_motif', lib: 'Motifs (à corriger avant de réimporter)', aide: ''}] : []), ...entetesFeuille(nC, nL, technique)];
+  const cols = [...(motif ? [{cle: '_statut', lib: 'Statut', aide: ''}, {cle: '_motif', lib: 'Motifs (à corriger avant de réimporter)', aide: ''}] : []), ...entetesFeuille(nC, nL, technique, ADMIN_FIELDS)];
   const ws = wb.addWorksheet(FEUILLE, {views: [{state: 'frozen', ySplit: 1, xSplit: (motif ? 2 : 0) + 1}]});
   ws.columns = cols.map(c => ({key: c.bloc ? `${c.bloc}${c.n}_${c.cle}` : c.cle, width: c.cle === '_motif' ? 50 : LARGEUR[c.cle] || 16,
-    style: TEXTE_FEUILLE.has(c.cle) ? {numFmt: '@'} : {}, hidden: !!c.tech}));
+    style: estTexte(c.cle) ? {numFmt: '@'} : {}, hidden: !!c.tech}));
   const tete = ws.getRow(1); tete.height = 44;
   cols.forEach((c, i) => { const x = tete.getCell(i + 1); x.value = c.lib;
     x.font = police({bold: true, color: {argb: 'FFFFFFFF'}}); x.alignment = {vertical: 'middle', wrapText: true};
@@ -33,7 +34,7 @@ function feuille(wb, rangees, {nC = VISIBLES.contact, nL = VISIBLES.lieu, techni
   rangees.forEach((r, n) => { const row = ws.getRow(2 + n);
     cols.forEach((c, i) => { const x = row.getCell(i + 1);
       const v = c.cle === '_statut' ? r._statut : c.cle === '_motif' ? r._motif : c.bloc ? r[c.bloc === 'contact' ? 'c' : 'l']?.[c.n - 1]?.[c.cle] : r.s?.[c.cle];
-      x.value = v == null || v === '' ? null : v instanceof Date ? v : TEXTE_FEUILLE.has(c.cle) ? String(v) : v;
+      x.value = v == null || v === '' ? null : v instanceof Date ? v : estTexte(c.cle) ? String(v) : v;
       x.font = police(); if (n % 2) x.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: TINT}};
       if (c.cle === '_motif') x.alignment = {wrapText: true, vertical: 'top'}; }); });
   // listes de choix (1 000 lignes) ; une valeur hors liste reste possible mais est signalée par Excel
@@ -98,14 +99,14 @@ export async function lireClasseur(file){
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(await file.arrayBuffer()); } catch { throw new Error('Fichier illisible : enregistre-le au format Excel (.xlsx) puis réessaie.'); }
   const entetesDe = ws => { const h = []; ws.getRow(1).eachCell({includeEmpty: true}, (c, i) => { h[i - 1] = valeur(c.value, true); }); return h; };
-  const reconnues = ws => colonnesFeuille(entetesDe(ws), norm).filter(Boolean).length;
+  const reconnues = ws => colonnesFeuille(entetesDe(ws), norm, ADMIN_FIELDS).filter(Boolean).length;
   const ws = wb.worksheets.find(w => norm(w.name) === norm(FEUILLE) && reconnues(w)) || wb.worksheets.slice().sort((a, b) => reconnues(b) - reconnues(a))[0];
   if (!ws || !reconnues(ws)){
     const ancien = wb.worksheets.some(w => /^contacts?$/i.test(w.name.trim()));
     throw new Error(ancien ? 'Ancien modèle à trois onglets : télécharge le nouveau modèle (une ligne par structure, ses contacts sur la même ligne).'
       : 'Aucune colonne reconnue (« Nom de la structure », « Contact 1 — Prénom »…) : pars du modèle à télécharger.');
   }
-  const entetes = entetesDe(ws), cols = colonnesFeuille(entetes, norm), notes = [];
+  const entetes = entetesDe(ws), cols = colonnesFeuille(entetes, norm, ADMIN_FIELDS), notes = [];
   const inconnues = entetes.filter((h, i) => h && !cols[i] && !/^(statut|motifs?\b.*)$/i.test(String(h).trim()));
   if (inconnues.length) notes.push(`Colonne${inconnues.length > 1 ? 's' : ''} ignorée${inconnues.length > 1 ? 's' : ''} (non reconnue${inconnues.length > 1 ? 's' : ''}) : ${inconnues.map(h => `« ${h} »`).join(', ')}`);
   const vues = new Set(); cols.forEach((c, i) => { if (!c) return; const k = c.bloc ? `${c.bloc}${c.n}_${c.cle}` : c.cle; if (vues.has(k)) notes.push(`Colonne « ${entetes[i]} » en double : seule la première est lue`); vues.add(k); });
@@ -115,7 +116,7 @@ export async function lireClasseur(file){
     if (n === 1) return;
     const r = {ligne: n, s: {}, c: [], l: []}, deja = new Set();
     cols.forEach((c, i) => { if (!c) return; const k = c.bloc ? `${c.bloc}${c.n}_${c.cle}` : c.cle; if (deja.has(k)) return; deja.add(k);
-      const v = valeur(row.getCell(i + 1).value, TEXTE_FEUILLE.has(c.cle));
+      const v = valeur(row.getCell(i + 1).value, estTexte(c.cle));
       if (!c.bloc){ r.s[c.cle] = v; return; }
       const t = c.bloc === 'contact' ? r.c : r.l; (t[c.n - 1] ||= {})[c.cle] = v; });
     r.c = Array.from(r.c, x => x || {}); r.l = Array.from(r.l, x => x || {});
@@ -137,7 +138,7 @@ export async function telechargerRejets(lignes, fichierNom = '', rangees = []){
   if (!sortie.length) return false;
   const ExcelJS = await loadExcel();
   const wb = new ExcelJS.Workbook(); wb.creator = "L'ArtBoristerie Productions"; wb.created = new Date();
-  feuille(wb, sortie, {motif: true, technique: sortie.some(r => (r.c || []).some(c => c?.tref))});
+  feuille(wb, sortie, {motif: true, technique: sortie.some(r => r.s?.stref || (r.c || []).some(c => c?.tref))});
   await downloadXlsx(wb, safe(`${today()} Lignes non importées ${fichierNom.replace(/\.xlsx$/i, '')}`));
   return true;
 }

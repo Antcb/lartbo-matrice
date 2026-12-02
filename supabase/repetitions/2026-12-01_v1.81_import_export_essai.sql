@@ -80,4 +80,9 @@ select pg_temp.comme('anthony@lartboristerie.com');
 select pg_temp.ok(not import_masse_ok(), 'liste absente : plus personne n’est autorisé (fermé par défaut)');
 select pg_temp.refuse($q$insert into settings (key, value) values ('import_masse_emails', '["anthony@lartboristerie.com"]') on conflict (key) do update set value = excluded.value$q$, 'recréer la liste depuis l’application');
 reset role;
+-- (02/12) réf. de transfert des structures : colonne et index présents
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'structures' and column_name = 'transfert_ref') then raise exception 'ÉCHEC : structures.transfert_ref absente'; end if;
+  if not exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'structures_transfert_ref_idx') then raise exception 'ÉCHEC : index structures_transfert_ref_idx absent'; end if;
+end $$;
 select 'BILAN v1.81 : tous les essais sont passés' as bilan;
