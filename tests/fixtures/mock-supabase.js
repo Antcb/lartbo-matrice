@@ -87,7 +87,10 @@
         const bad = Object.keys(p.notif_off || {}).find(k => !OK.includes(k)); if (bad) return { data: null, error: { code: 'P0001', message: 'Catégorie de notifications inconnue ou impossible à désactiver : ' + bad } };
         let r = rows.find(x => x.email === email); const avant = r?.notif_off || {}, now = window.__SERVER_NOW || new Date().toISOString();
         const off = Object.fromEntries(Object.keys(p.notif_off || {}).map(k => [k, avant[k] || now]));
-        if (!r) { r = { email, created_at: now }; rows.push(r); } Object.assign(r, { notif_off: off, updated_at: now });
+        // coupure terminée (catégorie réactivée) : gardée par le serveur seul [début, fin] (valeur du client ignorée)
+        const coup = structuredClone(r?.notif_coupures || {});
+        for (const k of Object.keys(avant)) if (!(k in off)) (coup[k] ||= []).push([avant[k], now]);
+        if (!r) { r = { email, created_at: now }; rows.push(r); } Object.assign(r, { notif_off: off, notif_coupures: coup, updated_at: now });
         return { data: clone(st.single ? r : [r]), error: null }; }
       if (st.op === 'select') { let d = rows.filter(match); if (st.range) d = d.slice(st.range[0], st.range[1] + 1); return { data: clone(st.single ? d[0] : d), error: null }; }
       if (st.op === 'update') {
@@ -155,6 +158,10 @@
       payments: DB.show_payments.filter(r => r.show_id === id).length, budget_lines: DB.budget_lines.filter(r => r.show_id === id).length,
       tasks: DB.tasks.filter(r => r.show_id === id).length, closures: DB.result_closures.filter(r => r.show_id === id).length }; };
   const RPC = {
+    // (v1.82) rétablissement des relances suspendues par un message rattaché ailleurs (imitation de mail_restore_relances)
+    mail_restore_relances: ({ p_prospect }) => { let n = 0;
+      for (const t of DB.tasks) if (t.prospect_id === p_prospect && t.status === 'Cancelled' && /Suspendue automatiquement/.test(t.notes || '')) { t.status = 'To Do'; t.done_at = null; t.notes += '\nRétablie à la main.'; n++; }
+      return n; },
     // messagerie : boîte anthony@ réservée à son propriétaire (window.__MAILBOX_OWNER = false : autre membre de l'équipe)
     is_mailbox_owner: () => window.__MAILBOX_OWNER ?? true,
     is_team: () => true,

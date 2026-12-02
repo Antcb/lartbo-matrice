@@ -65,16 +65,33 @@ insert into notifications (kind, title, dedupe_key) values
   ('contrat_cosigne', 'Contrat co-signé à renvoyer — Salle Fictive', 'contrat_cosigne:x'), ('precontrat', 'Pré-contrat à compléter — Salle Fictive', 'precontrat:x'),
   ('sauvegarde', 'Sauvegarde complète : échec', 'sauvegarde:echec:1');
 
+-- 2 bis. Réactivation (décision du 02/12/2026, 17 h 48) et « Relances à vérifier » coupée par les DEUX comptes
+select pg_sleep(0.05);
+set role authenticated;
+select pg_temp.comme('anthony@lartboristerie.com');
+update user_preferences set notif_off = '{"relances_prospection": "x"}';   -- réactive « Réponses aux mails », coupe les relances
+select pg_temp.ok((select jsonb_array_length(notif_coupures -> 'reponses_mails') = 1 and notif_coupures #>> '{reponses_mails,0,0}' = (select v from depuis)
+  and not (notif_off ? 'reponses_mails') and notif_off ? 'relances_prospection' from user_preferences), 'réactivation : coupure terminée gardée par le serveur [début, fin]');
+update user_preferences set notif_coupures = '{}', notif_off = notif_off;
+select pg_temp.ok((select jsonb_array_length(notif_coupures -> 'reponses_mails') = 1 from user_preferences), 'coupures envoyées par le client : ignorées');
+select pg_temp.comme('production@lartboristerie.com');
+update user_preferences set notif_off = notif_off || '{"relances_prospection": "x"}';
+reset role;
+select pg_sleep(0.05);
+insert into notifications (kind, title, dedupe_key) values
+  ('suivi', 'Réponse reçue — Après réactivation', 'mail-reponse:apres'),
+  ('suivi', 'Relances à vérifier — Salle Fictive', 'mail-relances:00000000-0000-0000-0000-0000000000d1:00000000-0000-0000-0000-0000000000b1');
+
 -- 3. Ce que chaque compte lit (nouvelle session = rechargement / autre appareil) : notifications communes + SES préférences
 set role authenticated;
 create temp table lu (compte text, prefs jsonb, notifs jsonb);
 grant all on lu to authenticated;
 select pg_temp.comme('anthony@lartboristerie.com');
-insert into lu select 'anthony', (select notif_off from user_preferences), (select jsonb_agg(jsonb_build_object('kind', kind, 'dedupe_key', dedupe_key, 'title', title, 'created_at', created_at)) from notifications);
+insert into lu select 'anthony', (select jsonb_build_object('off', notif_off, 'coupures', notif_coupures) from user_preferences), (select jsonb_agg(jsonb_build_object('kind', kind, 'dedupe_key', dedupe_key, 'title', title, 'created_at', created_at)) from notifications);
 select pg_temp.comme('production@lartboristerie.com');
-insert into lu select 'production', (select notif_off from user_preferences), (select jsonb_agg(jsonb_build_object('kind', kind, 'dedupe_key', dedupe_key, 'title', title, 'created_at', created_at)) from notifications);
+insert into lu select 'production', (select jsonb_build_object('off', notif_off, 'coupures', notif_coupures) from user_preferences), (select jsonb_agg(jsonb_build_object('kind', kind, 'dedupe_key', dedupe_key, 'title', title, 'created_at', created_at)) from notifications);
 reset role;
-select pg_temp.ok((select count(*) = 2 and bool_and(jsonb_array_length(notifs) = 7) from lu), 'chaque compte lit les 7 notifications communes');
+select pg_temp.ok((select count(*) = 2 and bool_and(jsonb_array_length(notifs) = 9) from lu), 'chaque compte lit les 9 notifications communes');
 \o :sortie
 select jsonb_object_agg(compte, jsonb_build_object('prefs', prefs, 'notifs', notifs)) from lu;
 \o

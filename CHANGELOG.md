@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.82.1 — 02/12/2026
+- Notifications personnalisables : réactiver une catégorie ne ramène pas ce qui est arrivé pendant la coupure (coupures gardées par le serveur) ; Suivi › Relances à vérifier, consultables et rétablissables par toute l'équipe même si la notification est coupée
+
+
 ## 1.82.0 — 02/12/2026
 - Notifications personnalisables : Mes préférences › Notifications, chaque compte active ou désactive ses catégories (contrats à confirmer, à envoyer, à signer, réponses aux mails, relances de prospection, échéances financières, rappels de production, formulaires reçus) ; réglage gardé sur le serveur ; alertes de sauvegarde et de facture sur date archivée toujours reçues ; récapitulatif quotidien par mail filtré par compte
 

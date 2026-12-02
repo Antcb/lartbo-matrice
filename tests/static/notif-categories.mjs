@@ -60,6 +60,24 @@ ok(!C.estMasquee({ kind: 'date_archivee_facture', created_at: apres }, { alertes
 ok(!C.estMasquee(rep(apres), { reponses_mails: 'pas une date' }), 'instant illisible : ignoré (reçue)');
 ok(!C.estMasquee(rep(apres), ['reponses_mails']), 'préférence d’une autre forme : ignorée (reçue)');
 
+// ── 3 bis. réactivation (décision du 02/12/2026, 17 h 48) : ce qui est arrivé PENDANT la coupure reste masqué ──
+const D1 = '2026-12-02T10:00:00.000Z', F1 = '2026-12-02T11:00:00.000Z';
+const coupA = { reponses_mails: [[D1, F1]] };
+const at = t => ({ kind: 'suivi', dedupe_key: 'mail-reponse:x', created_at: t });
+ok(!C.estMasquee(at('2026-12-02T09:59:00.000Z'), {}, coupA), 'avant la coupure : reçue');
+ok(C.estMasquee(at('2026-12-02T10:30:00.000Z'), {}, coupA), 'pendant la coupure : toujours masquée après réactivation');
+ok(C.estMasquee(at(D1), {}, coupA), 'à l’instant même de la coupure : masquée');
+ok(!C.estMasquee(at(F1), {}, coupA), 'à l’instant de la réactivation : reçue');
+ok(!C.estMasquee(at('2026-12-02T11:30:00.000Z'), {}, coupA), 'après la réactivation : reçue');
+ok(C.estMasquee(at('2026-12-02T12:30:00.000Z'), { reponses_mails: '2026-12-02T12:00:00.000Z' }, coupA), 'nouvelle coupure en cours : masquée');
+ok(!C.estMasquee({ kind: 'precontrat', created_at: '2026-12-02T10:30:00.000Z' }, {}, coupA), 'coupure d’une autre catégorie : sans effet');
+ok(!C.estMasquee({ kind: 'sauvegarde', created_at: '2026-12-02T10:30:00.000Z' }, {}, { alertes: [[D1, F1]], sauvegarde: [[D1, F1]] }), 'coupure forgée d’une alerte : ignorée');
+ok(!C.estMasquee(at('2026-12-02T10:30:00.000Z'), {}, { reponses_mails: [['x', 'y']] }), 'coupure illisible : ignorée');
+ok(!C.estMasquee(at('2026-12-02T10:30:00.000Z'), {}, { reponses_mails: 'pas une liste' }), 'coupures d’une autre forme : ignorées');
+for (const t of ['2026-12-02T09:59:00.000Z', '2026-12-02T10:30:00.000Z', F1, '2026-12-02T12:30:00.000Z'])
+  eq(vm.runInContext(`notifMasquee_(${JSON.stringify(at(t))}, ${JSON.stringify({ reponses_mails: '2026-12-02T12:00:00.000Z' })}, ${JSON.stringify(coupA)})`, ctx),
+    C.estMasquee(at(t), { reponses_mails: '2026-12-02T12:00:00.000Z' }, coupA), `Code.gs = JS (coupures) à ${t}`);
+
 // ── 4. récapitulatif quotidien par compte (vrai Code.gs) ──
 const A = 'anthony@lartboristerie.com', P = 'production@lartboristerie.com';
 const NOTIFS = [
@@ -102,5 +120,20 @@ const r4 = recap(new Error('Supabase 404 : {"code":"PGRST205","message":"Could n
 eq([r4.A, r4.P, r4.nb], [NOTIFS.map(x => x.id), NOTIFS.map(x => x.id), 2], 'table absente (migration pas appliquée) : tout envoyé aux deux comptes');
 const r5 = recap([{ email: A, notif_off: Object.fromEntries(C.DESACTIVABLES.map(k => [k, avant])) }, { email: P, notif_off: Object.fromEntries(C.DESACTIVABLES.map(k => [k, avant])) }]);
 eq([r5.A, r5.P], [['n5'], ['n5']], 'tout désactivé : l’alerte indispensable part quand même aux deux comptes');
+
+// réactivation : récapitulatif du matin = seulement avant et après la coupure ; « Relances à vérifier » coupée par les deux comptes : silencieuse
+const NOTIFS2 = [
+  { id: 'r-avant', kind: 'suivi', dedupe_key: 'mail-reponse:a', title: 'Réponse reçue — Avant', created_at: '2026-12-02T09:59:00.000Z' },
+  { id: 'r-pendant', kind: 'suivi', dedupe_key: 'mail-reponse:b', title: 'Réponse reçue — Pendant', created_at: '2026-12-02T10:30:00.000Z' },
+  { id: 'r-apres', kind: 'suivi', dedupe_key: 'mail-reponse:c', title: 'Réponse reçue — Après', created_at: '2026-12-02T11:30:00.000Z' },
+  { id: 'rel', kind: 'suivi', dedupe_key: 'mail-relances:m9:pr-9', title: 'Relances à vérifier — Salle Fictive', created_at: '2026-12-02T11:30:00.000Z' }];
+NOTIFS.splice(0, NOTIFS.length, ...NOTIFS2);
+const r6 = recap([{ email: A, notif_off: { relances_prospection: D1 }, notif_coupures: { reponses_mails: [[D1, F1]] } },
+  { email: P, notif_off: { relances_prospection: D1 }, notif_coupures: {} }]);
+eq(r6.A, ['r-avant', 'r-apres'], 'Anthony : avant et après la coupure reçues, « pendant » ne revient pas ; relances à vérifier silencieuses');
+eq(r6.P, ['r-avant', 'r-pendant', 'r-apres'], 'Production : toutes les réponses (pas de coupure), relances à vérifier silencieuses');
+const r7 = recap([{ email: A, notif_off: { relances_prospection: D1 } }, { email: P, notif_off: { relances_prospection: D1 } }]);
+ok(!r7.A.includes('rel') && !r7.P.includes('rel'), 'deux comptes : aucun mail ne contient « Relances à vérifier »');
+eq(r7.marque, 'notifications?id=in.(r-avant,r-pendant,r-apres,rel)', 'notification de relance marquée envoyée quand même (pas de rattrapage plus tard)');
 
 console.log(`Notifications personnalisables (v1.82) : ${n}/${n} cas vérifiés.`);
