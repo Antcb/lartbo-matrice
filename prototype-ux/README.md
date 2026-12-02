@@ -1,4 +1,4 @@
-# MATRICE — prototype UX/UI V13 « Booking, Suivi et Répertoire »
+# MATRICE — prototype UX/UI V13.1 « Booking, Suivi et Répertoire »
 
 Branche `ux/refonte-uxui`, créée depuis `main` au commit `ee1f806` (v1.68.3, 26/11/2026). `main` inchangée depuis.
 Référentiel graphique sur cette branche : **cahier des charges UX/UI v1.0** (arbitrage A2). `DESIGN_SYSTEM.md` reste celui de `main`.
@@ -21,6 +21,11 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Aucune connexion : ni Supabase, ni Google, ni Pennylane, ni Brevo. Aucun appel réseau.
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
+
+## V13.1 (02/12/2026) — Répertoire : ajustements ciblés (non publiée)
+- Projets à 901 px : agenda et colonne « En cours / Derniers échanges » côte à côte.
+- Structures : le lieu et sa relation forment un seul en-tête (nom en grand, ville, relation en chapeau), contact principal en haut à droite ; aucun bloc ni couleur ajouté.
+- Contacts : largeur de fiche bornée sur grand écran pour garder « Retirer » près de la structure. Captures : `captures/v13-1-repertoire/`.
 
 ## V13 (02/12/2026) — Répertoire : trois compositions, une famille (non publiée)
 - Projets « l'affiche » : liste en line-up (nom en grand, 3 prochaines dates comme des billets) ; fiche avec bandeau de scène (nom, prochaine date en grand), agenda « À l'affiche » lu comme un programme, derniers échanges et en cours en colonne.

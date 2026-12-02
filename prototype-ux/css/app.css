@@ -2827,3 +2827,39 @@ input.input[type=date]::-webkit-datetime-edit{padding:0}
 @media (max-width:760px){ .page-structures .stc-card-a{font-size:calc(1.35rem * var(--ts))} }
 .page-structures .stc-card h3{font-size:calc(1.45rem * var(--ts))}.page-structures .stc-card h3 .stc-card-a{font-size:inherit}
 @media (max-width:760px){ .page-structures .stc-card h3{font-size:calc(1.35rem * var(--ts))} }
+
+/* ═════════ V13.1 — ajustements ciblés ═════════ */
+/* Projets à 901 px : l'agenda et la colonne « En cours / Derniers échanges » côte à côte, sans rien repousser hors de vue */
+@media (min-width:761px) and (max-width:1100px){
+  .page-projets .pj-over{grid-template-columns:minmax(0,1fr) minmax(14rem,17rem);gap:16px 28px}
+  .pj-prog button{grid-template-columns:4.6rem minmax(0,1fr);row-gap:2px}
+  .pj-prog .pj-pd b{font-size:calc(1.7rem * var(--ts))}
+  .pj-ps{grid-column:2;text-align:left}
+}
+/* Structures : le lieu et sa relation forment un seul bloc d'en-tête — nom, ville, puis la relation comme chapeau */
+.page-structures .stc-hero.rep-folio{grid-template-areas:"id pc";align-items:start;padding:6px 2px 22px;border-bottom:1px solid var(--hair-strong)}
+.page-structures .stc-hero-id{padding-bottom:0}
+.page-structures .stc-hero-t{display:grid;gap:6px}
+.page-structures .stc-hero h1{font-size:calc(clamp(2.5rem, 3.8vw, 3.4rem) * var(--ts));letter-spacing:-.035em;line-height:1}
+.page-structures .stc-loc{font-size:calc(1.25rem * var(--ts));font-family:var(--font-display);letter-spacing:-.01em}
+.page-structures .stc-loc .ico{display:none}
+.page-structures .stc-hero .stc-rel{grid-area:auto;display:block;margin:6px 0 2px;padding:0;border:0;max-width:44rem;font-size:calc(1rem * var(--ts));line-height:1.55;color:var(--c-ink-2)}
+.page-structures .stc-hero .stc-rel li{display:inline}
+.page-structures .stc-hero .stc-rel li+li::before{content:"·";margin:0 8px}
+.page-structures .stc-hero .stc-addr{margin-top:2px}
+.page-structures .stc-hero .stc-hero-a{margin-top:6px}
+.page-structures .stc-pcard{align-self:start;margin:8px 0 0}
+@media (max-width:1100px){
+  .page-structures .stc-hero.rep-folio{grid-template-areas:"id" "pc"}
+  .page-structures .stc-pcard{margin-top:16px;max-width:30rem}
+}
+@media (max-width:760px){
+  .page-structures .stc-hero h1{font-size:calc(1.9rem * var(--ts))}
+  .page-structures .stc-loc{font-size:calc(1.05rem * var(--ts))}
+  .page-structures .stc-hero .stc-rel{font-size:var(--fs-list)}
+  .page-structures .stc-hero .stc-rel li{display:block}
+  .page-structures .stc-hero .stc-rel li+li::before{content:none}
+  .page-structures .stc-pcard{max-width:none}
+}
+@media (min-width:761px){ .page-structures .stc-hero .stc-rel li{display:inline-block} }
+.page-contacts .ct-card.ct-v13{max-width:70rem}

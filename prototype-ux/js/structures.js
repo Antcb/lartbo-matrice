@@ -203,12 +203,13 @@
       <div class="stc-hero-id">${mono(s, true)}<div class="stc-hero-t"><p class="stc-kind">${esc(s.tags.join(' · ') || 'Type non renseigné')}${isInactive(s) ? ' · <span class="stc-offt">inactive</span>' : ''}</p>
         <h1>${esc(s.name)}</h1>
         <p class="stc-loc">${icon('map-pin', 'sm')}<span><b>${esc(s.city || 'Ville non renseignée')}</b>${placeLine(s) ? ` · ${esc(placeLine(s))}` : ''}</span></p>
+        <ul class="stc-rel" aria-label="Relation avec ${esc(s.name)}">${relItems.map(x => `<li>${x}</li>`).join('')}</ul>
         <p class="stc-addr">${site}<span class="chip">Données fictives</span></p>
         <div class="stc-hero-a">${acts}</div></div></div>
       <aside class="stc-pcard" aria-labelledby="stc-pc-h"><p class="stc-pc-l" id="stc-pc-h">${pc && (pc.roles || []).includes('★') ? 'Contact principal' : 'Contact'}</p>${pc ? `<p class="stc-pc-n"><b>${esc(pc.display_name)}</b>${(pc.roles || []).includes('★') ? ' <span class="star" aria-label="contact principal">★</span>' : ''}</p>
         <p class="stc-pc-r">${esc(role || 'Fonction non renseignée')}</p><p class="stc-pc-x">${contactLinks(pc)}</p>${(pc.roles || []).includes('★') ? '' : '<p class="hint">Aucun contact marqué ★ (principal) : premier contact rattaché.</p>'}${cs.length > 1 ? `<p class="hint">+ ${cs.length - 1} autre${cs.length > 2 ? 's' : ''} contact${cs.length > 2 ? 's' : ''} : ${esc(cs.filter(c => c !== pc).map(c => c.display_name).join(', '))}</p>` : ''}`
         : '<p class="muted">Aucun contact lié. Rattache-le dans l’accueil de la fiche.</p>'}</aside>
-      <ul class="stc-rel" aria-label="Relation avec ${esc(s.name)}">${relItems.map(x => `<li>${x}</li>`).join('')}</ul></header>`;
+</header>`;
     return `<div class="sv-top"><button class="btn ghost sm" type="button" data-act="stcBack">${icon('arrow-left', 'sm')}Structures</button></div>
       ${ident}${inactiveNote}${tabs}<div class="stc-body">${body}</div>`;
   }
