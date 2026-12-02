@@ -62,7 +62,7 @@
     return `<li><article class="pj-card ${p.active ? '' : 'is-off'}"><div class="pj-id"><h3><button class="pj-card-a" type="button" data-act="pjOpen" data-id="${p.id}" aria-label="${esc(`${p.name}. Ouvrir le projet`)}">${esc(p.name)}</button></h3>
         <p class="pj-sub">${esc(modeLabel(p))}${p.active ? '' : ' · inactif'}</p>
         <dl class="pj-stats"><div><dd>${conf}</dd><dt>confirmée${conf > 1 ? 's' : ''} ${y}</dt></div><div><dd>${enc}</dd><dt>en cours</dt></div><div><dd>${open}</dd><dt>tâche${open > 1 ? 's' : ''}</dt></div></dl></div>
-      ${next.length ? `<ol class="pj-tix" aria-label="Prochaines dates">${next.map(s => `<li><span class="pj-pd"><b>${esc(String(Number(s.date.slice(8, 10))))}</b><span>${esc(monthOf(s.date))}</span></span><span class="pj-tv">${esc(s.venue)}</span><span class="pj-tc">${esc(s.city || '')}</span></li>`).join('')}</ol>` : '<p class="pj-none">Aucune date à venir</p>'}</article></li>`;
+      ${next.length ? `<ol class="pj-tix" aria-label="Prochaines dates">${next.map(s => `<li><span class="pj-pd"><b>${esc(String(Number(s.date.slice(8, 10))))}</b><span>${esc(monthOf(s.date))}</span></span><span class="pj-tv">${esc(s.venue)}${s.city ? `<span class="pj-tcity"> · ${esc(s.city)}</span>` : ''}</span><span class="pj-tc">${esc(s.city || '')}</span></li>`).join('')}</ol>` : '<p class="pj-none">Aucune date à venir</p>'}</article></li>`;
   }
   function listPage(){
     const { pageHead, D, icon, device } = X(), t = { ...D.MODULES.flatMap(m => m.tabs.map(x => ({ ...x, module: m }))).find(x => x.id === 'projets') };

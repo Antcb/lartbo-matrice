@@ -2863,3 +2863,205 @@ input.input[type=date]::-webkit-datetime-edit{padding:0}
 }
 @media (min-width:761px){ .page-structures .stc-hero .stc-rel li{display:inline-block} }
 .page-contacts .ct-card.ct-v13{max-width:70rem}
+
+/* ═════════ V13.2 — Projets : la colonne « En cours / Derniers échanges » ne se resserre plus ═════════
+   La mise en page dépend de la largeur réellement disponible (barre latérale ouverte ou réduite), pas de la fenêtre :
+   sous 1000 px de contenu, « En cours » et « Derniers échanges » passent au-dessus de l'agenda, sur toute la largeur, en deux colonnes. */
+.page-projets .pj-body{container-type:inline-size;container-name:pjbody}
+.pj-aside .stc-ps-h{flex-wrap:wrap;row-gap:2px}
+.pj-aside,.pj-aside *{overflow-wrap:break-word}
+@container pjbody (max-width: 1000px){
+  .page-projets .pj-over{grid-template-columns:minmax(0,1fr);gap:8px}
+  .page-projets .pj-aside{order:-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+  .page-projets .pj-aside>.pj-sec,.page-projets .pj-aside>.pj-sec:first-child{border-top:2px solid var(--c-ink);padding:14px 0 16px}
+  .pj-prog button{grid-template-columns:6.5rem minmax(0,1fr) auto;row-gap:6px}
+  .pj-prog .pj-pd b{font-size:calc(2rem * var(--ts))}
+  .pj-ps{grid-column:auto;text-align:right}
+}
+@container pjbody (max-width: 620px){
+  .page-projets .pj-aside{grid-template-columns:minmax(0,1fr)}
+  .page-projets .pj-aside>.pj-sec+.pj-sec{border-top:1px solid var(--hair-strong)}
+  .pj-prog button{grid-template-columns:4.2rem minmax(0,1fr);row-gap:2px}
+  .pj-prog .pj-pd b{font-size:calc(1.6rem * var(--ts))}
+  .pj-ps{grid-column:2;text-align:left}
+}
+
+/* ═════════════════ V14 — Répertoire « calme » : proportions mesurées, une en-tête claire, un corps groupé ═════════════════
+   Règles : titres de fiche ≈ 26 px, titres de section 16 px, chiffres de date ≈ 20 px ; une en-tête par fiche (surface claire,
+   pas de bandeau sombre), le contenu regroupé dans une ou deux surfaces à filets ; mises en page pilotées par la largeur
+   réellement disponible (conteneur « page »), donc identiques barre latérale ouverte ou réduite ; aucune couleur ajoutée. */
+.page-projets,.page-structures,.page-contacts{--rp-r:14px;--rp-pad:20px;--rp-h1:calc(1.65rem * var(--ts));--rp-h2:calc(1rem * var(--ts))}
+.rp-surface,.page-projets .pj-stage,.page-projets .pj-over,.page-projets .pj-wings,.page-structures .stc-hero.rep-folio,.page-structures .stc-home,.page-contacts .ct-idcard,.page-contacts .ct-v13 .ct-cols{background:var(--c-surface);border:1px solid var(--hair);border-radius:var(--rp-r);box-shadow:none}
+/* titres de section communs */
+.page-projets .pj-h,.page-structures .stc-ps-h h2,.page-structures .stc-hist h2,.page-contacts .ct-h{font-family:var(--font-display);font-size:var(--rp-h2);font-weight:650;letter-spacing:-.005em;color:var(--c-ink)}
+
+/* ── PROJETS · en-tête ── */
+.page-projets .pj-stage{grid-template-columns:minmax(0,1fr) minmax(13rem,17rem);gap:14px 24px;padding:18px var(--rp-pad);color:var(--c-ink);border-radius:var(--rp-r)}
+.page-projets .pj-stage-t{gap:6px;align-content:start}
+.page-projets .pj-stage h1{font-size:var(--rp-h1);font-weight:650;letter-spacing:-.02em;line-height:1.15;color:var(--c-ink)}
+.page-projets .pj-stage.is-off h1{color:var(--c-ink-2)}
+.page-projets .pj-stage .pj-meta{order:-1;color:var(--c-ink-2);font-size:var(--fs-list)}
+.page-projets .pj-stage .chip{background:var(--hair);color:var(--c-ink-2)}
+.page-projets .pj-stage .pj-drive{margin:0;gap:4px 16px}
+.page-projets .pj-stage .pj-drive a,.page-projets .pj-stage .pj-drive .linkbtn{color:var(--accent-ink);text-decoration:underline;text-decoration-color:currentColor;text-decoration-thickness:1px;text-underline-offset:3px}
+.page-projets .pj-stage .pj-drive .ico{color:var(--c-ink-2)}
+.page-projets .pj-stage .pj-acts{margin-top:6px}
+.page-projets .pj-stage .btn{background:revert-layer;color:revert-layer;box-shadow:revert-layer}
+.page-projets .pj-stage .btn:not(.primary):not(.ghost){background:var(--c-surface);color:var(--c-ink);box-shadow:inset 0 0 0 1px var(--hair-strong)}
+.page-projets .pj-stage .btn.primary{background:var(--accent);color:var(--on-accent, #fff);box-shadow:none}
+.page-projets .pj-stage .btn.ghost{background:none;color:var(--c-ink);box-shadow:none}
+.page-projets .pj-stage .btn:hover{filter:none}
+.page-projets .pj-stage :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.page-projets .pj-feat{align-content:start;gap:3px;padding:2px 0 0 20px;border-left:1px solid var(--hair);color:var(--c-ink)}
+.page-projets .pj-feat-l{font-size:var(--fs-small);letter-spacing:0;text-transform:none;font-weight:600;color:var(--c-ink-2)}
+.page-projets .pj-feat-d{gap:6px;align-items:baseline}
+.page-projets .pj-feat-d b{font-family:var(--font-display);font-size:calc(1.15rem * var(--ts));letter-spacing:-.01em;line-height:1.2;color:var(--c-ink)}
+.page-projets .pj-feat-d span{font-size:calc(1.15rem * var(--ts));font-family:var(--font-display);font-weight:650;color:var(--c-ink)}
+.page-projets .pj-feat-v{font-family:var(--font-ui);font-size:calc(.9375rem * var(--ts));font-weight:600}
+.page-projets .pj-feat-c{color:var(--c-ink-2);font-size:var(--fs-list)}
+/* ── PROJETS · corps de l'aperçu : une surface, agenda + colonne « En cours / Derniers échanges » ── */
+.page-projets .pj-tabs{margin-top:14px}
+.page-projets .pj-over{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:0;padding:0}
+.page-projets .pj-main{padding:16px var(--rp-pad) 8px}
+.page-projets .pj-aside{padding:16px var(--rp-pad) 8px;border-left:1px solid var(--hair)}
+.page-projets .pj-agenda,.page-projets .pj-aside>.pj-sec,.page-projets .pj-aside>.pj-sec:first-child{border-top:0;padding:0 0 14px}
+.page-projets .pj-aside>.pj-sec+.pj-sec{border-top:1px solid var(--hair);padding-top:14px}
+.page-projets .pj-prog{margin:2px 0 0}
+.page-projets .pj-prog button{grid-template-columns:4.6rem minmax(0,1fr) auto;gap:2px 14px;padding:10px 0}
+.page-projets .pj-prog .pj-pd b{font-size:calc(1.25rem * var(--ts));letter-spacing:-.02em}
+.page-projets .pj-pd span{font-size:var(--fs-small)}
+.page-projets .pj-pv b{font-family:var(--font-ui);font-size:calc(.9375rem * var(--ts));font-weight:600;letter-spacing:0}
+.page-projets .pj-ps{font-size:var(--fs-list)}
+.page-projets .pj-encours{font-size:var(--fs-list)}
+.page-projets .pj-lastlogs li{padding:8px 0}
+.page-projets .pj-wings{grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin-top:0;padding:0}
+.page-projets .pj-wings>.pj-sec{padding:16px var(--rp-pad);border-top:0;border-left:0}
+.page-projets .pj-wings>.pj-sec:nth-child(2){border-left:1px solid var(--hair)}
+.page-projets .pj-wings>.pj-sec:last-child{grid-column:1 / -1;border-top:1px solid var(--hair);border-left:0}
+.page-projets .pj-body{display:grid;gap:14px}
+.page-projets .pj-body>.pj-over+.pj-wings{margin-top:0}
+/* contenu plus étroit (barre ouverte en fenêtre réduite, 901 px…) : « En cours / Derniers échanges » au-dessus, sur deux colonnes */
+@container page (max-width: 900px){
+  .page-projets .pj-stage{grid-template-columns:minmax(0,1fr)}
+  .page-projets .pj-feat{padding:12px 0 0;border-left:0;border-top:1px solid var(--hair)}
+  .page-projets .pj-over{grid-template-columns:minmax(0,1fr)}
+  .page-projets .pj-aside{order:-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;border-left:0;border-bottom:1px solid var(--hair)}
+  .page-projets .pj-aside>.pj-sec+.pj-sec{border-top:0;padding-top:0}
+  .page-projets .pj-wings{grid-template-columns:minmax(0,1fr)}
+  .page-projets .pj-wings>.pj-sec:nth-child(2){border-left:0;border-top:1px solid var(--hair)}
+}
+@container page (max-width: 560px){
+  .page-projets .pj-stage{padding:14px 16px}
+  .page-projets .pj-aside{grid-template-columns:minmax(0,1fr);padding:14px 16px 4px}
+  .page-projets .pj-aside>.pj-sec+.pj-sec{border-top:1px solid var(--hair);padding-top:12px}
+  .page-projets .pj-main,.page-projets .pj-wings>.pj-sec{padding:14px 16px}
+  .page-projets .pj-prog button{grid-template-columns:3.8rem minmax(0,1fr)}
+  .page-projets .pj-ps{grid-column:2;text-align:left}
+}
+/* neutralise les règles V13.2 par conteneur pjbody (remplacées par le conteneur page) */
+@container pjbody (max-width: 1000px){ .page-projets .pj-aside>.pj-sec,.page-projets .pj-aside>.pj-sec:first-child{border-top:0} }
+
+/* ── PROJETS · liste ── */
+.page-projets .pj-card{grid-template-columns:minmax(12rem,16rem) minmax(0,1fr);gap:8px 28px;padding:14px var(--rp-pad);align-items:start}
+.page-projets .pj-card-a{font-size:calc(1.125rem * var(--ts));font-weight:650;letter-spacing:-.01em;line-height:1.25}
+.page-projets .pj-sub{font-size:var(--fs-list)}
+.page-projets .pj-stats{margin-top:4px;gap:2px 12px}
+.page-projets .pj-tix{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding-top:2px}
+.page-projets .pj-tix li{display:grid;grid-template-columns:6.4rem minmax(0,1fr);column-gap:12px;align-items:baseline;padding:0;border:0}
+.page-projets .pj-tix .pj-pd{display:flex;gap:5px;align-items:baseline;grid-row:auto}
+.page-projets .pj-tix .pj-pd b{font-family:var(--font-ui);font-size:var(--fs-list);font-weight:650;letter-spacing:0}
+.page-projets .pj-tix .pj-pd span{margin:0;font-size:var(--fs-list);color:var(--c-ink)}
+.page-projets .pj-tix .pj-tv{font-weight:500}
+.page-projets .pj-tix li>.pj-tc{grid-column:2}
+.page-projets .pj-tix li{grid-template-areas:"d v" ". c"}
+.page-projets .pj-tix .pj-pd{grid-area:d}.page-projets .pj-tix .pj-tv{grid-area:v}.page-projets .pj-tix .pj-tc{grid-area:c;margin-top:-2px}
+@container page (max-width: 640px){
+  .page-projets .pj-card{grid-template-columns:minmax(0,1fr);padding:14px 16px}
+}
+
+/* ── STRUCTURES · en-tête : le lieu, sa relation, son contact ── */
+.page-structures .stc-hero.rep-folio{grid-template-columns:minmax(0,1fr) minmax(14rem,18rem);grid-template-areas:"id pc";gap:14px 24px;padding:18px var(--rp-pad);border-bottom:1px solid var(--hair)}
+.page-structures .stc-hero-t{gap:5px}
+.page-structures .stc-hero .stc-kind{font-size:var(--fs-small);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--c-ink-2)}
+.page-structures .stc-hero h1{font-size:var(--rp-h1);letter-spacing:-.02em;line-height:1.15}
+.page-structures .stc-loc{font-family:var(--font-ui);font-size:calc(.9375rem * var(--ts));letter-spacing:0}
+.page-structures .stc-hero .stc-rel{margin:4px 0 0;font-size:var(--fs-list);line-height:1.5;max-width:none}
+.page-structures .stc-hero .stc-hero-a{margin-top:8px}
+.page-structures .stc-pcard{grid-area:pc;align-self:start;margin:0;padding:2px 0 0 20px;border:0;border-left:1px solid var(--hair);border-radius:0;background:none;max-width:none}
+.page-structures .stc-pc-n{font-family:var(--font-ui);font-size:calc(.9375rem * var(--ts));font-weight:650}
+.page-structures .stc-tabs{margin-top:14px}
+.page-structures .stc-home{gap:0;padding:0}
+.page-structures .stc-home>.stc-main{padding:16px var(--rp-pad)}
+.page-structures .stc-home>.stc-side{padding:16px var(--rp-pad);border-left:1px solid var(--hair)}
+.page-structures .stc-home>.stc-side>.stc-ps:first-child{padding-top:0}
+.page-structures .stc-hist{padding:0 0 14px}
+@container page (max-width: 900px){
+  .page-structures .stc-hero.rep-folio{grid-template-columns:minmax(0,1fr);grid-template-areas:"id" "pc"}
+  .page-structures .stc-pcard{padding:12px 0 0;border-left:0;border-top:1px solid var(--hair)}
+  .page-structures .stc-home>.stc-side{border-left:0;border-top:1px solid var(--hair)}
+}
+@container page (max-width: 560px){
+  .page-structures .stc-hero.rep-folio{padding:14px 16px}
+  .page-structures .stc-home>.stc-main,.page-structures .stc-home>.stc-side{padding:14px 16px}
+}
+.page-structures .stc-card-a,.page-structures .stc-card h3{font-size:calc(1.2rem * var(--ts))}
+
+/* ── CONTACTS · en-tête carte de visite + corps en deux colonnes ── */
+.page-contacts .ct-card.ct-v13{grid-template-columns:minmax(0,1fr);grid-template-areas:none;gap:14px;max-width:none}
+.page-contacts .ct-idcard{position:static;display:grid;grid-template-columns:minmax(0,1fr);padding:18px var(--rp-pad);gap:0}
+.page-contacts .ct-v13 .ct-hero.rep-folio{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:0 0 14px;border-bottom:1px solid var(--hair)}
+.page-contacts .ct-v13 .rep-folio-id{align-items:center;gap:14px}
+.page-contacts .ct-v13 .ct-acts{justify-content:flex-end !important}
+.page-contacts .ct-v13 h1{font-size:var(--rp-h1);letter-spacing:-.02em;line-height:1.15}
+.page-contacts .ct-v13 .ct-av.big{width:44px;height:44px;font-size:calc(.95rem * var(--ts))}
+.page-contacts .ct-v13 .ct-reach{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));margin:0;border:0}
+.page-contacts .ct-v13 .ct-reach li .ct-tile,.page-contacts .ct-v13 .ct-reach li+li .ct-tile{border:0;padding:12px 16px 0 0}
+.page-contacts .ct-v13 .ct-reach li+li .ct-tile{padding-left:16px;border-left:1px solid var(--hair)}
+.page-contacts .ct-v13 .ct-tile-v{font-family:var(--font-ui);font-size:calc(1rem * var(--ts));font-weight:600}
+.page-contacts .ct-v13 .ct-cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:0;padding:0}
+.page-contacts .ct-v13 .ct-sheet{padding:16px var(--rp-pad)}
+.page-contacts .ct-v13 .ct-links{border-top:0;padding:0}
+.page-contacts .ct-v13 .ct-links-h{padding-top:0}
+.page-contacts .ct-v13 .ct-links-l>li{padding:12px 0}
+.page-contacts .ct-v13 .ct-link-n{font-family:var(--font-ui);font-size:calc(.9375rem * var(--ts));font-weight:650;letter-spacing:0}
+.page-contacts .ct-v13 .ct-side{display:grid;grid-template-columns:minmax(0,1fr);padding:16px var(--rp-pad);border-left:1px solid var(--hair);align-content:start}
+.page-contacts .ct-v13 .ct-side section,.page-contacts .ct-v13 .ct-side section+section,.page-contacts .ct-v13 .ct-side section:first-child{padding:0 0 14px;border:0}
+.page-contacts .ct-v13 .ct-side section+section{padding-top:14px;border-top:1px solid var(--hair)}
+@container page (max-width: 760px){
+  .page-contacts .ct-v13 .ct-cols{grid-template-columns:minmax(0,1fr)}
+  .page-contacts .ct-v13 .ct-side{border-left:0;border-top:1px solid var(--hair)}
+}
+@container page (max-width: 560px){
+  .page-contacts .ct-idcard{padding:14px 16px}
+  .page-contacts .ct-v13 .ct-reach{grid-template-columns:minmax(0,1fr)}
+  .page-contacts .ct-v13 .ct-reach li+li .ct-tile{padding-left:0;border-left:0;border-top:1px solid var(--hair);margin-top:12px}
+  .page-contacts .ct-v13 .ct-sheet,.page-contacts .ct-v13 .ct-side{padding:14px 16px}
+}
+@container page (min-width: 641px) and (max-width: 900px){
+  .page-projets .pj-stage{grid-template-columns:minmax(0,1fr) minmax(12rem,15rem)}
+  .page-projets .pj-feat{padding:2px 0 0 20px;border-top:0;border-left:1px solid var(--hair)}
+}
+.page-projets .pj-feat-v{text-decoration:none}
+.page-contacts .ct-card.ct-v13>.ct-idcard,.page-contacts .ct-card.ct-v13>.ct-cols{grid-area:auto}
+.page-contacts .ct-v13 .ct-acts{grid-column:auto}
+/* Structures : actions alignées à gauche, type en casse normale, séparateurs de la relation en fin d'élément */
+.page-structures .stc-hero .stc-hero-a{justify-content:flex-start}
+.page-structures .stc-hero .stc-kind{text-transform:none;letter-spacing:0;font-size:var(--fs-list);font-weight:500}
+.page-structures .stc-hero .stc-rel li{display:inline}
+.page-structures .stc-hero .stc-rel li+li::before{content:none}
+.page-structures .stc-hero .stc-rel li:not(:last-child)::after{content:" · ";white-space:pre;color:var(--c-ink-2)}
+/* Projets, liste : une date = une ligne (date, lieu · ville) */
+.page-projets .pj-tix li{grid-template-columns:6.4rem minmax(0,1fr);grid-template-areas:none}
+.page-projets .pj-tix .pj-pd,.page-projets .pj-tix .pj-tv,.page-projets .pj-tix .pj-tc{grid-area:auto;margin:0}
+.page-projets .pj-tix .pj-tv{display:inline}
+.page-projets .pj-tix li{display:grid}
+.page-projets .pj-tix .pj-tc{display:none}
+.page-projets .pj-tcity{color:var(--c-ink-2);font-weight:400}
+@container page (min-width: 641px) and (max-width: 900px){
+  .page-structures .stc-hero.rep-folio{grid-template-columns:minmax(0,1fr) minmax(12rem,15rem);grid-template-areas:"id pc"}
+  .page-structures .stc-pcard{padding:2px 0 0 20px;border-top:0;border-left:1px solid var(--hair)}
+}
+.page-structures .stc-tl-b,.page-structures .stc-tl-b *{-webkit-line-clamp:unset;line-clamp:none;overflow:visible;text-overflow:clip}
+.page-structures .stc-tl-b{display:block}
+.page-projets .pj-fold>summary{font-size:var(--fs-list)}
+.page-structures .stc-card-a,.page-structures .stc-card h3{font-size:calc(1.25rem * var(--ts))}

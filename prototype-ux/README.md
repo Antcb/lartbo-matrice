@@ -1,4 +1,4 @@
-# MATRICE — prototype UX/UI V13.1 « Booking, Suivi et Répertoire »
+# MATRICE — prototype UX/UI V14 « Booking, Suivi et Répertoire »
 
 Branche `ux/refonte-uxui`, créée depuis `main` au commit `ee1f806` (v1.68.3, 26/11/2026). `main` inchangée depuis.
 Référentiel graphique sur cette branche : **cahier des charges UX/UI v1.0** (arbitrage A2). `DESIGN_SYSTEM.md` reste celui de `main`.
@@ -21,6 +21,14 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Aucune connexion : ni Supabase, ni Google, ni Pennylane, ni Brevo. Aucun appel réseau.
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
+
+## V14 (02/12/2026) — Répertoire « calme » (non publiée ; le site reste en V13.1)
+- Fin du bandeau sombre et des très grands titres : une en-tête claire par fiche (nom ≈ 26 px, sections 16 px, dates ≈ 20 px), le contenu regroupé dans une ou deux surfaces à filets.
+- Mises en page pilotées par la largeur réellement disponible (barre latérale ouverte ou réduite) : Projets, Structures et Contacts passent en une colonne ou deux sans colonne étroite qui déborde.
+- Projets : prochaine date à droite de l'en-tête ; « À l'affiche » + « En cours / Derniers échanges » dans une même surface (au-dessus de l'agenda quand la place manque) ; liste avec une date par ligne.
+- Structures : lieu, relation et contact principal dans une seule en-tête ; historique sans texte tronqué.
+- Contacts : en-tête avec identité, actions et coordonnées ; structures à gauche, prospection et notes à droite.
+- Outil : `outils/controle-repertoire.mjs` (débordements et textes coupés, 256 vues). Captures : `captures/v14-repertoire/`.
 
 ## V13.1 (02/12/2026) — Répertoire : ajustements ciblés (non publiée)
 - Projets à 901 px : agenda et colonne « En cours / Derniers échanges » côte à côte.
