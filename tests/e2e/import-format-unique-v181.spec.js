@@ -40,7 +40,7 @@ const vue = page => page.evaluate(() => {
   const b = window.__DB, sN = new Map(b.structures.map(x => [x.id, x.name])), cN = new Map(b.contacts.map(x => [x.id, x.display_name]));
   return {
     structures: b.structures.map(x => [x.name, (x.tags || []).join(' ; '), x.address || '', x.postal_code || '', x.city || '', x.country || '', x.website || '', x.generic_email || '', x.generic_phone || '']).sort(),
-    contacts: b.contacts.map(x => [x.display_name, x.email || '', x.phone || '', (x.roles || []).includes('★') ? '★' : '']).sort(),
+    contacts: b.contacts.map(x => [x.display_name, x.email || '', x.email_2 || '', x.phone || '', x.phone_2 || '', [...(x.roles || [])].sort().join(' ; ')]).sort(),
     rattachements: b.contact_structures.map(l => [cN.get(l.contact_id), sN.get(l.structure_id), l.role || '']).sort(),
     lieux: b.structure_events.map(e => [sN.get(e.structure_id), e.kind, e.name, String(e.date_start || '').slice(0, 10), String(e.date_end || '').slice(0, 10), e.period || '', e.city || '', e.capacity ?? '', e.pricing || '', e.price_avg ?? '', e.notes || '']).sort(),
   };
@@ -78,7 +78,7 @@ test('essai 1 — modèle vierge rempli à la main : une structure et deux conta
   await garder(page, 'Essai 1 - récapitulatif');
   expect(await vue(page)).toEqual({
     structures: [['Le Tétras Lyre', 'Salle', '', '38000', 'Grenoble', 'France', '', '', '']],
-    contacts: [['Hugo Lyre', '', '06 12 34 56 78', ''], ['Nina Lyre', 'nina@tetras.example', '', '★']],
+    contacts: [['Hugo Lyre', '', '', '06 12 34 56 78', '', ''], ['Nina Lyre', 'nina@tetras.example', '', '', '', '★']],
     rattachements: [['Hugo Lyre', 'Le Tétras Lyre', 'Régie'], ['Nina Lyre', 'Le Tétras Lyre', 'Programmation']],
     lieux: [],
   });
@@ -100,8 +100,8 @@ const A = {
     { id: 'ta-s3', name: 'Grosse Salle Gamma', tags: ['Salle'], postal_code: '75011', city: 'Paris', department_code: '75', country: 'France' },
   ],
   contacts: [
-    { id: 'ta-c1', first_name: 'Lou', last_name: 'Deuxfois', display_name: 'Lou Deuxfois', email: 'lou@deuxfois.example', phone: '06 00 00 00 01', roles: ['★'] },
-    { id: 'ta-c2', first_name: 'Max', last_name: 'Sansmail', display_name: 'Max Sansmail', phone: '06 00 00 00 02', roles: [] },
+    { id: 'ta-c1', first_name: 'Lou', last_name: 'Deuxfois', display_name: 'Lou Deuxfois', email: 'lou@deuxfois.example', email_2: 'lou.perso@ailleurs.example', phone: '06 00 00 00 01', phone_2: '01 00 00 00 01', roles: ['★', 'Programmation'] },
+    { id: 'ta-c2', first_name: 'Max', last_name: 'Sansmail', display_name: 'Max Sansmail', phone: '06 00 00 00 02', roles: ['Régie'] },
     { id: 'ta-c3', first_name: 'Paul', last_name: 'Partage', display_name: 'Paul Partage', email: 'equipe@beta.example', roles: [] },
     { id: 'ta-c4', first_name: 'Paula', last_name: 'Partage', display_name: 'Paula Partage', email: 'equipe@beta.example', roles: [] },
     { id: 'ta-c5', first_name: 'Libre', last_name: 'Seul', display_name: 'Libre Seul', email: 'libre@seul.example', roles: [] },
@@ -111,7 +111,7 @@ const A = {
   contact_structures: [
     { contact_id: 'ta-c1', structure_id: 'ta-s1', role: 'Programmation' }, { contact_id: 'ta-c1', structure_id: 'ta-s2', role: 'Direction artistique' },
     { contact_id: 'ta-c2', structure_id: 'ta-s1', role: 'Régie' }, { contact_id: 'ta-c2', structure_id: 'ta-s2', role: 'Régie générale' },
-    { contact_id: 'ta-c3', structure_id: 'ta-s2', role: 'Billetterie' }, { contact_id: 'ta-c4', structure_id: 'ta-s2', role: 'Communication' },
+    { contact_id: 'ta-c3', structure_id: 'ta-s2', role: null }, { contact_id: 'ta-c4', structure_id: 'ta-s2', role: 'Communication' },
     ...[1, 2, 3, 4, 5].map(i => ({ contact_id: 'ta-g' + i, structure_id: 'ta-s3', role: 'Équipe ' + i })),
   ],
   structure_events: [

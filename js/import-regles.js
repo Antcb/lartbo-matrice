@@ -195,6 +195,7 @@ export function planImport(fichier, base, options, outils){
     const nomAff = [prenom, nom].filter(Boolean).join(' ');
     if (!nomAff && !txt(l.id)){ R('Contacts', l, 'rejet', mail || '(sans nom)', 'Prénom ou nom manquant'); continue; }
     if (mail && !mailOk(mail)){ R('Contacts', l, 'rejet', nomAff, `E-mail invalide : « ${mail} »`); continue; }
+    if (txt(l.email_2) && !mailOk(txt(l.email_2))){ R('Contacts', l, 'rejet', nomAff, `E-mail 2 invalide : « ${txt(l.email_2)} »`); continue; }
     // (02/12) réf. transfert (colonne technique écrite par l'export de transfert) : une personne de l'espace d'origine = un groupe,
     // même sans e-mail ou avec une adresse partagée par plusieurs personnes ; jamais lue comme un identifiant de cet espace
     const k = txt(l.id) ? 'id:' + (idOf(l.id) || txt(l.id)) : txt(l.tref) ? 't:' + txt(l.tref).toLowerCase() : mail ? 'm:' + mailKey(mail) : 'n:' + nk(nomAff);
@@ -230,6 +231,9 @@ export function planImport(fichier, base, options, outils){
     } else if (k.startsWith('t:')){
       // (02/12) transfert : retrouvé par son adresse ET son nom (adresse partagée par plusieurs personnes : chacune garde sa fiche),
       // sinon, sans adresse, par son nom ET l'une de ses structures (ou, sans structure, un seul homonyme sans aucune structure)
+      // réf. transfert incohérente (bloc ou ligne copié puis modifié à la main) : jamais deux personnes fondues en une fiche
+      const nomsT = new Set(rows.map(r => nk(r.nomAff)).filter(Boolean)), mailsT = new Set(rows.map(r => r.mail).filter(Boolean));
+      if (nomsT.size > 1 || mailsT.size > 1){ bloqueTout('a_verifier', `Réf. transfert incohérente : ${nomsT.size > 1 ? 'noms différents' : 'adresses différentes'} sur les lignes ${rows.map(r => r.l.ligne).join(', ')} — chaque personne doit avoir sa propre réf. (ou la retirer)`); continue; }
       const m = rows.map(r => r.mail).find(Boolean) || null;
       if (m && (genericMails.has(m) || fichierMails.has(m))){ bloqueTout('a_verifier', `Adresse générique de la structure « ${genericMails.get(m) || fichierMails.get(m)} » : pas une adresse nominative`); continue; }
       const memeNom = c => nomContact(c) === nk(ref.nomAff) || nk(c.display_name) === nk(ref.nomAff);
@@ -268,14 +272,18 @@ export function planImport(fichier, base, options, outils){
     // valeurs de la fiche (premières valeurs non vides du groupe)
     const val = key => rows.map(r => txt(r.l[key])).find(Boolean) || null;
     const prenom = val('first_name'), nom = val('last_name'), tel = val('phone'), etoile = rows.some(r => oui(r.l.star));
+    // (02/12) colonnes du transfert : seconde adresse, second numéro, fonctions de la fiche (« ; »)
+    const mail2 = mailKey(val('email_2')), tel2 = val('phone_2');
+    const fonctions = [...new Map(rows.flatMap(r => (txt(r.l.roles) || '').split(';').map(txt).filter(x => x && x !== '★')).map(x => [nk(x), x])).values()];
     const mail = rows.map(r => r.mail).find(Boolean) || null;
     let cleC = null, details = [], sorts = [], cree = false;
     if (!ct){
       if (!valides.length && visees.length){ visees.forEach(v => R('Contacts', v.l, 'a_verifier', v.nomAff, v.motif)); continue; }
       cleC = 'C' + (++nNewC); cree = true;
-      const valeurs = {first_name: prenom, last_name: nom, display_name: [prenom, nom].filter(Boolean).join(' '), email: mail, phone: tel, roles: etoile ? ['★'] : []};
+      const valeurs = {first_name: prenom, last_name: nom, display_name: [prenom, nom].filter(Boolean).join(' '), email: mail, phone: tel,
+        email_2: mail2 && mail2 !== mail ? mail2 : null, phone_2: tel2, roles: [...(etoile ? ['★'] : []), ...fonctions]};
       ops.push({table: 'contacts', op: 'insert', cle: cleC, valeurs: Object.fromEntries(Object.entries(valeurs).filter(([, v]) => v != null)), src: valides.map(v => ['Contacts', v.l.ligne])});
-      details = [['Prénom', prenom], ['Nom', nom], ['E-mail', mail], ['Téléphone', tel], ['Étoile', etoile ? '★' : null]].filter(([, v]) => v).map(([c, v]) => ({champ: c, avant: '', apres: v, sort: 'ajouté'}));
+      details = [['Prénom', prenom], ['Nom', nom], ['E-mail', mail], ['Téléphone', tel], ['E-mail 2', valeurs.email_2], ['Téléphone 2', tel2], ['Étoile', etoile ? '★' : null], ['Fonctions de la fiche', fonctions.join(' ; ') || null]].filter(([, v]) => v).map(([c, v]) => ({champ: c, avant: '', apres: v, sort: 'ajouté'}));
     } else {
       const patch = {};
       sorts.push(champ(patch, details, 'first_name', 'Prénom', ct.first_name, prenom, (a, b) => nk(a) === nk(b)));
@@ -286,7 +294,12 @@ export function planImport(fichier, base, options, outils){
       if (k.startsWith('id:') && mail && mail !== mailKey(ct.email) && mail !== mailKey(ct.email_2))
         sorts.push(champ(patch, details, 'email', 'E-mail', ct.email, mail, (a, b) => mailKey(a) === mailKey(b)));
       if (tel && telKey(tel) !== telKey(ct.phone) && telKey(tel) !== telKey(ct.phone_2)) sorts.push(champ(patch, details, 'phone', 'Téléphone', ct.phone, tel, (a, b) => telKey(a) === telKey(b)));
+      if (mail2 && mail2 !== mailKey(ct.email) && mail2 !== mailKey(ct.email_2)) sorts.push(champ(patch, details, 'email_2', 'E-mail 2', ct.email_2, mail2, (a, b) => mailKey(a) === mailKey(b)));
+      if (tel2 && telKey(tel2) !== telKey(ct.phone) && telKey(tel2) !== telKey(ct.phone_2)) sorts.push(champ(patch, details, 'phone_2', 'Téléphone 2', ct.phone_2, tel2, (a, b) => telKey(a) === telKey(b)));
       if (etoile && !(ct.roles || []).includes('★')){ patch.roles = [...(ct.roles || []), '★']; details.push({champ: 'Étoile', avant: '', apres: '★', sort: 'ajouté'}); sorts.push('ajout'); }
+      const manquent = fonctions.filter(f => !(patch.roles || ct.roles || []).some(x => nk(x) === nk(f)));
+      if (manquent.length){ const av = (ct.roles || []).filter(x => x !== '★').join(' ; '); patch.roles = [...(patch.roles || ct.roles || []), ...manquent];
+        details.push({champ: 'Fonctions de la fiche', avant: av, apres: patch.roles.filter(x => x !== '★').join(' ; '), sort: 'ajouté'}); sorts.push('ajout'); }
       if (patch.first_name !== undefined || patch.last_name !== undefined){
         const dn = [patch.first_name ?? ct.first_name, patch.last_name ?? ct.last_name].filter(Boolean).join(' ');
         if (dn && dn !== ct.display_name && (mode === 'mettre_a_jour' || !txt(ct.display_name))) patch.display_name = dn;
@@ -406,6 +419,9 @@ export const BLOCS = {
     ['email', 'E-mail', 'Adresse nominative : la même personne sur plusieurs lignes avec le même e-mail = une seule fiche, rattachée à chaque structure.'],
     ['phone', 'Téléphone', 'Écrit comme du texte.'], ['role', 'Fonction dans la structure', 'Fonction propre à la structure de la ligne.'],
     ['star', 'Étoile', 'Oui = contact principal.']],
+    // colonnes du transfert seulement (absentes du modèle vierge, lues si présentes) : rien ne se perd d'un espace à l'autre
+    transfert: [['email_2', 'E-mail 2', 'Seconde adresse de la fiche (transfert).'], ['phone_2', 'Téléphone 2', 'Second numéro de la fiche (transfert).'],
+      ['roles', 'Fonctions de la fiche', 'Fonctions générales de la fiche, séparées par « ; » (transfert).']],
     tech: ['tref', 'Réf. transfert (ne pas modifier)', 'Colonne écrite par MATRICE (export de transfert) : relie une même personne sans e-mail sur plusieurs lignes. À ne pas remplir ni modifier.']},
   lieu: {titre: 'Salle ou festival', champs: [
     ['kind', 'Type', 'Festival, Salle ou Événement.'], ['name', 'Nom', 'Obligatoire pour un lieu (rattaché à la structure de la ligne).'],
@@ -414,13 +430,13 @@ export const BLOCS = {
     ['pricing', 'Payant ou gratuit', 'Payant, Gratuit ou Prix libre.'], ['price_avg', 'Prix moyen du billet (€)', 'Nombre.'], ['notes', 'Notes', '']]},
 };
 export const VISIBLES = {contact: 3, lieu: 2};   // blocs du modèle vierge (on peut en ajouter, ou répéter la structure sur une autre ligne)
-export const TEXTE_FEUILLE = new Set(['postal_code', 'generic_phone', 'generic_email', 'department', 'phone', 'email', 'tref']);
+export const TEXTE_FEUILLE = new Set(['postal_code', 'generic_phone', 'generic_email', 'department', 'phone', 'email', 'phone_2', 'email_2', 'tref']);
 
 /** En-têtes de la feuille, dans l'ordre : [{cle, lib, aide, bloc, n, tech}] */
 export function entetesFeuille(nC = VISIBLES.contact, nL = VISIBLES.lieu, technique = false){
   const out = COLS_STRUCTURE.map(([cle, lib, aide]) => ({cle, lib, aide}));
   for (const [b, nb] of [['contact', nC], ['lieu', nL]]) for (let n = 1; n <= nb; n++){
-    for (const [cle, lib, aide] of BLOCS[b].champs) out.push({cle, lib: `${BLOCS[b].titre} ${n} — ${lib}`, aide, bloc: b, n});
+    for (const [cle, lib, aide] of [...BLOCS[b].champs, ...(technique ? BLOCS[b].transfert || [] : [])]) out.push({cle, lib: `${BLOCS[b].titre} ${n} — ${lib}`, aide, bloc: b, n});
     if (technique && BLOCS[b].tech) out.push({cle: BLOCS[b].tech[0], lib: `${BLOCS[b].titre} ${n} — ${BLOCS[b].tech[1]}`, aide: BLOCS[b].tech[2], bloc: b, n, tech: true});
   }
   return out;
@@ -432,8 +448,8 @@ export function colonnesFeuille(entetes, norm){
   return entetes.map(h => { const k = n(h); if (!k) return null;
     if (st.has(k)) return {cle: st.get(k)};
     for (const [b, def] of Object.entries(BLOCS)){
-      const m = new RegExp(`^${n(def.titre)} (\\d{1,3}) (.+)$`).exec(k); if (!m) continue;
-      const f = [...def.champs, ...(def.tech ? [def.tech] : [])].find(([, lib]) => n(lib) === m[2]);
+      const m = new RegExp(`^${n(def.titre)} (\\d{1,3}) (.+)$`).exec(k); if (!m || +m[1] < 1) continue;   // « Contact 0 » : non reconnue (signalée)
+      const f = [...def.champs, ...(def.transfert || []), ...(def.tech ? [def.tech] : [])].find(([, lib]) => n(lib) === m[2]);
       return f ? {cle: f[0], bloc: b, n: +m[1]} : null;
     }
     return null; });
@@ -491,9 +507,10 @@ export function rangeesTransfert(structures, base, {sansStructure = false} = {})
   const evDe = new Map(); for (const e of base.structure_events){ if (!evDe.has(e.structure_id)) evDe.set(e.structure_id, []); evDe.get(e.structure_id).push(e); }
   const nomC = c => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.display_name || '';
   const date = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : null;
-  const contact = (c, lien) => ({first_name: c.first_name ?? (c.last_name ? null : c.display_name ?? null), last_name: c.last_name ?? null, email: c.email || c.email_2 || null,
-    phone: c.phone || c.phone_2 || null, role: lien ? (lien.role || (c.roles || []).filter(r => r !== '★').join(', ') || null) : null,
-    star: (c.roles || []).includes('★') ? 'Oui' : null, tref: c.id});
+  // fiche entière : 2 adresses, 2 numéros, fonctions de la fiche ; fonction PROPRE au rattachement (vide si la fiche n'en a pas)
+  const contact = (c, lien) => ({first_name: c.first_name ?? (c.last_name ? null : c.display_name ?? null), last_name: c.last_name ?? null,
+    email: c.email ?? null, phone: c.phone ?? null, role: lien?.role ?? null, star: (c.roles || []).includes('★') ? 'Oui' : null,
+    email_2: c.email_2 ?? null, phone_2: c.phone_2 ?? null, roles: (c.roles || []).filter(r => r !== '★').join(' ; ') || null, tref: c.id});
   const rangees = structures.map(s => ({
     s: {name: s.name, tags: (s.tags || []).join(' ; ') || null, address: s.address ?? null, postal_code: s.postal_code ?? null, city: s.city ?? null,
       department: s.department_code || s.department_name || null, country: s.country ?? null, website: s.website ?? null,

@@ -318,8 +318,8 @@ ok(R.estExempleRangee({...R.EXEMPLES_FEUILLE[1], l: [{...R.EXEMPLES_FEUILLE[1].l
       {id: 'sa3', name: 'Grosse Salle', tags: ['Salle'], postal_code: '75011', city: 'Paris', country: 'France'},
     ],
     contacts: [
-      {id: 'ca1', first_name: 'Lou', last_name: 'Deuxfois', display_name: 'Lou Deuxfois', email: 'lou@deux.example', phone: '06 00 00 00 01', roles: ['★']},
-      {id: 'ca2', first_name: 'Max', last_name: 'Sansmail', display_name: 'Max Sansmail', roles: []},
+      {id: 'ca1', first_name: 'Lou', last_name: 'Deuxfois', display_name: 'Lou Deuxfois', email: 'lou@deux.example', email_2: 'lou.perso@ailleurs.example', phone: '06 00 00 00 01', phone_2: '01 00 00 00 01', roles: ['★', 'Programmation']},
+      {id: 'ca2', first_name: 'Max', last_name: 'Sansmail', display_name: 'Max Sansmail', roles: ['Régie']},
       {id: 'ca3', first_name: 'Paul', last_name: 'Partage', display_name: 'Paul Partage', email: 'equipe@beta.example', roles: []},
       {id: 'ca4', first_name: 'Paula', last_name: 'Partage', display_name: 'Paula Partage', email: 'equipe@beta.example', roles: []},
       {id: 'ca5', first_name: 'Libre', last_name: 'Seul', display_name: 'Libre Seul', email: 'libre@seul.example', roles: []},
@@ -350,16 +350,26 @@ ok(R.estExempleRangee({...R.EXEMPLES_FEUILLE[1], l: [{...R.EXEMPLES_FEUILLE[1].l
   // contenu comparable : sans identifiants techniques
   const vue = b => { const sN = new Map(b.structures.map(x => [x.id, x.name])), cN = new Map(b.contacts.map(x => [x.id, x.display_name]));
     return {structures: b.structures.map(x => [x.name, (x.tags || []).join(';'), x.address || '', x.postal_code || '', x.city || '', x.department_code || '', x.website || '', x.generic_email || '', x.generic_phone || '']).sort(),
-      contacts: b.contacts.map(x => [x.display_name, x.email || '', x.phone || '', (x.roles || []).includes('★')]).sort(),
+      contacts: b.contacts.map(x => [x.display_name, x.email || '', x.email_2 || '', x.phone || '', x.phone_2 || '', [...(x.roles || [])].sort().join(';')]).sort(),
       liens: b.contact_structures.map(l => [cN.get(l.contact_id), sN.get(l.structure_id), l.role || '']).sort(),
       lieux: b.structure_events.map(e => [sN.get(e.structure_id), e.kind, e.name, String(e.date_start || '').slice(0, 10), String(e.date_end || '').slice(0, 10), e.period || '', e.city || '', e.capacity ?? '', e.pricing || '', e.price_avg ?? '', e.notes || '']).sort()}; };
   const vA = vue(A), vB = vue(B);
   eq(vB.structures, vA.structures, 'transfert : structures identiques (champs compris)');
-  eq(vB.contacts, vA.contacts, 'transfert : contacts identiques (dont un sans e-mail, deux personnes à adresse partagée, deux sans structure)');
-  eq(vB.liens, vA.liens.map(([c, s, r]) => [c, s, r || (c === 'Paul Partage' ? '' : r)]), 'transfert : rattachements et fonctions identiques (dont Lou et Max liés à deux structures)');
+  eq(vB.contacts, vA.contacts, 'transfert : contacts identiques, fiche entière (2e adresse, 2e numéro, fonctions de la fiche, étoile ; dont un sans e-mail, adresse partagée, deux sans structure)');
+  eq(vB.liens, vA.liens, 'transfert : rattachements et fonctions propres identiques (dont Lou et Max liés à deux structures, et Paul sans fonction propre)');
   eq(vB.lieux, vA.lieux, 'transfert : salles et festivals identiques');
   eq(B.contacts.filter(c => c.display_name === 'Max Sansmail').length, 1, 'transfert : contact SANS e-mail lié à deux structures → une seule fiche');
   eq(plan(R.fichierDeFeuille(rangees, nrm), B, {typesConnus: ['Salle', 'Festival', 'Scène de Musiques Actuelles']}).ops, [], 'transfert rejoué : aucune écriture, aucun doublon');
+  // réf. transfert copiée avec un bloc puis modifiée à la main (relecture B2) : jamais deux personnes fondues en une fiche
+  const rc = [{ligne: 2, s: {name: 'Copie', postal_code: '44000'}, c: [{first_name: 'Ana', last_name: 'Copie', tref: 'x1'}, {first_name: 'Bob', last_name: 'Autre', email: 'bob@copie.example', tref: 'x1'}], l: []},
+    {ligne: 3, s: {name: 'Copie 2', postal_code: '44000'}, c: [{first_name: 'Cé', last_name: 'Line', email: 'ce@copie.example', tref: 'x2'}, {first_name: 'Cé', last_name: 'Line', email: 'autre@copie.example', tref: 'x2'}], l: []}];
+  const pc = plan(R.fichierDeFeuille(rc, nrm), {structures: [], contacts: [], contact_structures: [], structure_events: []});
+  eq(pc.lignes.filter(r => r.onglet === 'Contacts').map(r => r.statut + ' · ' + r.motif.split(' sur ')[0]), Array(4).fill(null).map((_, i) => i < 2 ? 'a_verifier · Réf. transfert incohérente : noms différents' : 'a_verifier · Réf. transfert incohérente : adresses différentes'),
+    'réf. transfert portée par deux noms ou deux adresses : « À vérifier », aucune fiche');
+  eq(pc.ops.filter(o => o.table === 'contacts').length, 0, 'réf. transfert incohérente : aucune fiche créée');
+  eq(R.colonnesFeuille(['Contact 0 — Prénom', 'Contact 1 — E-mail 2', 'Contact 1 — Fonctions de la fiche'], nrm), [null, {cle: 'email_2', bloc: 'contact', n: 1}, {cle: 'roles', bloc: 'contact', n: 1}],
+    '« Contact 0 » non reconnu (signalé) ; colonnes du transfert lues');
+  eq(R.entetesFeuille().some(c => ['email_2', 'phone_2', 'roles'].includes(c.cle)), false, 'modèle vierge : sans les colonnes du transfert');
 }
 
 // (01/12/2026) bilan Brevo de l'import : trois états distincts (plus « non concerné » sans adresse) ; une réponse d'avant le lot ne compte pas

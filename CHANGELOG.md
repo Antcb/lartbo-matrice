@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.81.2 — 02/12/2026
+- Transfert entre espaces : la fiche contact passe entière (seconde adresse, second numéro, fonctions de la fiche) ; une réf. transfert portée par deux personnes différentes est signalée « À vérifier »
+
+
 ## 1.81.1 — 02/12/2026
 - Import Excel : un seul format (une ligne par structure, ses contacts « Contact 1, 2… » et ses salles / festivals sur la même ligne, aucun identifiant à saisir) pour le modèle et pour le transfert d'un espace MATRICE à un autre (« Exporter pour transfert », réimport tel quel, sans doublon)
 
