@@ -7,11 +7,23 @@
   const X = () => window.MX;
 
   // ───────────────────────── Données fictives
+  // V11 : champs de projects repris de main (forms.js editProject, views/projects.js), valeurs fictives ; null = valeur par défaut des Réglages
+  const pj = (id, name, active, mode, o = {}) => ({ id, name, active, mode, default_artbo_pct: null, default_acompte_pct: null, default_partner_id: null, default_partner_pct: null,
+    drive_artist_folder_id: '', road_people: null, setup_hours: null, rooms_single: null, rooms_twin: null, contract_template_cc: '', contract_template_cr: '', notes: '',
+    links: [], drive_links: [], admin_structure_id: null, artist_submitted_at: null, artist_docs: [], default_spectacle_id: '', ...o });
   const PROJECTS = [
-    { id: 'lune', name: 'Lune Ardente', active: true }, { id: 'cobalt', name: 'Frères Cobalt', active: true },
-    { id: 'nadia', name: 'Nadia Ferrant Trio', active: true }, { id: 'minuit', name: 'Orchestre de Minuit', active: true },
-    { id: 'voix', name: 'Les Voix Basses', active: false },
+    pj('lune', 'Lune Ardente', true, 'production', { drive_artist_folder_id: 'drive-fictif-lune', road_people: 6, setup_hours: 4, rooms_single: 2, rooms_twin: 2, default_spectacle_id: 'sp1',
+      notes: 'Tournée Écume jusqu’en juin. Jeune public : séances scolaires possibles en matinée.',
+      links: [{ label: 'YouTube', url: 'https://video.test/lune-ardente' }, { label: 'Spotify', url: 'https://music.test/lune-ardente' }, { label: 'Presse / EPK', url: 'https://presse.test/lune-ardente' }],
+      drive_links: [{ label: 'Communication', url: 'https://drive.test/lune/com' }, { label: 'Technique', url: 'https://drive.test/lune/tech' }],
+      artist_submitted_at: '2026-10-14', artist_docs: [{ kind: 'Photos', name: 'lune-ardente-presse.jpg' }, { kind: 'Fiche technique', name: 'FT-Lune-Ardente-2026.pdf' }] }),
+    pj('cobalt', 'Frères Cobalt', true, 'booking', { default_artbo_pct: 12, road_people: 4, setup_hours: 3, rooms_twin: 2, admin_structure_id: 'st19',
+      links: [{ label: 'Site officiel', url: 'https://freres-cobalt.test' }] }),
+    pj('nadia', 'Nadia Ferrant Trio', true, 'production', { drive_artist_folder_id: 'drive-fictif-nadia', road_people: 3, setup_hours: 3, rooms_single: 3, default_partner_id: 'pa1', default_partner_pct: 30 }),
+    pj('minuit', 'Orchestre de Minuit', true, 'production', { road_people: 12, setup_hours: 6, rooms_single: 4, rooms_twin: 4 }),
+    pj('voix', 'Les Voix Basses', false, 'booking', { notes: 'En pause depuis l’été 2026.' }),
   ];
+  const PARTNERS = [{ id: 'pa1', name: 'Coprod Atlantique' }];   // co-producteurs (fictif)
   const SPECTACLES = [
     { id: 'sp1', p: 'lune', name: 'Tournée Écume', active: true }, { id: 'sp2', p: 'lune', name: 'Jeune public', active: true },
     { id: 'sp3', p: 'cobalt', name: 'Cobalt Live', active: true }, { id: 'sp4', p: 'nadia', name: 'Trio acoustique', active: true },
@@ -383,7 +395,8 @@
   // ───────────────────────── Fiche : consultation et modification d'une date (panneau sur Mac, plein écran sur iPhone)
   const spectacleOpts = (pid, cur) => { const list = SPECTACLES.filter(x => x.p === pid && (x.active || x.id === cur));
     return [['', list.length ? '— choisir le spectacle —' : 'Non précisé (aucun spectacle pour cet artiste)'], ...list.map(x => [x.id, x.name + (x.active ? '' : ' (inactif)')])]; };
-  const defaultSpectacle = pid => { const l = SPECTACLES.filter(x => x.p === pid && x.active); return l.length === 1 ? l[0].id : (l[0]?.id || ''); };
+  const defaultSpectacle = pid => { const l = SPECTACLES.filter(x => x.p === pid && x.active), d = proj(pid)?.default_spectacle_id;   // règle de main (v1.60.3)
+    return l.length === 1 ? l[0].id : l.some(x => x.id === d) ? d : ''; };
   function form(s){
     const { esc, icon } = X(), id = s.id && !B.isNew;
     const f = (k, label, input, cls = '') => `<label class="field ${cls}" for="bf-${k}"><span>${label}</span>${input}</label>`;
@@ -690,6 +703,6 @@
     discard: () => { B.dirty = false; B.draft = null; B.isNew = false; if (B.open){ B.open = null; X().$$('.bk-row.sel,.bkm-row.sel,.bk-mrow.sel').forEach(r => r.classList.remove('sel')); } },
   });
   // Partagé avec Suivi (js/suivi.js) et lu par les tests automatisés : mêmes données, mêmes règles, mêmes fenêtres
-  window.MATRICE_BOOKING = { GROUPS, DB, B, COLS, CAL, chains, route, hav, PROJECTS, STRUCTS, stage, CITY, SPECTACLES, isOff, byId, proj, projName, struct, fmtD, fmtMed, cityLine, locMissing,
+  window.MATRICE_BOOKING = { GROUPS, DB, B, COLS, CAL, chains, route, hav, PROJECTS, PARTNERS, STRUCTS, stage, CITY, SPECTACLES, isOff, byId, proj, projName, struct, fmtD, fmtMed, cityLine, locMissing,
     statusSel, openShow, OUTLINE, PRJ, MW, MH, TODAY };
 })();

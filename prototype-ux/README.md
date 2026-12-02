@@ -1,4 +1,4 @@
-# MATRICE — prototype UX/UI V10.2 « Booking, Suivi et Structures »
+# MATRICE — prototype UX/UI V11 « Booking, Suivi, Structures, Contacts et Projets »
 
 Branche `ux/refonte-uxui`, créée depuis `main` au commit `ee1f806` (v1.68.3, 26/11/2026). `main` inchangée depuis.
 Référentiel graphique sur cette branche : **cahier des charges UX/UI v1.0** (arbitrage A2). `DESIGN_SYSTEM.md` reste celui de `main`.
@@ -21,6 +21,12 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Aucune connexion : ni Supabase, ni Google, ni Pennylane, ni Brevo. Aucun appel réseau.
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
+
+## V11 (02/12/2026) — Répertoire › Projets (non publiée)
+- Module repris de `main` (js/views/projects.js, forms.js editProject) : liste des artistes (actifs en cartes, inactifs repliés, Nouveau projet), fiche avec les 11 onglets (Aperçu, Dates, Suivis, Tâches, Échanges, Liens, Fiche artiste, Drive, Modèles de mail, Administratif, Membres), formulaire Projet et suppression (texte de `main`).
+- Données partagées : PROJECTS et SPECTACLES de Booking (complétés), dates, suivis et tâches des autres modules, structures du Répertoire. « Nouvelle date » ouvre la fenêtre Booking préremplie (artiste + spectacle par défaut, règle de `main`).
+- Non simulés et signalés à l’écran : Drive, Agenda Google, import Movinmotion, champs de la fiche artiste, budgets types, éditeur de modèles de mail, colonne « Commissions L’ArtBo nettes ».
+- Captures : `captures/v11-projets/`. Compte rendu : projet claude.ai `refonte-ux/prototype-11_projets_compte-rendu.md`.
 
 ## V10.2 (01/12/2026) — Contacts : fiche « carte de visite » (non publiée)
 - Fiche : un seul bloc de largeur contenue ; identité compacte (avatar 52 px, nom 24 px, postes sur la même ligne) avec mail et téléphone juste dessous ; actions compactes à côté ; structures en lignes serrées (nom et fonction sur une ligne) ; prospection et notes côte à côte en pied. Aucune information retirée.
