@@ -1,7 +1,7 @@
-# MATRICE — aperçu du prototype UX/UI (V13)
+# MATRICE — aperçu du prototype UX/UI (V13.1)
 
 Aperçu statique, lisible sans JavaScript : captures Mac (1440 × 900) et iPhone (393 × 852) de chaque écran, puis le texte affiché.
-Données fictives. Branche `ux/refonte-uxui`, commit `c71ef42`, généré le 02/12/2026 13:30:03.
+Données fictives. Branche `ux/refonte-uxui`, commit `1ccb11b`, généré le 02/12/2026 16:20:18.
 Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code : https://github.com/Antcb/lartbo-matrice/tree/ux/refonte-uxui/prototype-ux
 
 ## Écrans
@@ -2298,6 +2298,8 @@ La Cale Sèche
 
 Brest · Finistère (29) · Bretagne
 
+Prochaine date 3 déc. 2026 — Frères Cobalt, Option Salle0 date confirmée sur 1 poséeDernier échange il y a 3 j (24/11/2026)1 suivi en cours (Option)
+
 calesche.test
 DONNÉES FICTIVES
 
@@ -2317,10 +2319,6 @@ morgane@calesche.test
 
 + 1 autre contact : Yann Kerhervé
 
-Prochaine date 3 déc. 2026 — Frères Cobalt, Option Salle
-0 date confirmée sur 1 posée
-Dernier échange il y a 3 j (24/11/2026)
-1 suivi en cours (Option)
 Accueil
 Suivi
 1
@@ -2393,6 +2391,8 @@ La Cale Sèche
 
 Brest · Finistère (29) · Bretagne
 
+Prochaine date 3 déc. 2026 — Frères Cobalt, Option Salle0 date confirmée sur 1 poséeDernier échange il y a 3 j (24/11/2026)1 suivi en cours (Option)
+
 calesche.test
 DONNÉES FICTIVES
 
@@ -2412,10 +2412,6 @@ morgane@calesche.test
 
 + 1 autre contact : Yann Kerhervé
 
-Prochaine date 3 déc. 2026 — Frères Cobalt, Option Salle
-0 date confirmée sur 1 posée
-Dernier échange il y a 3 j (24/11/2026)
-1 suivi en cours (Option)
 Accueil
 Suivi
 1
