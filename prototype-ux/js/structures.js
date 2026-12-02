@@ -194,10 +194,11 @@
     // V9.2 : en-tête du lieu — identité, localisation, contact principal, relation ; pas de carte (la localisation est donnée en clair)
     const rel = relation(s), pc = principal(s), cs = linksOfStructure(s.id), role = pc ? (linkRole(pc.id, s.id) || refRoles(pc)) : '';
     const site = s.website ? `<a href="${esc(s.website)}" target="_blank" rel="noopener">${icon('link', 'sm')}${esc(s.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : '';
-    const figs = [['Prochaine date', rel.next ? BK().fmtMed(rel.next.date) + ' ' + rel.next.date.slice(0, 4) : '—', rel.next ? `${BK().projName(rel.next.project_id)} · ${rel.next.status}` : 'aucune à venir', rel.next ? BK().stage(rel.next.status) : ''],
-      ['Dates confirmées', String(rel.conf.length), rel.shows.length ? `sur ${rel.shows.length} date${rel.shows.length > 1 ? 's' : ''} posée${rel.shows.length > 1 ? 's' : ''}` : 'aucune date', ''],
-      ['Dernier échange', rel.lastEx ? ageTxt(rel.lastEx) : '—', rel.lastEx ? fmtD(rel.lastEx) : 'aucun échange', ''],
-      ['Suivis en cours', String(rel.open.length), rel.open.length ? rel.open.map(p => SVM().LABEL[p.status]).join(', ') : 'aucun', '']];
+    // V13 : la relation se lit en une phrase (au lieu d'un bandeau de quatre chiffres) — mêmes informations
+    const relItems = [rel.next ? `Prochaine date <b>${esc(BK().fmtMed(rel.next.date) + ' ' + rel.next.date.slice(0, 4))}</b> — ${esc(BK().projName(rel.next.project_id))}, ${esc(rel.next.status)}` : 'Aucune date à venir',
+      `<b>${rel.conf.length}</b> date${rel.conf.length > 1 ? 's' : ''} confirmée${rel.conf.length > 1 ? 's' : ''}${rel.shows.length ? ` sur ${rel.shows.length} posée${rel.shows.length > 1 ? 's' : ''}` : ''}`,
+      rel.lastEx ? `Dernier échange <b>${esc(ageTxt(rel.lastEx))}</b> (${esc(fmtD(rel.lastEx))})` : 'Aucun échange',
+      `<b>${rel.open.length}</b> suivi${rel.open.length > 1 ? 's' : ''} en cours${rel.open.length ? ` (${esc(rel.open.map(p => SVM().LABEL[p.status]).join(', '))})` : ''}`];
     const ident = `<header class="stc-hero rep-folio ${isInactive(s) ? 'is-off' : ''}">
       <div class="stc-hero-id">${mono(s, true)}<div class="stc-hero-t"><p class="stc-kind">${esc(s.tags.join(' · ') || 'Type non renseigné')}${isInactive(s) ? ' · <span class="stc-offt">inactive</span>' : ''}</p>
         <h1>${esc(s.name)}</h1>
@@ -207,7 +208,7 @@
       <aside class="stc-pcard" aria-labelledby="stc-pc-h"><p class="stc-pc-l" id="stc-pc-h">${pc && (pc.roles || []).includes('★') ? 'Contact principal' : 'Contact'}</p>${pc ? `<p class="stc-pc-n"><b>${esc(pc.display_name)}</b>${(pc.roles || []).includes('★') ? ' <span class="star" aria-label="contact principal">★</span>' : ''}</p>
         <p class="stc-pc-r">${esc(role || 'Fonction non renseignée')}</p><p class="stc-pc-x">${contactLinks(pc)}</p>${(pc.roles || []).includes('★') ? '' : '<p class="hint">Aucun contact marqué ★ (principal) : premier contact rattaché.</p>'}${cs.length > 1 ? `<p class="hint">+ ${cs.length - 1} autre${cs.length > 2 ? 's' : ''} contact${cs.length > 2 ? 's' : ''} : ${esc(cs.filter(c => c !== pc).map(c => c.display_name).join(', '))}</p>` : ''}`
         : '<p class="muted">Aucun contact lié. Rattache-le dans l’accueil de la fiche.</p>'}</aside>
-      <dl class="stc-figs rep-ledger" aria-label="Relation avec ${esc(s.name)}">${figs.map(([k, v, h, sg]) => `<div ${sg ? `data-sg="${sg}"` : ''}><dt>${esc(k)}</dt><dd class="v">${esc(v)}</dd><dd class="h">${esc(h)}</dd></div>`).join('')}</dl></header>`;
+      <ul class="stc-rel" aria-label="Relation avec ${esc(s.name)}">${relItems.map(x => `<li>${x}</li>`).join('')}</ul></header>`;
     return `<div class="sv-top"><button class="btn ghost sm" type="button" data-act="stcBack">${icon('arrow-left', 'sm')}Structures</button></div>
       ${ident}${inactiveNote}${tabs}<div class="stc-body">${body}</div>`;
   }
@@ -242,7 +243,7 @@
     const shown = ST.histAll ? ev : ev.slice(0, 8);
     return `<section class="stc-hist" aria-labelledby="stc-h-h"><div class="stc-ps-h"><h2 id="stc-h-h">Historique de la relation <span class="count">${ev.length}</span></h2><span class="hint">Dates et échanges, du plus récent au plus ancien</span></div>
       ${ev.length ? '' : '<p class="muted">Aucune date ni aucun échange avec cette structure pour l’instant.</p>'}
-      <ol class="stc-tl">${shown.map(e => `<li class="${e.k} ${e.d > TODAY ? 'is-future' : ''}" ${e.sg ? `data-sg="${e.sg}"` : ''}><button type="button" ${e.act}><span class="stc-tl-d mono">${esc(BK().fmtD(e.d))}</span>
+      <ol class="stc-tl">${shown.map(e => `<li class="${e.k} ${e.d > TODAY ? 'is-future' : ''}" ${e.sg ? `data-sg="${e.sg}"` : ''}><button type="button" ${e.act}><span class="stc-tl-d">${esc(BK().fmtMed(e.d))} ${esc(e.d.slice(0, 4))}</span>
         <span class="stc-tl-b">${icon(e.k === 'date' ? 'calendar-days' : /appel|téléphone/i.test(e.t) ? 'phone' : 'mail', 'sm')}<b>${esc(e.t)}</b>${e.h ? `<span class="hint">${esc(e.h)}</span>` : ''}</span></button></li>`).join('')}</ol>
       ${ev.length > 8 ? `<button class="btn ghost sm" type="button" data-act="stcHist">${ST.histAll ? 'Réduire' : `Tout l’historique (${ev.length})`}</button>` : ''}</section>`;
   }

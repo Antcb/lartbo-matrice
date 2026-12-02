@@ -49,17 +49,20 @@
   const lingering = id => (PJ.linger[id] || 0) > Date.now();
   const sim = m => X().toast(m, 'info');
   const modeLabel = p => p.mode === 'booking' ? 'Booking seul' : 'Production';
+  const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const monthOf = d => `${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
   const photo = (p, big = false) => `<span class="pj-ph ${big ? 'big' : ''} ${p.active ? '' : 'off'}" aria-hidden="true">${X().esc(initials(p.name))}</span>`;
 
   // ───────────────────────── Liste : cartes des artistes (actifs, puis inactifs repliés)
-  // V12 : ligne d'artiste — identité, actualité (3 prochaines dates), activité chiffrée ; sans grande carte
+  // V13 « line-up » : le nom de l'artiste en grand, ses prochaines dates comme des billets (jour, mois, lieu), l'activité en une phrase
   function card(p){
     const { esc } = X(), y = BK().B.year, yr = showsOf(p.id).filter(s => s.date && Number(s.date.slice(0, 4)) === y), open = tasksOf(p.id).filter(t => !isDone(t)).length;
     const next = showsOf(p.id).filter(s => s.date >= TODAY && stage(s.status) !== 'off' && !s.archived_at).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
-    return `<li><article class="pj-card ${p.active ? '' : 'is-off'}"><div class="pj-id">${photo(p)}<div class="pj-card-t"><p class="rep-kind">${esc(modeLabel(p))}${p.active ? '' : ' · inactif'}</p>
-        <h3><button class="pj-card-a" type="button" data-act="pjOpen" data-id="${p.id}" aria-label="${esc(`${p.name}. Ouvrir le projet`)}">${esc(p.name)}</button></h3></div></div>
-      <div class="pj-news"><p class="pj-news-l">Prochaines dates</p>${next.length ? `<ol class="pj-news-d">${next.map(s => `<li><span class="pj-nd">${esc(BK().fmtMed(s.date))}</span><span class="pj-nv">${esc(s.venue)}${s.city ? `<span class="pj-nc"> · ${esc(s.city)}</span>` : ''}</span></li>`).join('')}</ol>` : '<p class="pj-none">Aucune date à venir</p>'}</div>
-      <dl class="pj-stats"><div><dt>confirmées ${y}</dt><dd>${yr.filter(s => stage(s.status) === 'conf').length}</dd></div><div><dt>en cours</dt><dd>${yr.filter(s => ['int', 'opt'].includes(stage(s.status))).length}</dd></div><div><dt>tâches</dt><dd>${open}</dd></div></dl></article></li>`;
+    const conf = yr.filter(s => stage(s.status) === 'conf').length, enc = yr.filter(s => ['int', 'opt'].includes(stage(s.status))).length;
+    return `<li><article class="pj-card ${p.active ? '' : 'is-off'}"><div class="pj-id"><h3><button class="pj-card-a" type="button" data-act="pjOpen" data-id="${p.id}" aria-label="${esc(`${p.name}. Ouvrir le projet`)}">${esc(p.name)}</button></h3>
+        <p class="pj-sub">${esc(modeLabel(p))}${p.active ? '' : ' · inactif'}</p>
+        <dl class="pj-stats"><div><dd>${conf}</dd><dt>confirmée${conf > 1 ? 's' : ''} ${y}</dt></div><div><dd>${enc}</dd><dt>en cours</dt></div><div><dd>${open}</dd><dt>tâche${open > 1 ? 's' : ''}</dt></div></dl></div>
+      ${next.length ? `<ol class="pj-tix" aria-label="Prochaines dates">${next.map(s => `<li><span class="pj-pd"><b>${esc(String(Number(s.date.slice(8, 10))))}</b><span>${esc(monthOf(s.date))}</span></span><span class="pj-tv">${esc(s.venue)}</span><span class="pj-tc">${esc(s.city || '')}</span></li>`).join('')}</ol>` : '<p class="pj-none">Aucune date à venir</p>'}</article></li>`;
   }
   function listPage(){
     const { pageHead, D, icon, device } = X(), t = { ...D.MODULES.flatMap(m => m.tabs.map(x => ({ ...x, module: m }))).find(x => x.id === 'projets') };
@@ -85,14 +88,14 @@
     const acts = `${ab('pjShowNew', 'calendar-plus', 'Nouvelle date', 'primary')}${ab('pjTaskNew', 'list-checks', 'Nouvelle tâche')}${ab('pjEdit', 'pencil', 'Modifier')}
       <button class="btn sm ghost icon" type="button" data-act="pjMore" aria-haspopup="menu" aria-label="Plus d’actions">${icon('ellipsis', 'sm')}</button>`;
     const meta = [modeLabel(p), p.active ? 'Actif' : 'Inactif', `Commission ${pct} %${p.default_artbo_pct != null && p.default_artbo_pct !== '' ? '' : ' (par défaut)'}`];
-    const y = BK().B.year, yr = showsOf(p.id).filter(s => s.date && Number(s.date.slice(0, 4)) === y), nx = showsOf(p.id).filter(s => s.date >= TODAY && stage(s.status) !== 'off' && !s.archived_at).sort((a, b) => a.date.localeCompare(b.date))[0];
-    const ledger = [['Prochaine date', nx ? `${BK().fmtMed(nx.date)} ${nx.date.slice(0, 4)}` : '—', nx ? nx.venue : 'aucune à venir'], [`Confirmées ${y}`, String(yr.filter(s => stage(s.status) === 'conf').length), `sur ${yr.length} date${yr.length > 1 ? 's' : ''} en ${y}`],
-      ['En cours', String(yr.filter(s => ['int', 'opt'].includes(stage(s.status))).length), 'intérêts et options'], ['Tâches à faire', String(tasksOf(p.id).filter(t => !isDone(t)).length), `${suivisOf(p.id).filter(x => !SVM().suiviClosed(x)).length} suivi(s) ouvert(s)`]];
-    const hero = `<header class="pj-hero rep-folio"><div class="rep-folio-id">${photo(p, true)}<div class="pj-hero-t"><p class="pj-meta rep-kind">${meta.map(esc).join('<span aria-hidden="true"> · </span>')}<span class="chip">Données fictives</span></p><h1>${esc(p.name)}</h1>
+    // V13 « affiche » : bandeau de scène — l'artiste en grand, sa prochaine date à droite ; pas de bandeau de chiffres (repris dans l'agenda et les onglets)
+    const nx = showsOf(p.id).filter(s => s.date >= TODAY && stage(s.status) !== 'off' && !s.archived_at).sort((a, b) => a.date.localeCompare(b.date))[0];
+    const feat = nx ? `<button class="pj-feat" type="button" data-act="pjShow" data-id="${nx.id}"><span class="pj-feat-l">Prochaine date</span><span class="pj-feat-d"><b>${esc(String(Number(nx.date.slice(8, 10))))}</b><span>${esc(monthOf(nx.date))}</span></span>
+        <span class="pj-feat-v">${esc(nx.venue)}</span><span class="pj-feat-c">${esc([nx.city, nx.status].filter(Boolean).join(' · '))}</span></button>` : '<p class="pj-feat is-none"><span class="pj-feat-l">Prochaine date</span><span class="pj-feat-c">Aucune date à venir</span></p>';
+    const hero = `<header class="pj-stage pj-hero ${p.active ? '' : 'is-off'}"><div class="pj-stage-t"><p class="pj-meta">${meta.map(esc).join('<span aria-hidden="true"> · </span>')}<span class="chip">Données fictives</span></p><h1>${esc(p.name)}</h1>
         <p class="pj-drive">${p.drive_artist_folder_id ? `<a href="#" data-act="pjSim" data-m="Ouvre le dossier Drive de l’artiste (non simulé)">${icon('folder', 'sm')}Dossier Drive</a>` : `<button class="linkbtn" type="button" data-act="pjFolder">${icon('folder', 'sm')}Créer son dossier Drive</button>`}
-          <button class="linkbtn" type="button" data-act="pjSim" data-m="Lien de la fiche artiste copié (simulé) : l’artiste remplit sa fiche et dépose ses fichiers">${icon('link', 'sm')}Copier le lien de la fiche artiste</button></p></div></div>
-      <div class="pj-acts stc-hero-a">${acts}</div></header>
-      <dl class="rep-ledger" aria-label="Activité de ${esc(p.name)}">${ledger.map(([k, v, h]) => `<div><dt>${esc(k)}</dt><dd class="v">${esc(v)}</dd><dd class="h">${esc(h)}</dd></div>`).join('')}</dl>`;
+          <button class="linkbtn" type="button" data-act="pjSim" data-m="Lien de la fiche artiste copié (simulé) : l’artiste remplit sa fiche et dépose ses fichiers">${icon('link', 'sm')}Copier le lien de la fiche artiste</button></p>
+        <div class="pj-acts">${acts}</div></div>${feat}</header>`;
     const tabs = `<nav class="stc-tabs pj-tabs" aria-label="Onglets de ${esc(p.name)}">${TABS(p).map(([k, l, n]) => `<button type="button" class="${k === tab ? 'on' : ''}" data-act="pjTab" data-tab="${k}" aria-current="${k === tab ? 'page' : 'false'}">${esc(l)}${n !== undefined && n !== '' && n !== 0 ? ` <span class="count">${esc(String(n))}</span>` : ''}</button>`).join('')}</nav>`;
     const body = { overview, dates: datesTab, suivis: suivisTab, tasks: tasksTab, logs: logsTab, links: p2 => linkList(p2, 'links', LINK_KINDS, 'https://…'), fiche: ficheTab, drive: driveTab, mails: mailsTab, admin: adminTab, members: membersTab }[tab](p);
     return `<div class="sv-top"><button class="btn ghost sm" type="button" data-act="pjBack">${icon('arrow-left', 'sm')}Projets</button></div>${hero}${tabs}<div class="pj-body">${body}</div>`;
@@ -123,12 +126,16 @@
       ${sps.length ? `<ul class="pj-sps">${sps.map(sp => `<li><input class="input" value="${esc(sp.name)}" data-pjsp="${sp.id}" aria-label="Nom du spectacle"><span class="hint">${nOf(sp.id)} date${nOf(sp.id) > 1 ? 's' : ''}</span>
           <label class="chk"><input type="checkbox" data-pjspact="${sp.id}" ${sp.active ? 'checked' : ''}><span>Proposé pour les nouvelles dates</span></label></li>`).join('')}</ul>
         <p class="hint">Budget type de chaque spectacle : non repris dans le prototype.</p>` : '<p class="muted">Aucun spectacle : les dates prennent le budget type historique de l’artiste.</p>'}</section>`;
-    const nextS = `<section class="pj-sec" aria-labelledby="pj-n-h"><h2 class="pj-h" id="pj-n-h">Prochaines dates</h2>${next.length ? `<ul class="pj-next-l">${next.map(s => `<li><button class="pj-dt" type="button" data-act="pjShow" data-id="${s.id}"><span class="mono">${esc(BK().fmtMed(s.date))} ${s.date.slice(0, 4)}</span><b>${esc(s.venue)}</b><span class="hint">${esc(s.city || '')}</span></button>${BK().statusSel(s)}</li>`).join('')}</ul>` : '<p class="muted">Aucune date à venir.</p>'}</section>`;
-    const enCours = `<section class="pj-sec" aria-labelledby="pj-e-h"><h2 class="pj-h" id="pj-e-h">En cours</h2><p><b>${tasks.length}</b> tâche${tasks.length > 1 ? 's' : ''} à faire · <b>${open.length}</b> suivi${open.length > 1 ? 's' : ''} ouvert${open.length > 1 ? 's' : ''}</p>${p.notes ? `<div class="sv-md">${esc(p.notes)}</div>` : ''}</section>`;
-    const lg = logsOf(p.id).slice(0, 3);   // V12 : actualité — les derniers échanges de l'onglet Échanges, sans nouvelle donnée
-    const news = `<section class="pj-sec" aria-labelledby="pj-l-h"><div class="stc-ps-h"><h2 class="pj-h" id="pj-l-h">Derniers échanges</h2>${logsOf(p.id).length ? `<button class="linkbtn" type="button" data-act="pjTab" data-tab="logs">Tous les échanges (${logsOf(p.id).length})</button>` : ''}</div>
-      ${lg.length ? `<ul class="pj-lastlogs">${lg.map(x => `<li><span class="pj-nd">${x.date ? esc(BK().fmtMed(x.date)) : '—'}</span><span><b>${esc(x.kind || '')}</b>${x.body ? ` — ${esc(x.body)}` : ''}</span></li>`).join('')}</ul>` : '<p class="muted">Aucun échange noté.</p>'}</section>`;
-    return `<div class="pj-over"><div class="pj-sheet">${nextS}${news}${years_}</div><div class="pj-sheet pj-side">${enCours}${spect}${accueil}</div></div>`;
+    // V13 : l'agenda se lit comme un programme (jour en grand, lieu, ville, statut en texte) ; le journal reprend les derniers échanges
+    const nextS = `<section class="pj-sec pj-agenda" aria-labelledby="pj-n-h"><div class="stc-ps-h"><h2 class="pj-h" id="pj-n-h">À l’affiche</h2><button class="linkbtn" type="button" data-act="pjTab" data-tab="dates">Toutes les dates (${showsOf(p.id).length})</button></div>
+      ${next.length ? `<ol class="pj-prog">${next.map(s => `<li><button type="button" data-act="pjShow" data-id="${s.id}"><span class="pj-pd"><b>${esc(String(Number(s.date.slice(8, 10))))}</b><span>${esc(monthOf(s.date))}</span></span>
+        <span class="pj-pv"><b>${esc(s.venue)}</b><span>${esc([s.city, BK().struct(s.structure_id)?.name !== s.venue ? BK().struct(s.structure_id)?.name : ''].filter(Boolean).join(' · '))}</span></span><span class="pj-ps">${esc(s.status)}</span></button></li>`).join('')}</ol>` : '<p class="muted">Aucune date à venir.</p>'}</section>`;
+    const enCours = `<section class="pj-sec" aria-labelledby="pj-e-h"><h2 class="pj-h" id="pj-e-h">En cours</h2><p class="pj-encours"><b>${tasks.length}</b> tâche${tasks.length > 1 ? 's' : ''} à faire · <b>${open.length}</b> suivi${open.length > 1 ? 's' : ''} ouvert${open.length > 1 ? 's' : ''}</p>${p.notes ? `<div class="sv-md pj-notes">${esc(p.notes)}</div>` : ''}</section>`;
+    const lg = logsOf(p.id).slice(0, 4);
+    const news = `<section class="pj-sec pj-journal" aria-labelledby="pj-l-h"><div class="stc-ps-h"><h2 class="pj-h" id="pj-l-h">Derniers échanges</h2>${logsOf(p.id).length ? `<button class="linkbtn" type="button" data-act="pjTab" data-tab="logs">Tous (${logsOf(p.id).length})</button>` : ''}</div>
+      ${lg.length ? `<ol class="pj-lastlogs">${lg.map(x => `<li><span class="pj-ld">${x.date ? esc(BK().fmtMed(x.date)) : 'Sans date'} · ${esc(x.kind || '')}</span><span class="pj-lb">${esc(x.body || x.url || '')}</span></li>`).join('')}</ol>` : '<p class="muted">Aucun échange noté.</p>'}</section>`;
+    return `<div class="pj-over"><div class="pj-main">${nextS}</div><aside class="pj-aside">${enCours}${news}</aside></div>
+      <div class="pj-wings">${spect}${accueil}${years_}</div>`;
   }
   function datesTab(p){
     const { esc, eur, icon, device } = X(), list = showsOf(p.id).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
