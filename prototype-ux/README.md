@@ -1,4 +1,4 @@
-# MATRICE — prototype UX/UI V11 « Booking, Suivi, Structures, Contacts et Projets »
+# MATRICE — prototype UX/UI V12 « Booking, Suivi et Répertoire »
 
 Branche `ux/refonte-uxui`, créée depuis `main` au commit `ee1f806` (v1.68.3, 26/11/2026). `main` inchangée depuis.
 Référentiel graphique sur cette branche : **cahier des charges UX/UI v1.0** (arbitrage A2). `DESIGN_SYSTEM.md` reste celui de `main`.
@@ -21,6 +21,13 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Aucune connexion : ni Supabase, ni Google, ni Pennylane, ni Brevo. Aucun appel réseau.
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
+
+## V12 (02/12/2026) — Répertoire : identité visuelle commune (non publiée)
+- Direction « registre » pour Projets, Structures et Contacts : en-têtes de fiche posés sur la page (filet fort), bandeau de chiffres à filets, listes en registre sur une seule feuille, sections de fiche séparées par des filets au lieu de grands panneaux blancs.
+- Projets : registre d'artistes avec les 3 prochaines dates ; fiche avec bandeau d'activité et « Derniers échanges » (repris de l'onglet Échanges).
+- Structures : guide de lieux (lieu, relation, date sur une ligne) ; fiche centrée sur le lieu (sans pastille d'initiales) et le contact.
+- Contacts : coordonnées visibles avec icônes dans la liste ; fiche avec les coordonnées en premier plan (Écrire / Appeler + valeur).
+- Données, règles, textes et actions inchangés. Captures avant / après : `captures/v12-repertoire/`.
 
 ## V11 (02/12/2026) — Répertoire › Projets (non publiée)
 - Module repris de `main` (js/views/projects.js, forms.js editProject) : liste des artistes (actifs en cartes, inactifs repliés, Nouveau projet), fiche avec les 11 onglets (Aperçu, Dates, Suivis, Tâches, Échanges, Liens, Fiche artiste, Drive, Modèles de mail, Administratif, Membres), formulaire Projet et suppression (texte de `main`).

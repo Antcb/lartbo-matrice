@@ -40,7 +40,7 @@
     return `<li class="ct-row"><div class="ct-who">${avatar(c)}<div class="ct-whot"><span class="ct-nl"><button class="ct-name" type="button" data-act="ctOpen" data-id="${c.id}" aria-label="${esc(`${nameOf(c)}. Ouvrir la fiche`)}">${esc(nameOf(c))}</button>${isStar(c) ? '<span class="star" title="Contact principal (★)" aria-label="contact principal">★</span>' : ''}</span>
         <span class="ct-posts">${esc(p.join(', ') || 'Poste non renseigné')}</span></div></div>
       <div class="ct-sts">${structChips(c)}</div>
-      <div class="ct-coord">${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}${c.phone ? `<a class="ct-tel" href="tel:${esc(tel(c.phone))}">${esc(c.phone)}</a>` : ''}${!c.email && !c.phone ? '<span class="muted">Aucune coordonnée</span>' : ''}${more ? `<span class="ct-sub">+ ${more} autre${more > 1 ? 's' : ''}</span>` : ''}</div>
+      <div class="ct-coord">${c.email ? `<a href="mailto:${esc(c.email)}">${icon('mail', 'sm')}<span>${esc(c.email)}</span></a>` : ''}${c.phone ? `<a class="ct-tel" href="tel:${esc(tel(c.phone))}">${icon('phone', 'sm')}<span>${esc(c.phone)}</span></a>` : ''}${!c.email && !c.phone ? '<span class="muted">Aucune coordonnée</span>' : ''}${more ? `<span class="ct-sub">+ ${more} autre${more > 1 ? 's' : ''}</span>` : ''}</div>
       <div class="ct-quick">${c.email ? `<a href="mailto:${esc(c.email)}" aria-label="Écrire à ${esc(nameOf(c))}" title="${esc(c.email)}">${icon('mail', 'sm')}</a>` : ''}${c.phone ? `<a href="tel:${esc(tel(c.phone))}" aria-label="Appeler ${esc(nameOf(c))}" title="${esc(c.phone)}">${icon('phone', 'sm')}</a>` : ''}</div></li>`;
   }
   function listPage(){
@@ -69,17 +69,17 @@
   }
   // V10.2 : fiche « carte de visite » — identité compacte avec ses coordonnées, actions à côté ; un seul bloc de largeur contenue
   // (structures, puis prospection et notes côte à côte). Aucune information retirée par rapport à la V10.1.
+  // V12 : fiche « personne » — identité sur la page (sans grand panneau), coordonnées en premier plan sous forme de lignes d'action
+  // (Écrire / Appeler + valeur), puis structures, prospection et notes. Données, textes et actions inchangés.
   function fiche(c){
     const { esc, icon } = X(), p = posts(c);
-    const act = (href, ic, l, cls = '') => `<a class="btn sm ${cls} ct-act" href="${esc(href)}">${icon(ic, 'sm')}<span>${l}</span></a>`;
-    const acts = `${c.email ? act('mailto:' + c.email, 'mail', 'Écrire', 'primary') : ''}${c.phone ? act('tel:' + tel(c.phone), 'phone', 'Appeler') : ''}
-      <button class="btn sm ct-act ct-act-edit" type="button" data-act="ctEdit" aria-label="Modifier" title="Modifier">${icon('pencil', 'sm')}<span aria-hidden="true">Modifier</span></button><button class="btn sm ghost icon ct-act" type="button" data-act="ctMore" aria-haspopup="menu" aria-label="Plus d’actions">${icon('ellipsis', 'sm')}</button>`;
-    const coords = [[c.email, 'Mail', linkMail], [c.email_2, 'Mail 2', linkMail], [c.phone, 'Téléphone', linkTel], [c.phone_2, 'Téléphone 2', linkTel]].filter(([v]) => v);
-    const hero = `<header class="ct-hero">${avatar(c, true)}<div class="ct-hero-t">
+    const acts = `<button class="btn sm ct-act ct-act-edit" type="button" data-act="ctEdit" aria-label="Modifier" title="Modifier">${icon('pencil', 'sm')}<span aria-hidden="true">Modifier</span></button><button class="btn sm ghost icon ct-act" type="button" data-act="ctMore" aria-haspopup="menu" aria-label="Plus d’actions">${icon('ellipsis', 'sm')}</button>`;
+    const coords = [[c.email, 'Écrire', 'mail', m => 'mailto:' + m], [c.email_2, 'Écrire — 2ᵉ mail', 'mail', m => 'mailto:' + m], [c.phone, 'Appeler', 'phone', t => 'tel:' + tel(t)], [c.phone_2, 'Appeler — 2ᵉ numéro', 'phone', t => 'tel:' + tel(t)]].filter(([v]) => v);
+    const hero = `<header class="ct-hero rep-folio"><div class="rep-folio-id">${avatar(c, true)}<div class="ct-hero-t"><p class="rep-kind">Contact<span class="chip">Données fictives</span></p>
         <h1>${esc(nameOf(c))}${isStar(c) ? ' <span class="star" title="Contact principal (★) — marque portée par le contact, valable dans toutes ses structures" aria-label="contact principal">★</span>' : ''}</h1>
-        <p class="ct-hero-p"><span>${esc(p.join(' · ') || 'Poste non renseigné')}</span><span class="chip">Données fictives</span></p>
-        ${coords.length ? `<dl class="ct-coords" aria-label="Coordonnées">${coords.map(([v, l, f]) => `<div><dt class="sr">${l}</dt><dd>${f(v)}</dd></div>`).join('')}</dl>` : '<p class="muted ct-nocoord">Aucune coordonnée.</p>'}</div>
-      <div class="ct-acts stc-hero-a">${acts}</div></header>`;
+        <p class="ct-hero-p">${esc(p.join(' · ') || 'Poste non renseigné')}</p></div></div>
+      <div class="ct-acts stc-hero-a">${acts}</div></header>
+      ${coords.length ? `<ul class="ct-reach" aria-label="Coordonnées de ${esc(nameOf(c))}">${coords.map(([v, l, ic, h]) => `<li><a class="ct-tile" href="${esc(h(v))}"><span class="ct-tile-l">${icon(ic, 'sm')}${esc(l)}</span><span class="ct-tile-v">${esc(v)}</span></a></li>`).join('')}</ul>` : '<p class="muted ct-nocoord">Aucune coordonnée.</p>'}`;
     const foot = `<div class="ct-side">
       <section aria-labelledby="ct-pr-h"><h2 class="ct-h" id="ct-pr-h">Prospection</h2><p>${esc(prospection(c))}</p>
         <details class="ct-help"><summary>${icon('info', 'sm')}<span>Brevo et exclusion</span></summary><p>Le désabonnement Brevo n’est jamais modifié. Exclure ou remettre en prospection (motif demandé, action tracée) n’est pas simulé ici.</p></details></section>

@@ -2407,3 +2407,201 @@ input.input[type=date]::-webkit-datetime-edit{padding:0}
 .pj-ylist span b{color:var(--c-ink)}
 .pj-mems li:first-child{padding-top:0}.pj-mems li:last-child{padding-bottom:0}
 @media (max-width:1240px){ .pj-tabs{flex-wrap:wrap;width:auto} }
+
+/* ═════════ V12 — Répertoire : identité commune « registre » (Projets, Structures, Contacts) ═════════
+   Principes : pas de grands panneaux blancs à ombre ; en-têtes de fiche posés sur la page (folio) ; un bandeau de chiffres
+   filet par filet (ledger) ; listes en registre sur une seule feuille à filets ; petites étiquettes en capitales espacées,
+   jamais en chasse fixe pour du texte courant ; tailles ≥ 14 px, contraste plein pour les noms et coordonnées. */
+.page-projets,.page-structures,.page-contacts{--rep-line:var(--hair-strong);--rep-sheet:var(--c-surface)}
+.rep-kind{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:0;font-family:var(--font-ui);font-size:calc(.75rem * var(--ts));font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--c-ink-2)}
+.rep-kind .chip{letter-spacing:.04em}
+/* folio : identité de fiche, sans surface */
+.rep-folio{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 24px;padding:6px 2px 18px;background:none;box-shadow:none;border-radius:0;border-bottom:2px solid var(--c-ink)}
+.rep-folio-id{display:flex;align-items:center;gap:16px;min-width:0}
+.rep-folio h1{margin:2px 0 0;font-family:var(--font-display);font-size:calc(2.15rem * var(--ts));font-weight:650;letter-spacing:-.03em;line-height:1.05}
+.rep-folio .stc-hero-a,.rep-folio .pj-acts,.rep-folio .ct-acts{margin:0;flex:none;justify-content:flex-end}
+/* ledger : chiffres clés en une ligne, séparés par des filets */
+.rep-ledger{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));margin:0;padding:0;border-bottom:1px solid var(--rep-line)}
+.rep-ledger>div{display:grid;align-content:start;gap:1px;padding:12px 16px 12px 0;margin:0}
+.rep-ledger>div+div{padding-left:16px;border-left:1px solid var(--hair)}
+.rep-ledger dt{font-size:var(--fs-small);color:var(--c-ink-2)}
+.rep-ledger dd{margin:0}
+.rep-ledger .v{font-family:var(--font-display);font-size:calc(1.3rem * var(--ts));font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--c-ink)}
+.rep-ledger .h{font-size:var(--fs-small);color:var(--c-ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* feuilles : surface plate, filet fin, sans ombre */
+.page-projets .pj-sheet,.page-structures .stc-hist,.page-structures .stc-side,.page-contacts .ct-sheet{box-shadow:none;border:1px solid var(--hair);border-radius:12px;background:var(--rep-sheet)}
+.page-projets .pj-sheet{padding:16px 18px;gap:16px}
+.page-projets .pj-sheet>.pj-sec+.pj-sec{padding-top:16px}
+.page-projets .stc-tabs,.page-structures .stc-tabs{margin-top:16px}
+
+/* ── Projets : un registre d'artistes — nom, actualité (prochaines dates), activité ── */
+.page-projets .pj-cards{display:block;border:1px solid var(--hair);border-radius:12px;background:var(--rep-sheet);overflow:hidden}
+.page-projets .pj-cards>li+li{border-top:1px solid var(--hair)}
+.page-projets .pj-card{display:grid;grid-template-columns:minmax(15rem,1fr) minmax(0,1.5fr) auto;align-items:center;gap:10px 28px;height:auto;padding:16px 20px;border-radius:0;box-shadow:none;background:none}
+.page-projets .pj-card:hover{background:var(--c-hover)}
+.page-projets .pj-card:focus-within{box-shadow:inset 0 0 0 2px var(--mod)}
+.pj-id{display:flex;align-items:center;gap:14px;min-width:0}
+.page-projets .pj-ph{width:40px;height:40px;border-radius:10px;font-size:calc(.85rem * var(--ts));background:var(--c-ink);color:var(--c-surface)}
+.page-projets .pj-ph.off{background:var(--hair);color:var(--c-ink-2)}
+.page-projets .pj-ph.big{width:56px;height:56px;border-radius:14px;font-size:calc(1.15rem * var(--ts))}
+.page-projets .pj-card-a{font-size:calc(1.3rem * var(--ts));letter-spacing:-.02em}
+.pj-news{display:grid;gap:4px;min-width:0}
+.pj-news-l{margin:0;font-size:var(--fs-small);color:var(--c-ink-2)}
+.pj-news-d{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.pj-news-d li{display:grid;grid-template-columns:4.6rem minmax(0,1fr);gap:10px;font-size:var(--fs-list);min-width:0}
+.pj-nd{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pj-nv{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pj-nc{color:var(--c-ink-2)}
+.pj-none{margin:0;color:var(--c-ink-2)}
+.page-projets .pj-stats{grid-column:auto;display:flex;gap:22px;padding:0;border:0}
+.page-projets .pj-stats div{min-width:4.2rem}
+.page-projets .pj-stats dd{font-size:calc(1.35rem * var(--ts))}
+.page-projets .pj-card.is-off .pj-card-a,.page-projets .pj-card.is-off .pj-nd{color:var(--c-ink-2)}
+.page-projets .pj-fold>.pj-cards{margin-top:10px}
+/* fiche */
+.page-projets .pj-hero{padding:6px 2px 18px}
+.pj-hero-t{gap:4px}
+.page-projets .pj-meta .chip{margin-left:4px}
+.page-projets .pj-drive{margin-top:4px;font-size:var(--fs-list)}
+.page-projets .pj-over{grid-template-columns:minmax(0,1.55fr) minmax(19rem,1fr);gap:16px}
+.pj-lastlogs{list-style:none;margin:0;padding:0;display:grid}
+.pj-lastlogs li{display:grid;grid-template-columns:5.2rem minmax(0,1fr);gap:10px;padding:8px 0;font-size:var(--fs-list);line-height:1.45}
+.pj-lastlogs li+li{border-top:1px solid var(--hair)}
+.page-projets .pj-next-l li{padding:9px 0}
+.page-projets .pj-dt{grid-template-columns:7.5rem minmax(0,1fr)}
+.page-projets .pj-dt .mono{font-family:var(--font-ui);font-weight:600;font-variant-numeric:tabular-nums}
+
+/* ── Structures : le lieu d'abord, la relation ensuite — un guide de lieux en registre ── */
+.page-structures .stc-cards{display:block;border:1px solid var(--hair);border-radius:12px;background:var(--rep-sheet);overflow:hidden}
+.page-structures .stc-cards>li+li{border-top:1px solid var(--hair)}
+.page-structures .stc-card{display:grid;grid-template-columns:minmax(16rem,1.35fr) minmax(13rem,1fr) minmax(10rem,.62fr);grid-template-areas:"lieu rel date" "via via via";align-items:center;gap:4px 24px;height:auto;padding:14px 20px;border-radius:0;box-shadow:none;background:none}
+.page-structures .stc-card:hover{background:var(--c-hover);box-shadow:none}
+.page-structures .stc-card:focus-within{box-shadow:inset 0 0 0 2px var(--mod)}
+.page-structures .stc-card-h{grid-area:lieu;display:block;min-width:0}
+.page-structures .stc-card .stc-mono{display:none}
+.page-structures .stc-card-t{display:grid;gap:1px;min-width:0}
+.page-structures .stc-card .stc-kind{font-family:var(--font-ui);font-size:calc(.75rem * var(--ts));font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--c-ink-2)}
+.page-structures .stc-card-a{font-size:calc(1.2rem * var(--ts));letter-spacing:-.015em}
+.page-structures .stc-card-loc{font-size:var(--fs-list);color:var(--c-ink)}
+.page-structures .stc-card-loc .ico{display:none}
+.page-structures .stc-card-loc .muted{color:var(--c-ink-2)}
+.page-structures .stc-card-c{grid-area:rel;padding:0;border:0;margin:0}
+.page-structures .stc-card-f{grid-area:date;padding:0;border:0;margin:0;font-size:var(--fs-list);color:var(--c-ink)}
+.page-structures .stc-card-f .ico{display:none}
+.page-structures .stc-via{grid-area:via;margin:0}
+.page-structures .stc-card .stc-off,.page-structures .stc-card .stc-km{position:static}
+/* fiche */
+.page-structures .stc-hero.rep-folio{display:grid;grid-template-columns:minmax(0,1fr) minmax(15rem,20rem);grid-template-areas:"id pc" "figs figs";align-items:end;gap:0 28px;padding:6px 2px 0;border-bottom:0;background:none;box-shadow:none}
+.page-structures .stc-hero-id{align-self:end;padding-bottom:18px}
+.page-structures .stc-hero .stc-mono.big{width:56px;height:56px;border-radius:14px;font-size:calc(1.15rem * var(--ts));background:var(--c-ink);color:var(--c-surface);box-shadow:none}
+.page-structures .stc-hero.is-off .stc-mono.big{background:var(--hair);color:var(--c-ink-2)}
+.page-structures .stc-hero .stc-kind{font-family:var(--font-ui);font-size:calc(.75rem * var(--ts));font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--c-ink-2)}
+.page-structures .stc-hero h1{font-size:calc(2.15rem * var(--ts));letter-spacing:-.03em;line-height:1.05}
+.page-structures .stc-loc{font-size:var(--fs-list)}
+.page-structures .stc-pcard{align-self:end;margin-bottom:18px;padding:2px 0 2px 18px;border-radius:0;background:none;box-shadow:none;border-left:2px solid var(--c-ink)}
+.page-structures .stc-pc-n{font-size:calc(1.05rem * var(--ts))}
+.page-structures .stc-figs{margin:0;border-top:2px solid var(--c-ink);border-bottom:1px solid var(--rep-line)}
+.page-structures .stc-figs>div{background:none}
+.page-structures .stc-hist{padding:14px 18px}
+.page-structures .stc-ps{padding:14px 18px}
+
+/* ── Contacts : la personne et ses coordonnées, à portée de main ── */
+.page-contacts .ct-book{border:1px solid var(--hair);border-radius:12px;box-shadow:none;background:var(--rep-sheet)}
+.page-contacts .ct-name{font-size:calc(1.08rem * var(--ts))}
+.page-contacts .ct-av{width:32px;height:32px;border-radius:50%;font-size:calc(.75rem * var(--ts))}
+.page-contacts .ct-coord{gap:2px;font-size:var(--fs-list)}
+.page-contacts .ct-coord a{display:inline-flex;align-items:center;gap:7px;color:var(--c-ink)}
+.page-contacts .ct-coord a .ico{flex:none;color:var(--c-ink-2)}
+.page-contacts .ct-coord a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* fiche */
+.page-contacts .ct-card{display:grid;gap:0;max-width:60rem;background:none;box-shadow:none;border-radius:0}
+.page-contacts .ct-hero.rep-folio{display:flex;padding:6px 2px 16px;border-radius:0;background:none;box-shadow:none}
+.page-contacts .ct-av.big{width:56px;height:56px;font-size:calc(1.15rem * var(--ts));background:var(--c-ink);color:var(--c-surface)}
+.page-contacts .ct-hero-t{gap:2px}
+.page-contacts .ct-hero-p{font-size:calc(1rem * var(--ts));color:var(--c-ink-2)}
+.ct-reach{list-style:none;margin:0 0 16px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));border-bottom:1px solid var(--rep-line)}
+.ct-reach li{min-width:0}
+.ct-reach li+li .ct-tile{border-left:1px solid var(--hair)}
+.ct-tile{display:grid;gap:2px;padding:12px 16px 14px 0;color:var(--c-ink);text-decoration:none;min-width:0}
+.ct-reach li+li .ct-tile{padding-left:16px}
+.ct-tile-l{display:inline-flex;align-items:center;gap:7px;font-size:var(--fs-small);font-weight:600;color:var(--mod-ink)}
+.ct-tile-v{font-family:var(--font-display);font-size:calc(1.15rem * var(--ts));font-weight:550;letter-spacing:-.005em;overflow-wrap:anywhere}
+.ct-tile:hover .ct-tile-v{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.ct-tile:focus-visible{outline:2px solid var(--mod);outline-offset:-2px;border-radius:6px}
+.page-contacts .ct-sheet{padding:4px 18px}
+
+/* ── iPad / Mac en fenêtre réduite (≤ 1100 px) ── */
+@media (max-width:1100px){
+  .page-projets .pj-card{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"id stats" "news news";align-items:start}
+  .page-projets .pj-id{grid-area:id}.page-projets .pj-news{grid-area:news;padding-left:54px}.page-projets .pj-stats{grid-area:stats}
+  .page-projets .pj-over{grid-template-columns:minmax(0,1fr)}
+  .page-structures .stc-card{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-areas:"lieu rel" "lieu date" "via via";align-items:start}
+  .page-structures .stc-hero.rep-folio{grid-template-columns:minmax(0,1fr);grid-template-areas:"id" "pc" "figs"}
+  .page-structures .stc-hero-id{padding-bottom:12px}
+  .page-structures .stc-pcard{margin-bottom:16px}
+  .rep-folio{flex-wrap:wrap;align-items:flex-start}
+  .rep-folio .stc-hero-a,.rep-folio .pj-acts,.rep-folio .ct-acts{width:auto}
+}
+/* ── iPhone ── */
+@media (max-width:760px){
+  .rep-folio{padding:2px 0 14px;gap:12px}
+  .rep-folio-id{gap:12px;align-items:flex-start}
+  .rep-folio h1,.page-structures .stc-hero h1{font-size:calc(1.55rem * var(--ts))}
+  .page-projets .pj-ph.big,.page-structures .stc-hero .stc-mono.big,.page-contacts .ct-av.big{width:44px;height:44px;border-radius:12px;font-size:calc(.95rem * var(--ts))}
+  .page-contacts .ct-av.big{border-radius:50%}
+  .rep-ledger{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rep-ledger>div{padding:10px 12px 10px 0}
+  .rep-ledger>div+div{padding-left:12px}
+  .rep-ledger>div:nth-child(odd){padding-left:0;border-left:0}
+  .rep-ledger>div:nth-child(n+3){border-top:1px solid var(--hair)}
+  .page-projets .pj-card{grid-template-columns:minmax(0,1fr);grid-template-areas:"id" "news" "stats";padding:14px;gap:10px}
+  .page-projets .pj-news{padding-left:0}
+  .page-projets .pj-stats{gap:18px}
+  .page-projets .pj-sheet,.page-structures .stc-hist,.page-structures .stc-ps{padding:14px}
+  .page-structures .stc-card{grid-template-columns:minmax(0,1fr);grid-template-areas:"lieu" "rel" "date" "via";padding:14px;gap:8px}
+  .page-structures .stc-card-c{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .page-structures .stc-pcard{padding-left:14px}
+  .ct-reach{grid-template-columns:minmax(0,1fr)}
+  .ct-reach li+li .ct-tile{border-left:0;border-top:1px solid var(--hair);padding-left:0}
+  .ct-tile{padding:12px 0;min-height:44px}
+  .page-contacts .ct-sheet{padding:2px 14px}
+}
+/* V12 — fiches : contenu posé sur la page, sections séparées par des filets (pas de grande feuille blanche) */
+.page-projets .pj-body .pj-sheet,.page-structures .stc-hist,.page-structures .stc-side,.page-contacts .ct-sheet{border:0;border-radius:0;background:none;padding:0}
+.page-projets .pj-body .pj-sheet{gap:0}
+.page-projets .pj-body .pj-sheet>.pj-sec{padding:16px 0 18px;border-top:1px solid var(--rep-line)}
+.page-projets .pj-body .pj-sheet>.pj-sec:first-child{border-top:0;padding-top:4px}
+.page-projets .pj-over{gap:40px}
+.page-structures .stc-home{gap:40px}
+.page-structures .stc-main{gap:0}
+.page-structures .stc-hist{padding:4px 0 18px}
+.page-structures .stc-main>.stc-side{border-top:1px solid var(--rep-line)}
+.page-structures .stc-ps{padding:16px 0 18px}
+.page-structures .stc-side>.stc-ps:first-child{padding-top:4px}
+.page-structures .stc-ps+.stc-ps{border-top:1px solid var(--rep-line)}
+.page-structures .stc-main>.stc-side>.stc-ps:first-child{padding-top:16px}
+.page-contacts .ct-sheet{padding:0}
+.page-contacts .ct-sheet>*{border-color:var(--rep-line)}
+.page-contacts .ct-av.big{background:var(--hair);color:var(--c-ink)}
+.page-structures .stc-hero .stc-mono.big{display:none}
+.page-structures .stc-hero-id{gap:0}
+.page-structures .stc-card{padding:12px 20px}
+.page-contacts .ct-coord{justify-items:start;text-align:left}
+.page-projets .pj-meta{text-transform:none;letter-spacing:0;font-size:var(--fs-list);font-weight:500}
+/* champs posés sur la page : contraste du fond de champ conservé */
+.page-projets .pj-body .input,.page-structures .stc-body .input,.page-contacts .ct-sheet .input{background:var(--c-surface)}
+.page-contacts .ct-links{padding:4px 0 18px}
+.page-contacts .ct-side{border-top:1px solid var(--rep-line)}
+.page-contacts .ct-side section{padding:16px 24px 18px 0}
+.page-contacts .ct-side section+section{padding-left:24px}
+@media (max-width:760px){
+  .page-contacts .ct-links{padding:2px 0 14px}
+  .page-contacts .ct-side section,.page-contacts .ct-side section+section{padding:14px 0}
+}
+.page-contacts .ct-hero.rep-folio{border-bottom:2px solid var(--c-ink)}
+.page-contacts .ct-reach{border-top:0}
+@media (max-width:760px){
+  .page-projets .pj-hero .pj-ph{display:none}
+  .page-projets .pj-dt{grid-template-columns:minmax(0,1fr)}
+  .page-projets .pj-dt .hint{grid-column:1}
+}
