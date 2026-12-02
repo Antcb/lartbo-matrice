@@ -120,6 +120,7 @@ export function planImport(fichier, base, options, outils){
       notePar(name, {cible: null, ligne: l.ligne, motif, cp: cpKey(l.postal_code, pays)}); };
     if (!name){ bloque('rejet', 'Nom manquant'); continue; }
     if (ref && refCount.get(ref) > 1){ bloque('a_verifier', `Référence « ${txt(l.ref)} » utilisée sur plusieurs lignes du fichier`); continue; }
+    if (Array.isArray(l.stref_incoherent)){ bloque('a_verifier', `Réf. transfert de structure incohérente : même réf. avec des champs différents sur les lignes ${l.stref_incoherent.join(', ')} — chaque structure doit avoir sa propre réf. (ou la retirer)`); continue; }
     const gmail = txt(l.generic_email);
     if (gmail && !mailOk(gmail)){ bloque('rejet', `E-mail générique invalide : « ${gmail} »`); continue; }
     const tags = (txt(l.tags) || '').split(/[;,]/).map(txt).filter(Boolean);
@@ -530,18 +531,24 @@ export function estExempleRangee(r){
  */
 export function fichierDeFeuille(rangees, norm){
   const nk = v => norm(String(v instanceof Date ? v.toISOString() : txt(v) ?? '')).replace(/\s+/g, ' ').trim();
-  const fichier = {structures: [], contacts: [], lieux: []}, vues = new Map();
+  const fichier = {structures: [], contacts: [], lieux: []}, vues = new Map(), parStref = new Map();
+  // signature de TOUS les champs de structure de la ligne (hors réf.) : même réf. + champs différents = ligne copiée puis modifiée
+  const sig = s => Object.keys(s).filter(k => k !== 'stref').sort().map(k => k + '=' + (k === 'postal_code' ? cpKey(s[k], s.country) ?? '' : nk(s[k]))).filter(x => !x.endsWith('=')).join('|');
   for (const r of rangees){
     let ref = null;
     if (plein(r.s)){
       // transfert : la réf. d'origine décide (deux structures identiques restent deux) ; sinon, mêmes champs = même structure
-      const emp = txt(r.s.stref) ? 'ref:' + txt(r.s.stref).toLowerCase() : COLS_STRUCTURE.map(([c]) => c === 'postal_code' ? cpKey(r.s[c], r.s.country) ?? '' : nk(r.s[c])).join('|');
+      const stref = txt(r.s.stref)?.toLowerCase();
+      const emp = stref ? 'ref:' + stref + '#' + sig(r.s) : COLS_STRUCTURE.map(([c]) => c === 'postal_code' ? cpKey(r.s[c], r.s.country) ?? '' : nk(r.s[c])).join('|');
       if (vues.has(emp)) ref = vues.get(emp);
-      else { ref = 'L' + r.ligne; vues.set(emp, ref); fichier.structures.push({...r.s, ligne: r.ligne, rangee: r.ligne, ref}); }
+      else { ref = 'L' + r.ligne; vues.set(emp, ref); const st = {...r.s, ligne: r.ligne, rangee: r.ligne, ref}; fichier.structures.push(st);
+        if (stref){ if (!parStref.has(stref)) parStref.set(stref, []); parStref.get(stref).push(st); } }
     }
     (r.c || []).forEach((c, i) => { if (plein(c)) fichier.contacts.push({...c, ligne: `${r.ligne} · Contact ${i + 1}`, rangee: r.ligne, sref: ref}); });
     (r.l || []).forEach((l, i) => { if (plein(l)) fichier.lieux.push({...l, ligne: `${r.ligne} · Salle ou festival ${i + 1}`, rangee: r.ligne, sref: ref}); });
   }
+  // (relecture B1 v1.81.3) une même réf. de structure sur des lignes aux champs différents : jamais fusionnées ni devinées → « À vérifier »
+  for (const sts of parStref.values()) if (sts.length > 1) sts.forEach(st => { st.stref_incoherent = sts.map(x => x.ligne); });
   return fichier;
 }
 

@@ -392,6 +392,17 @@ ok(R.estExempleRangee({...R.EXEMPLES_FEUILLE[1], l: [{...R.EXEMPLES_FEUILLE[1].l
   eq(pc.lignes.filter(r => r.onglet === 'Contacts').map(r => r.statut + ' · ' + r.motif.split(' sur ')[0]), Array(4).fill(null).map((_, i) => i < 2 ? 'a_verifier · Réf. transfert incohérente : noms différents' : 'a_verifier · Réf. transfert incohérente : adresses différentes'),
     'réf. transfert portée par deux noms ou deux adresses : « À vérifier », aucune fiche');
   eq(pc.ops.filter(o => o.table === 'contacts').length, 0, 'réf. transfert incohérente : aucune fiche créée');
+  // (relecture B1 v1.81.3) ligne de structure copiée (réf. de structure comprise) puis modifiée : jamais fondue dans la première
+  const rs = [{ligne: 2, s: {name: 'Alpha', postal_code: '75001', stref: 'X1'}, c: [{first_name: 'Léa', last_name: 'Un', email: 'lea@alpha.example'}], l: []},
+    {ligne: 3, s: {name: 'Gamma', postal_code: '69001', stref: 'X1'}, c: [{first_name: 'Tom', last_name: 'Deux', email: 'tom@gamma.example'}], l: []},
+    {ligne: 4, s: {name: 'Delta', postal_code: '13001', stref: 'X2'}, c: [{first_name: 'Ana', last_name: 'Trois', email: 'ana@delta.example'}], l: []},
+    {ligne: 5, s: {name: 'Delta', postal_code: '13001', stref: 'X2'}, c: [{first_name: 'Bob', last_name: 'Quatre', email: 'bob@delta.example'}], l: []}];
+  const ps = plan(R.fichierDeFeuille(rs, nrm), {structures: [], contacts: [], contact_structures: [], structure_events: []});
+  eq(ps.lignes.filter(r => r.onglet === 'Structures').map(r => r.nom + ' · ' + r.statut + ' · ' + r.motif.split(' :')[0]),
+    ['Alpha · a_verifier · Réf. transfert de structure incohérente', 'Gamma · a_verifier · Réf. transfert de structure incohérente', 'Delta · creation · '],
+    'même réf. de structure avec des champs différents : les deux lignes « À vérifier » ; mêmes champs = suite de la même structure');
+  eq(ps.ops.filter(o => o.table === 'contact_structures').length, 2, 'aucun contact rattaché à une structure « À vérifier » (seuls Ana et Bob, à Delta)');
+  eq(ps.lignes.filter(r => r.onglet === 'Contacts' && /Léa|Tom/.test(r.nom)).map(r => r.statut), ['a_verifier', 'a_verifier'], 'contacts des structures incohérentes « À vérifier »');
   eq(R.colonnesFeuille(['Contact 0 — Prénom', 'Contact 1 — E-mail 2', 'Contact 1 — Fonctions de la fiche'], nrm), [null, {cle: 'email_2', bloc: 'contact', n: 1}, {cle: 'roles', bloc: 'contact', n: 1}],
     '« Contact 0 » non reconnu (signalé) ; colonnes du transfert lues');
   eq(R.entetesFeuille().some(c => ['email_2', 'phone_2', 'roles'].includes(c.cle)), false, 'modèle vierge : sans les colonnes du transfert');
