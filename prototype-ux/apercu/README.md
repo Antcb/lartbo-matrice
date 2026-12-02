@@ -1,7 +1,7 @@
-# MATRICE — aperçu du prototype UX/UI (V13.1)
+# MATRICE — aperçu du prototype UX/UI (V14)
 
 Aperçu statique, lisible sans JavaScript : captures Mac (1440 × 900) et iPhone (393 × 852) de chaque écran, puis le texte affiché.
-Données fictives. Branche `ux/refonte-uxui`, commit `1ccb11b`, généré le 02/12/2026 16:20:18.
+Données fictives. Branche `ux/refonte-uxui`, commit `5e16c4b`, généré le 02/12/2026 18:20:42.
 Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code : https://github.com/Antcb/lartbo-matrice/tree/ux/refonte-uxui/prototype-ux
 
 ## Écrans
@@ -2292,7 +2292,7 @@ Prochaine date 28 nov. 2026
 ```text
 Structures
 
-SALLE · CAFÉ CONCERT
+Salle · Café Concert
 
 La Cale Sèche
 
@@ -2385,7 +2385,7 @@ Brest · 220 pers. · Payant · 12 € en moyenne
 ```text
 Structures
 
-SALLE · CAFÉ CONCERT
+Salle · Café Concert
 
 La Cale Sèche
 
@@ -2660,16 +2660,13 @@ en cours
 tâches
 3
 déc. 2026
-La Cale Sèche
-Brest
+La Cale Sèche · Brest
 6
 févr. 2027
-La Fabrique Sonore
-Lille
+La Fabrique Sonore · Lille
 7
 févr. 2027
-Le 106
-Rouen
+Le 106 · Rouen
 Lune Ardente
 
 Production
@@ -2682,16 +2679,13 @@ en cours
 tâche
 28
 nov. 2026
-Le Hangar Bleu
-Nantes
+Le Hangar Bleu · Nantes
 12
 déc. 2026
-Salle Paul-Verdier
-Lyon
+Salle Paul-Verdier · Lyon
 12
 mars 2027
-Le Rocher
-Marseille
+Le Rocher · Marseille
 Nadia Ferrant Trio
 
 Production
@@ -2704,16 +2698,13 @@ en cours
 tâche
 5
 déc. 2026
-Théâtre du Rempart
-Dijon
+Théâtre du Rempart · Dijon
 29
 janv. 2027
-La Péniche
-Lille
+La Péniche · Lille
 30
 janv. 2027
-L’Ancienne Belgique
-Bruxelles
+L’Ancienne Belgique · Bruxelles
 Orchestre de Minuit
 
 Production
@@ -2729,12 +2720,10 @@ déc. 2026
 Soirée privée — Domaine des Cèdres
 16
 janv. 2027
-Le Préau
-Tours
+Le Préau · Tours
 2
 avr. 2027
-Opéra de Limoges
-Limoges
+Opéra de Limoges · Limoges
 Projets inactifs 1
 ```
 </details>
@@ -2766,7 +2755,7 @@ Copier le lien de la fiche artiste
 Nouvelle date
 Nouvelle tâche
 Modifier
-PROCHAINE DATE
+Prochaine date
 28
 nov. 2026
 Le Hangar Bleu
@@ -2895,7 +2884,7 @@ Copier le lien de la fiche artiste
 Nouvelle date
 Nouvelle tâche
 Modifier
-PROCHAINE DATE
+Prochaine date
 28
 nov. 2026
 Le Hangar Bleu
