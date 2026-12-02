@@ -106,6 +106,8 @@ export const ACTIONS = {
   toggleUser: () => { S.userOpen = !S.userOpen; S.notifOpen = false; render(); },
   // (v1.82, Priorité 15) menu du compte › Mes préférences : Réglages, panneau personnel en tête (Notifications)
   openMyPrefs: () => { go('settings'); document.getElementById('prefs-perso')?.scrollIntoView({block: 'start'}); },
+  // (v1.82, Priorité 15) Suivi › Relances à vérifier : rétablissement accessible sans passer par la cloche
+  restoreRelances: async t => { const n = byId('notifications', t.dataset.id); if (!n) return; const {restoreRelancesAsk} = await import('./mailbox.js'); await restoreRelancesAsk(n); },
   readAllNotifs: async () => { const me = S.user.email;
     for (const n of unreadNotifs()) await save('notifications', n.id, {read_by:[...(n.read_by||[]), me]}, {rerender:false});
     render(); },

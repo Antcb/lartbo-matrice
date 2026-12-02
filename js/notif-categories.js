@@ -8,6 +8,9 @@
  * (table user_preferences, colonne notif_off = {catégorie: instant de la désactivation}). Une catégorie désactivée masque les
  * notifications créées APRÈS sa désactivation (les plus anciennes, déjà reçues, restent), dans la cloche et dans le récapitulatif
  * quotidien par mail ; rien d'autre ne change (rappels, tâches, relances, brouillons de boucles, étapes en rouge, messagerie).
+ * Réactivation (décision d'Anthony du 02/12/2026, 17 h 48) : la coupure terminée est gardée par le SERVEUR (notif_coupures =
+ * {catégorie: [[début, fin], …]}) ; ce qui est arrivé PENDANT la coupure reste masqué (ni cloche, ni compteur, ni récapitulatif),
+ * seules les notifications créées après la réactivation sont reçues ; celles d'avant la coupure gardent leur état lu / non lu.
  * Alertes indispensables et type inconnu : toujours affichés.
  */
 
@@ -20,7 +23,7 @@ export const NOTIF_CATEGORIES = [
   {id: 'contrats_signer', label: 'Contrats à signer', emise: true, optionnelle: true,
     types: ['contrat_signe'], detail: '« Contrat signé à récupérer » (contrat envoyé, signature de l’organisateur attendue).'},
   {id: 'relances_prospection', label: 'Relances de prospection', emise: true, optionnelle: true,
-    types: ['suivi:mail-relances:'], detail: '« Relances à vérifier » : relances annulées par un mail rattaché depuis à un autre suivi (seul accès pour les rétablir). Les tâches de relance elles-mêmes ne sont pas des notifications.'},
+    types: ['suivi:mail-relances:'], detail: '« Relances à vérifier » : relances annulées par un mail rattaché depuis à un autre suivi. Même coupée, elles restent consultables et rétablissables dans Suivi › Relances à vérifier. Les tâches de relance elles-mêmes ne sont pas des notifications.'},
   {id: 'reponses_mails', label: 'Réponses aux mails', emise: true, optionnelle: true,
     types: ['suivi:mail-reponse:', 'suivi:mail-auto:'], detail: '« Réponse reçue » et « Réponse automatique » d’un organisateur (le mail reste dans la messagerie et suspend les relances comme aujourd’hui).'},
   {id: 'taches', label: 'Tâches', emise: false, optionnelle: false, types: [],
@@ -62,10 +65,20 @@ export function desactivees(notifOff){
   return out;
 }
 
-/** Notification masquée pour cet utilisateur : catégorie désactivée AVANT la création de la notification */
-export function estMasquee(n, notifOff){
-  const depuis = desactivees(notifOff)[categorieDe(n)];
-  if (!depuis) return false;
+/** Coupures terminées lues (notif_coupures) : intervalles [début, fin[ lisibles des catégories désactivables seulement */
+export function coupures(notifCoupures){
+  const out = {};
+  if (!notifCoupures || typeof notifCoupures !== 'object' || Array.isArray(notifCoupures)) return out;
+  for (const [k, v] of Object.entries(notifCoupures)) if (DESACTIVABLES.includes(k) && Array.isArray(v))
+    out[k] = v.filter(x => Array.isArray(x) && x.length === 2 && x.every(d => typeof d === 'string' && !Number.isNaN(Date.parse(d)))).map(([d, f]) => [Date.parse(d), Date.parse(f)]);
+  return out;
+}
+
+/** Notification masquée pour cet utilisateur : créée pendant une coupure de sa catégorie (en cours : notif_off ; terminée : notif_coupures) */
+export function estMasquee(n, notifOff, notifCoupures = null){
+  const cat = categorieDe(n), depuis = desactivees(notifOff)[cat], passees = coupures(notifCoupures)[cat] || [];
+  if (!depuis && !passees.length) return false;
   const cree = Date.parse(n?.created_at || '');
-  return Number.isNaN(cree) || cree >= Date.parse(depuis);   // date de création illisible : traitée comme récente (masquée)
+  if (Number.isNaN(cree)) return !!depuis;   // date de création illisible : traitée comme récente (masquée si coupure en cours)
+  return (!!depuis && cree >= Date.parse(depuis)) || passees.some(([d, f]) => cree >= d && cree < f);
 }

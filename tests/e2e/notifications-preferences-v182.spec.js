@@ -161,3 +161,94 @@ test('5. téléphone (390 px) : panneau lisible, sans défilement horizontal, ca
   if (process.env.ESSAIS_DIR) await page.locator('#prefs-perso').screenshot({ path: `${process.env.ESSAIS_DIR}/preferences-ordinateur.png` });
   expectClean(ctx); await context.close();
 });
+
+// ── Ajustements du 02/12/2026, 17 h 48 ──
+const T0 = Date.now(), iso = m => new Date(T0 + m * 60_000).toISOString();
+const horloge = (page, m) => page.evaluate(t => { window.__SERVER_NOW = t; }, iso(m));
+const etat = page => page.evaluate(async () => { const { visibleNotifs, unreadNotifs } = await import('./js/selectors.js');
+  const u = new Set(unreadNotifs().map(n => n.id));
+  return { vues: visibleNotifs().filter(n => n.id.startsWith('t-')).map(n => n.id + (u.has(n.id) ? ':non-lue' : ':lue')).sort(), compteur: u.size }; });
+
+test('6. réactivation sur un seul compte : avant / pendant / après — « pendant » ne revient pas, « avant » garde son état', async ({ browser }) => {
+  const a = await ouvrir(browser, A);
+  // deux notifications d'AVANT la coupure : une lue, une non lue (« Réponses aux mails »)
+  await evenement(a.page, [
+    { id: 't-avant-lue', kind: 'suivi', dedupe_key: 'mail-reponse:a1', title: 'Réponse reçue — Avant (lue)', created_at: iso(-10), read_by: [A] },
+    { id: 't-avant', kind: 'suivi', dedupe_key: 'mail-reponse:a2', title: 'Réponse reçue — Avant', created_at: iso(-9), read_by: [] }]);
+  const base = (await etat(a.page)).compteur;
+  await ouvrirPrefs(a.page);
+  await horloge(a.page, 0); await decocher(a.page, 'reponses_mails');
+  await evenement(a.page, [{ id: 't-pendant', kind: 'suivi', dedupe_key: 'mail-reponse:b', title: 'Réponse reçue — Pendant', created_at: iso(1), read_by: [] }]);
+  expect((await etat(a.page)).vues).toEqual(['t-avant-lue:lue', 't-avant:non-lue']);
+  await horloge(a.page, 2); await caseDe(a.page, 'reponses_mails').check(); await expect(a.page.locator('.toast').last()).toContainText('réactivées');
+  const pref = await a.page.evaluate(() => window.__DB.user_preferences[0]);
+  expect(pref.notif_off).toEqual({});
+  expect(pref.notif_coupures.reponses_mails).toEqual([[iso(0), iso(2)]]);
+  // juste après la réactivation : « pendant » ne revient ni dans la cloche ni dans le compteur
+  const r = await etat(a.page);
+  expect(r.vues).toEqual(['t-avant-lue:lue', 't-avant:non-lue']);
+  expect(r.compteur).toBe(base);
+  await evenement(a.page, [{ id: 't-apres', kind: 'suivi', dedupe_key: 'mail-reponse:c', title: 'Réponse reçue — Après', created_at: iso(3), read_by: [] }]);
+  const r2 = await etat(a.page);
+  expect(r2.vues).toEqual(['t-apres:non-lue', 't-avant-lue:lue', 't-avant:non-lue']);
+  expect(r2.compteur).toBe(base + 1);
+  await a.page.locator('[data-act=toggleNotifs]').click();
+  await expect(a.page.locator('.notif-menu')).toContainText('Réponse reçue — Après');
+  await expect(a.page.locator('.notif-menu')).not.toContainText('Réponse reçue — Pendant');
+  await a.page.locator('[data-act=toggleNotifs]').click();
+  // autre appareil : même résultat (coupure gardée par le serveur)
+  const seed = await a.page.evaluate(() => JSON.stringify(window.__DB));
+  const a2 = await ouvrir(browser, A, seed);
+  expect((await etat(a2.page)).vues).toEqual(['t-apres:non-lue', 't-avant-lue:lue', 't-avant:non-lue']);
+  // l'autre compte n'a rien coupé : il voit les trois
+  const b = await ouvrir(browser, B, seed);
+  expect((await etat(b.page)).vues).toEqual(['t-apres:non-lue', 't-avant-lue:non-lue', 't-avant:non-lue', 't-pendant:non-lue']);
+  // une coupure envoyée par le client est ignorée (seul le serveur l'écrit)
+  const forge = await a.page.evaluate(async () => { const { sb } = await import('./js/data.js');
+    return (await sb.from('user_preferences').upsert({ email: 'testeur@example.com', notif_off: {}, notif_coupures: { reponses_mails: [['2000-01-01T00:00:00Z', '2100-01-01T00:00:00Z']] } }).select().single()).data.notif_coupures; });
+  expect(forge.reponses_mails).toEqual([[iso(0), iso(2)]]);
+  for (const x of [a, a2, b]) { expectClean(x.ctx); await x.context.close(); }
+});
+
+test('7. « Relances à vérifier » coupée par les deux comptes : cloche silencieuse, relance consultable et rétablie depuis Suivi', async ({ browser }) => {
+  const a = await ouvrir(browser, A);
+  await ouvrirPrefs(a.page); await decocher(a.page, 'relances_prospection');
+  let seed = await a.page.evaluate(() => JSON.stringify(window.__DB));
+  const b = await ouvrir(browser, B, seed);
+  await ouvrirPrefs(b.page); await decocher(b.page, 'relances_prospection');
+  // la base du serveur réunit les deux préférences ; l'événement (relances annulées puis mail rattaché ailleurs) arrive ensuite
+  const prefsB = await b.page.evaluate(() => window.__DB.user_preferences.find(p => p.email === 'collegue@example.com'));
+  const db = JSON.parse(seed); db.user_preferences.push(prefsB);
+  db.tasks.push({ id: 'tk-r1', title: 'Relance mail', prospect_id: 'pr-1', auto_kind: 'relance_mail', status: 'Cancelled', deadline: '2099-01-10',
+      notes: 'Suspendue automatiquement : réponse reçue le 02/12/2026 (prog@salle-fictive.example).', created_at: iso(-60) },
+    { id: 'tk-r2', title: 'Relance téléphone', prospect_id: 'pr-1', auto_kind: 'relance_tel', status: 'Cancelled', deadline: '2099-01-20',
+      notes: 'Suspendue automatiquement : réponse reçue le 02/12/2026 (prog@salle-fictive.example).', created_at: iso(-60) });
+  db.notifications.push({ id: 'nt-rel', kind: 'suivi', dedupe_key: 'mail-relances:msg-9:pr-1', title: 'Relances à vérifier — Salle Fictive',
+    body: 'Relances de « Suivi » annulées par un message désormais rattaché à « aucun suivi » : à vérifier. Ouvrir pour les rétablir.', created_at: plusTard(), read_by: [] });
+  seed = JSON.stringify(db);
+  for (const x of [a, b]) await x.context.close();
+  for (const email of [A, B]) {
+    const x = await ouvrir(browser, email, seed);
+    // cloche silencieuse pour cette catégorie
+    expect(await cloche(x.page)).not.toContain('Relances à vérifier — Salle Fictive');
+    await x.page.locator('[data-act=toggleNotifs]').click();
+    await expect(x.page.locator('.notif-menu')).not.toContainText('Relances à vérifier');
+    await x.page.locator('[data-act=toggleNotifs]').click();
+    // Suivi : la relance reste consultable…
+    await x.page.evaluate(async () => (await import('./js/app.js')).go('prospects'));
+    const bloc = x.page.locator('#relances-a-verifier');
+    await expect(bloc).toContainText('Relances à vérifier (1)');
+    await expect(bloc).toContainText('annulées par un message désormais rattaché');
+    await expect(bloc.locator('[data-relance=nt-rel] td.num')).toHaveText('2');
+    if (email === B) {
+      // … et récupérable : même fenêtre que depuis la cloche, puis les relances reviennent « À faire »
+      await bloc.getByRole('button', { name: 'Rétablir…' }).click();
+      await x.page.getByRole('button', { name: 'Rétablir les relances' }).click();
+      await expect(x.page.locator('.toast').last()).toContainText('2 relances rétablies');
+      expect(await x.page.evaluate(() => window.__calls.filter(c => c.rpc === 'mail_restore_relances').map(c => c.args))).toEqual([{ p_message: 'msg-9', p_prospect: 'pr-1', p_deadline: null }]);
+      expect(await x.page.evaluate(() => window.__DB.tasks.filter(t => t.id.startsWith('tk-r')).map(t => t.status))).toEqual(['To Do', 'To Do']);
+      await expect(x.page.locator('#relances-a-verifier')).toHaveCount(0);
+    }
+    expectClean(x.ctx); await x.context.close();
+  }
+});

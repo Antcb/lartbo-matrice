@@ -9,7 +9,7 @@
 import { LOG_ICON, LOG_KINDS, PROSPECT, PROSPECT_LABEL, PROSPECT_OPTS, isOff, stColor } from '../constants.js';
 import { lingering, summaryRetryAt } from '../data.js';
 import { distKm, routeCached, route } from '../geo.js';
-import { suiviClosed, projFilterOk, byId, isDone, tasksOfStructure, urgency, filesOf, lastExchange, linksOfStructure, logsOf, logRealAt, logWhen, eventsOfStructure, placeOfStructure, placeOfSuivi, placeText, projIds, projName, projNames, projectOptions, showCoords, suiviCherche, showPlace, showPlaceNote, showsOfProject, structName, suiviCoords } from '../selectors.js';
+import { relancesAVerifier, suiviClosed, projFilterOk, byId, isDone, tasksOfStructure, urgency, filesOf, lastExchange, linksOfStructure, logsOf, logRealAt, logWhen, eventsOfStructure, placeOfStructure, placeOfSuivi, placeText, projIds, projName, projNames, projectOptions, showCoords, suiviCherche, showPlace, showPlaceNote, showsOfProject, structName, suiviCoords } from '../selectors.js';
 import { ENV } from '../config.js';
 import { S, localDel, localGet, localSet } from '../state.js';
 import { inactiveToggle, dropZone, fileRow, fold, projPicker, stSelect, pstBadge, stBadge, tabsBar, curTab, viewHead } from '../ui/bits.js';
@@ -40,6 +40,7 @@ export function viewProspects(){
     actions: `${nClosed ? `<button class="btn" data-act="toggleClosed" aria-pressed="${!!S.showClosed}">${S.showClosed?'Masquer':'Afficher'} les suivis clos (${nClosed})</button>` : ''}
       <button class="btn" data-act="exportSuivis">Exporter</button>
       <button class="btn primary" data-act="newProspect">Nouveau suivi</button>`})
+  + relancesPanel()
   + `<div class="tbl-wrap"><table><thead><tr><th>Structure</th><th>Artiste(s)</th><th>Statut</th><th>Dernier échange</th><th class="num">Journal</th><th class="num">Fichiers</th><th>Résumé</th></tr></thead><tbody>
     ${rows.slice(0,500).map(({p,last})=>{ const s=byId('structures',p.structure_id);
       return `<tr class="click ${lingering(p.id)?'leaving':''}" data-act="openSuivi" data-id="${p.id}"><td><b>${esc(s?.name||p.name)}</b><span class="sub">${esc([s?.city, s?.department_code && '('+s.department_code+')'].filter(Boolean).join(' '))}</span></td>
@@ -47,6 +48,19 @@ export function viewProspects(){
       <td class="nowrap">${last?fmtDate(last):'<span class="muted">—</span>'}</td><td class="num">${logsOf(p.id).length||''}</td><td class="num">${filesOf(p.id).length||''}</td>
       <td class="muted" style="min-width:280px">${esc((p.summary||p.content_md||'').replace(/\*\*/g,'').replace(/\n/g,' ').slice(0,200))}</td></tr>`;}).join('') || '<tr><td colspan="7" class="empty">Aucun suivi.</td></tr>'}
     </tbody></table></div>`;
+}
+
+/** (v1.82, Priorité 15) Relances à vérifier : accès permanent de l'équipe, même si la notification est coupée dans les préférences
+ *  (décision d'Anthony du 02/12/2026, 17 h 48) ; « Rétablir… » = même fenêtre que depuis la cloche (mailbox.js restoreRelancesAsk) */
+function relancesPanel(){
+  const rv = relancesAVerifier(); if (!rv.length) return '';
+  return `<div class="panel pad mb" id="relances-a-verifier"><h3 class="panel-title">Relances à vérifier (${rv.length})</h3>
+    <p class="help mb">Relances annulées par un mail rattaché depuis à un autre suivi. Visibles par toute l’équipe, même si la notification est coupée dans les préférences.</p>
+    <div class="tbl-wrap"><table><thead><tr><th>Suivi</th><th>Message</th><th>Signalé le</th><th class="num">Relances annulées</th><th></th></tr></thead><tbody>
+    ${rv.map(({n, pid, p, nb}) => `<tr data-relance="${esc(n.id)}"><td><b>${esc(p ? (byId('structures', p.structure_id)?.name || p.name || 'Suivi') : 'Suivi introuvable')}</b></td>
+      <td>${esc(n.body || n.title || '')}</td><td class="nowrap">${n.created_at ? fmtDate(dayOf(n.created_at)) : ''}</td><td class="num">${nb}</td>
+      <td class="nowrap">${p ? `<button class="btn sm" data-act="openSuivi" data-id="${esc(pid)}">Ouvrir le suivi</button> ` : ''}<button class="btn sm primary" data-act="restoreRelances" data-id="${esc(n.id)}">Rétablir…</button></td></tr>`).join('')}
+    </tbody></table></div></div>`;
 }
 
 /** Fiche de suivi : résumé (IA) en haut, puis journal des échanges, pièces jointes et notes.

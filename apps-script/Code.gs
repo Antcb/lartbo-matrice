@@ -312,10 +312,10 @@ function dailyJob() {
   var prefs = notifPrefs_();
   var site = setting_('site_url') || 'https://antcb.github.io/lartbo-matrice/';
   RECAP_DESTINATAIRES_.forEach(function (dest) {
-    var off = prefs[dest] || {};
-    var liste = notifs.filter(function (n) { return !notifMasquee_(n, off); });
+    var pr = prefs[dest] || {};
+    var liste = notifs.filter(function (n) { return !notifMasquee_(n, pr.off, pr.coupures); });
     if (!liste.length) return;
-    var brouillons = drafted.filter(function (d) { return !notifMasquee_(d.n, off); }).map(function (d) { return d.txt; });
+    var brouillons = drafted.filter(function (d) { return !notifMasquee_(d.n, pr.off, pr.coupures); }).map(function (d) { return d.txt; });
     var rows = liste.map(function (n) {
       return '<li><b>' + esc_(n.title) + '</b>' + (n.body ? '<br><span style="color:#5B677D">' + esc_(n.body) + '</span>' : '') + '</li>';
     }).join('');
@@ -359,20 +359,30 @@ function notifCategorie_(n) {
   return '';
 }
 
-/** Notification retirée du récapitulatif de ce compte : catégorie désactivée AVANT sa création */
-function notifMasquee_(n, off) {
-  var c = notifCategorie_(n), depuis = c && off && typeof off[c] === 'string' ? Date.parse(off[c]) : NaN;
-  if (isNaN(depuis)) return false;
+/** Notification retirée du récapitulatif de ce compte : créée pendant une coupure de sa catégorie (en cours : off ; terminée : coupures,
+ *  décision d'Anthony du 02/12/2026, 17 h 48 : ce qui est arrivé pendant la coupure ne revient pas après la réactivation) */
+function notifMasquee_(n, off, coupures) {
+  var c = notifCategorie_(n);
+  if (!c) return false;
+  var depuis = off && typeof off[c] === 'string' ? Date.parse(off[c]) : NaN;
+  var passees = (coupures && Array.isArray(coupures[c]) ? coupures[c] : []).filter(function (x) {
+    return Array.isArray(x) && x.length === 2 && typeof x[0] === 'string' && typeof x[1] === 'string' && !isNaN(Date.parse(x[0])) && !isNaN(Date.parse(x[1]));
+  });
+  if (isNaN(depuis) && !passees.length) return false;
   var cree = Date.parse(n.created_at || '');
-  return isNaN(cree) || cree >= depuis;
+  if (isNaN(cree)) return !isNaN(depuis);
+  if (!isNaN(depuis) && cree >= depuis) return true;
+  return passees.some(function (x) { return cree >= Date.parse(x[0]) && cree < Date.parse(x[1]); });
 }
 
-/** Préférences de tous les comptes : { adresse: notif_off } ; table absente (migration v1.82 pas appliquée) ou erreur : {} (tout envoyé) */
+/** Préférences de tous les comptes : { adresse: { off, coupures } } ; table absente (migration v1.82 pas appliquée) ou erreur : {} (tout envoyé) */
 function notifPrefs_() {
   var out = {};
   try {
-    (sb_('GET', 'user_preferences?select=email,notif_off') || []).forEach(function (p) {
-      if (p && p.email && p.notif_off && typeof p.notif_off === 'object') out[String(p.email).toLowerCase()] = p.notif_off;
+    (sb_('GET', 'user_preferences?select=email,notif_off,notif_coupures') || []).forEach(function (p) {
+      if (p && p.email) out[String(p.email).toLowerCase()] = {
+        off: p.notif_off && typeof p.notif_off === 'object' ? p.notif_off : {},
+        coupures: p.notif_coupures && typeof p.notif_coupures === 'object' ? p.notif_coupures : {} };
     });
   } catch (e) { Logger.log('Préférences de notifications illisibles, récapitulatif complet : ' + e); }
   return out;

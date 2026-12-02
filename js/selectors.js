@@ -387,7 +387,17 @@ export const activeNotifs = () => S.db.notifications.filter(n => !n.withdrawn_at
 /** (v1.82, Priorité 15) préférences personnelles du compte connecté (table user_preferences, une ligne par compte, lue seulement pour soi) */
 export const myPrefs = () => (S.db.user_preferences || []).find(p => String(p.email || '').toLowerCase() === String(S.user?.email || '').toLowerCase()) || null;
 /** Notifications affichées au compte connecté : actives, sans les catégories qu'il a désactivées (js/notif-categories.js) */
-export const visibleNotifs = () => { const off = myPrefs()?.notif_off; return activeNotifs().filter(n => !estMasquee(n, off)); };
+export const visibleNotifs = () => { const p = myPrefs(); return activeNotifs().filter(n => !estMasquee(n, p?.notif_off, p?.notif_coupures)); };
+/** (v1.82, Priorité 15, décision d'Anthony du 02/12/2026, 17 h 48) Relances à vérifier, consultables et rétablissables dans Suivi par
+ *  toute l'équipe, QUELLES QUE SOIENT les préférences de notification : notifications « mail-relances » actives (communes) dont le
+ *  suivi d'origine a encore des relances annulées par une réponse (repère d'affichage ; le rétablissement exact est fait par
+ *  mail_restore_relances, qui ne touche que les relances suspendues par CE message) */
+export const relancesAVerifier = () => activeNotifs().filter(n => String(n.dedupe_key || '').startsWith('mail-relances:')).map(n => {
+  const [, msg, pid] = String(n.dedupe_key).split(':');
+  const nb = S.db.tasks.filter(t => t.prospect_id === pid && ['relance_mail', 'relance_tel'].includes(t.auto_kind) && t.status === 'Cancelled'
+    && /Suspendue automatiquement/.test(t.notes || '')).length;
+  return {n, msg, pid, p: byId('prospects', pid), nb};
+}).filter(x => x.nb > 0).sort((a, b) => String(b.n.created_at || '').localeCompare(String(a.n.created_at || '')));
 export const unreadNotifs = () => visibleNotifs().filter(n => !(n.read_by||[]).includes(S.user?.email));
 
 /** Pôles des tâches (Réglages) : [{name, color}] */
