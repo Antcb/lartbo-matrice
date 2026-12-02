@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.81.1 — 02/12/2026
+- Import Excel : un seul format (une ligne par structure, ses contacts « Contact 1, 2… » et ses salles / festivals sur la même ligne, aucun identifiant à saisir) pour le modèle et pour le transfert d'un espace MATRICE à un autre (« Exporter pour transfert », réimport tel quel, sans doublon)
+
+
 ## 1.81.0 — 01/12/2026
 - Partie I, priorité 01 — import Excel des structures, contacts et salles / festivals (modèle, prévisualisation, rapprochement, compléter ou mettre à jour, lignes à vérifier ou rejetées, récapitulatif daté, synchronisation Brevo par le mécanisme existant : synchronisé / en attente / échec ; relance après interruption sans doublon) ; export prospection depuis Structures (.xlsx recommandé ou CSV protégé contre les formules ; contacts exclus de la prospection jamais exportés, y compris en repli) ; e-mail et téléphone génériques ; lien direct vers une fiche structure
 

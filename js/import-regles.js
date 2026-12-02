@@ -1,11 +1,14 @@
 /**
- * (v1.81, Partie I priorité 01 — demande d'Anthony du 01/12/2026) Import Excel des structures, contacts et salles / festivals :
+ * (v1.81, Partie I priorité 01 — demandes d'Anthony du 01/12 et du 02/12/2026) Import Excel des structures, contacts et salles / festivals :
  * règles SANS état ni réseau (aucun import : testées telles quelles par tests/static/import-regles.mjs, données fictives).
  * L'écran, la lecture du fichier et les écritures sont dans js/import.js ; le modèle (.xlsx) dans js/import-xlsx.js.
  *
+ * Format du fichier (02/12) : UNE feuille, une ligne par structure avec ses blocs « Contact N » et « Salle ou festival N » (fin de ce
+ * module : COLS_STRUCTURE, BLOCS, fichierDeFeuille, rangeesTransfert) ; fichierDeFeuille la traduit en lignes internes
+ * {structures, contacts, lieux} reliées par une référence automatique, lues par planImport.
  * planImport(fichier, base, options) → {lignes, ops, bilan} : ce que l'import ferait, AVANT toute écriture.
- *  - Rapprochement : structure = identifiant MATRICE s'il est fourni, sinon nom + code postal normalisés ; contact = identifiant
- *    MATRICE, sinon adresse e-mail nominative normalisée ; contact sans e-mail ni identifiant = créé s'il a un nom et un rattachement
+ *  - Rapprochement : structure = nom + code postal normalisés ; contact = adresse e-mail nominative normalisée (transfert :
+ *    réf. transfert + adresse et nom, ou nom et structure) ; contact sans e-mail = créé s'il a un nom et un rattachement
  *    (retrouvé ensuite par son nom ET ce rattachement) ; salle / festival = structure + nom normalisé.
  *  - « À vérifier » (hors import automatique) : référence introuvable ou ambiguë, adresse générique (e-mail générique d'une structure)
  *    ou partagée (plusieurs contacts, ou plusieurs noms dans le fichier), homonymie, correspondances multiples, type de structure
@@ -18,57 +21,6 @@
  * outils : {mailOk, norm} de js/utils.js (passés par l'appelant : même contrôle d'adresse et même normalisation que l'application).
  */
 
-// ─────────────── Colonnes du modèle (en-têtes lus sans tenir compte des majuscules, accents, « * ») ───────────────
-export const ONGLETS = {
-  structures: {titre: 'Structures', colonnes: [
-    ['ref', 'Référence (dans ce fichier)', 'Code libre (ex. S1) repris dans les onglets Contacts et Salles / Festivals pour rattacher à cette structure.'],
-    ['id', 'Identifiant MATRICE', 'Facultatif. Identifiant ou lien de la fiche (colonne « Lien MATRICE » de l’export) : la fiche est retrouvée par lui. Sinon : par nom + code postal.'],
-    ['name', 'Nom *', 'Obligatoire.'],
-    ['tags', 'Type', 'Un ou plusieurs types séparés par « ; » (ex. Salle ; Festival). Un type nouveau dans MATRICE est accepté seulement après validation dans la prévisualisation.'],
-    ['address', 'Adresse', ''], ['postal_code', 'Code postal', 'Écrit comme du texte (zéro initial gardé).'], ['city', 'Ville', ''],
-    ['department', 'Département', 'Numéro (ex. 23) ou nom.'], ['country', 'Pays', 'Vide = France.'], ['website', 'Site web', ''],
-    ['generic_email', 'E-mail générique', 'Adresse générale de la structure (contact@…).'], ['generic_phone', 'Téléphone générique', 'Écrit comme du texte.'],
-  ]},
-  contacts: {titre: 'Contacts', colonnes: [
-    ['id', 'Identifiant MATRICE', 'Facultatif. Sinon le contact est retrouvé par son e-mail nominatif.'],
-    ['first_name', 'Prénom', ''], ['last_name', 'Nom', 'Prénom ou nom obligatoire.'],
-    ['email', 'E-mail', 'Adresse nominative. Sans e-mail ni identifiant : le contact est créé seulement s’il a un nom et une structure.'],
-    ['phone', 'Téléphone', 'Écrit comme du texte.'],
-    ['role', 'Fonction dans la structure', 'Fonction propre à la structure de la ligne.'],
-    ['star', 'Étoile (contact principal)', 'Oui ou vide.'],
-    ['sref', 'Structure (référence, identifiant ou nom)', 'Référence de l’onglet Structures, identifiant MATRICE, ou nom d’une structure (du fichier ou déjà dans MATRICE). Vide = contact sans structure. Une ligne par structure pour un contact rattaché à plusieurs structures.'],
-    ['scp', 'Code postal de la structure', 'Facultatif : distingue deux structures du même nom dans MATRICE.'],
-  ]},
-  lieux: {titre: 'Salles et festivals', colonnes: [   // nom d'onglet : Excel interdit « / » (onglet « Salles / Festivals » demandé)
-    ['sref', 'Structure (référence, identifiant ou nom) *', 'Structure à laquelle le lieu est rattaché (comme dans l’onglet Contacts).'],
-    ['scp', 'Code postal de la structure', 'Facultatif.'],
-    ['kind', 'Type', 'Festival, Salle ou Événement.'], ['name', 'Nom *', 'Obligatoire.'],
-    ['date_start', 'Début', 'Date (jj/mm/aaaa).'], ['date_end', 'Fin', 'Date (jj/mm/aaaa).'], ['period', 'Période habituelle', 'ex. 2e week-end de juillet'],
-    ['place', 'Lieu (si différent)', ''], ['city', 'Ville', ''], ['capacity', 'Jauge', 'Nombre entier.'],
-    ['pricing', 'Payant ou gratuit', 'Payant, Gratuit ou Prix libre.'], ['price_avg', 'Prix moyen du billet (€)', 'Nombre.'], ['notes', 'Notes', ''],
-  ]},
-};
-/** Lignes d'exemple du modèle (fictives) : reconnues et IGNORÉES si elles sont laissées dans le fichier */
-export const EXEMPLES = {
-  structures: [
-    {ref: 'S1', name: 'Salle des Lucioles (exemple)', tags: 'Salle ; Scène de Musiques Actuelles', address: '3 rue des Lucioles', postal_code: '01000', city: 'Bourg-en-Bresse', department: '01', country: 'France', website: 'lucioles.example', generic_email: 'contact@lucioles.example', generic_phone: '04 74 00 00 00'},
-    {ref: 'S2', name: 'Festival Vent d’Ouest (exemple)', tags: 'Festival', postal_code: '29200', city: 'Brest', department: '29', country: 'France', generic_email: 'bonjour@ventdouest.example'},
-  ],
-  contacts: [
-    {first_name: 'Léa', last_name: 'Exemple', email: 'lea.exemple@lucioles.example', phone: '06 00 00 00 01', role: 'Programmation', star: 'Oui', sref: 'S1'},
-    {first_name: 'Léa', last_name: 'Exemple', email: 'lea.exemple@lucioles.example', role: 'Direction artistique', sref: 'S2'},
-    {first_name: 'Tom', last_name: 'Exemple', role: 'Régie générale', sref: 'S2'},
-  ],
-  lieux: [
-    {sref: 'S1', kind: 'Salle', name: 'Salle des Lucioles (exemple)', city: 'Bourg-en-Bresse', capacity: '450', pricing: 'Payant', price_avg: '15'},
-    {sref: 'S2', kind: 'Festival', name: 'Vent d’Ouest (exemple)', date_start: '09/07/2027', date_end: '11/07/2027', period: '2e week-end de juillet', city: 'Brest', capacity: '3000', pricing: 'Payant', price_avg: '25'},
-  ],
-};
-/** Ligne identique à une ligne d'exemple du modèle (dates et nombres du tableur comparés en texte) */
-export function estExemple(onglet, ligne){
-  const t = v => v instanceof Date ? v.toISOString().slice(0, 10).split('-').reverse().join('/') : txt(v) ?? '';
-  return (EXEMPLES[onglet] || []).some(ex => ONGLETS[onglet].colonnes.every(([k]) => t(ex[k]) === t(ligne[k])));
-}
 export const EVENT_KINDS = ['Festival', 'Salle', 'Événement'];   // = js/constants.js (vérifié par le test statique)
 export const PRICING = ['Payant', 'Gratuit', 'Prix libre'];
 
@@ -111,14 +63,6 @@ export function numOf(v, entier = false){
 }
 /** Valeur d'une liste fermée, sans tenir compte des majuscules ni des accents ; undefined si hors liste */
 const dansListe = (v, liste, norm) => { const s = txt(v); if (!s) return null; return liste.find(x => norm(x) === norm(s)); };
-
-// ─────────────── Lecture des onglets (valeurs déjà extraites des cellules) ───────────────
-/** En-tête reconnu → clé de colonne ; ignore « * », majuscules, accents, ponctuation finale */
-export function colonnesDe(entetes, onglet, norm){
-  const n = s => norm(String(s || '').replace(/\*/g, '')).replace(/[^a-z0-9€]+/g, ' ').trim();
-  const defs = ONGLETS[onglet].colonnes;
-  return entetes.map(h => { const k = n(h); if (!k) return null; const d = defs.find(([, lib]) => n(lib) === k); return d ? d[0] : null; });
-}
 
 // ─────────────── Plan d'import ───────────────
 /**
@@ -227,7 +171,7 @@ export function planImport(fichier, base, options, outils){
   const structureVisee = (sref, scp) => {
     const s = txt(sref); if (!s) return {cible: null};
     const r = refs.get(s.toLowerCase());
-    if (r) return r.cible ? {cible: r.cible, nom: r.nom} : {motif: `Structure de la ligne ${r.ligne} (onglet Structures) non importée${r.motif ? ` : ${r.motif}` : ''}`};
+    if (r) return r.cible ? {cible: r.cible, nom: r.nom} : {motif: `Structure de la ligne ${r.ligne} non importée${r.motif ? ` : ${r.motif}` : ''}`};
     const id = idOf(s);
     if (id) return stById.has(id) ? {cible: {id}, nom: stById.get(id).name} : {motif: `Structure introuvable (identifiant « ${s} »)`};
     let c = stByName.get(nk(s)) || [];
@@ -237,7 +181,7 @@ export function planImport(fichier, base, options, outils){
     const cibles = new Map(c.map(x => [cibleCle({id: x.id}), {cible: {id: x.id}, nom: x.name}]));
     let bloquee = null;
     for (const f of parNomFichier.get(nk(s)) || []) if (!cp || f.cp === cp){ if (f.cible) cibles.set(cibleCle(f.cible), {cible: f.cible, nom: f.nom}); else bloquee ||= f; }
-    if (bloquee && cibles.size <= 1) return {motif: `Structure « ${s} » de la ligne ${bloquee.ligne} (onglet Structures) non importée${bloquee.motif ? ` : ${bloquee.motif}` : ''}`};
+    if (bloquee && cibles.size <= 1) return {motif: `Structure « ${s} » de la ligne ${bloquee.ligne} non importée${bloquee.motif ? ` : ${bloquee.motif}` : ''}`};
     if (cibles.size === 1) return [...cibles.values()][0];
     if (cibles.size > 1) return {motif: `Structure ambiguë : ${cibles.size} structures « ${s} » (fichier et MATRICE) — précise le code postal ou utilise la référence`};
     return {motif: `Structure introuvable : « ${s} » (ni référence de l’onglet Structures, ni structure de MATRICE)`};
@@ -251,7 +195,9 @@ export function planImport(fichier, base, options, outils){
     const nomAff = [prenom, nom].filter(Boolean).join(' ');
     if (!nomAff && !txt(l.id)){ R('Contacts', l, 'rejet', mail || '(sans nom)', 'Prénom ou nom manquant'); continue; }
     if (mail && !mailOk(mail)){ R('Contacts', l, 'rejet', nomAff, `E-mail invalide : « ${mail} »`); continue; }
-    const k = txt(l.id) ? 'id:' + (idOf(l.id) || txt(l.id)) : mail ? 'm:' + mailKey(mail) : 'n:' + nk(nomAff);
+    // (02/12) réf. transfert (colonne technique écrite par l'export de transfert) : une personne de l'espace d'origine = un groupe,
+    // même sans e-mail ou avec une adresse partagée par plusieurs personnes ; jamais lue comme un identifiant de cet espace
+    const k = txt(l.id) ? 'id:' + (idOf(l.id) || txt(l.id)) : txt(l.tref) ? 't:' + txt(l.tref).toLowerCase() : mail ? 'm:' + mailKey(mail) : 'n:' + nk(nomAff);
     if (!groupes.has(k)) groupes.set(k, []);
     groupes.get(k).push({l, prenom, nom, nomAff, mail: mailKey(mail)});
   }
@@ -281,6 +227,29 @@ export function planImport(fichier, base, options, outils){
         const homo = (ctByName.get(nk(ref.nomAff)) || []);
         if (homo.length){ bloqueTout('a_verifier', `Homonymie : « ${ref.nomAff} » existe déjà dans MATRICE avec une autre adresse${homo.length > 1 ? ` (${homo.length} contacts)` : ''}`); continue; }
       }
+    } else if (k.startsWith('t:')){
+      // (02/12) transfert : retrouvé par son adresse ET son nom (adresse partagée par plusieurs personnes : chacune garde sa fiche),
+      // sinon, sans adresse, par son nom ET l'une de ses structures (ou, sans structure, un seul homonyme sans aucune structure)
+      const m = rows.map(r => r.mail).find(Boolean) || null;
+      if (m && (genericMails.has(m) || fichierMails.has(m))){ bloqueTout('a_verifier', `Adresse générique de la structure « ${genericMails.get(m) || fichierMails.get(m)} » : pas une adresse nominative`); continue; }
+      const memeNom = c => nomContact(c) === nk(ref.nomAff) || nk(c.display_name) === nk(ref.nomAff);
+      if (m){
+        const cs = ctByMail.get(m) || [], meme = cs.filter(memeNom);
+        if (meme.length === 1) ct = meme[0];
+        else if (meme.length > 1){ bloqueTout('a_verifier', `${meme.length} contacts « ${ref.nomAff} » avec l’adresse « ${m} » dans MATRICE`); continue; }
+        else if (cs.length){ bloqueTout('a_verifier', `Adresse « ${m} » déjà portée par ${cs.map(c => `« ${c.display_name} »`).join(', ')} dans MATRICE (autre nom)`); continue; }
+        else { const homo = ctByName.get(nk(ref.nomAff)) || [];
+          if (homo.length){ bloqueTout('a_verifier', `Homonymie : « ${ref.nomAff} » existe déjà dans MATRICE avec une autre adresse${homo.length > 1 ? ` (${homo.length} contacts)` : ''}`); continue; } }
+      } else {
+        const homo = ctByName.get(nk(ref.nomAff)) || [];
+        const cibles = valides.filter(v => v.cible?.id);
+        const lies = homo.filter(c => cibles.some(v => liens.has(c.id + '|' + v.cible.id)));
+        const libres = homo.filter(c => !base.contact_structures.some(x => x.contact_id === c.id));
+        if (lies.length === 1) ct = lies[0];
+        else if (lies.length > 1){ bloqueTout('a_verifier', `Homonymie : ${lies.length} contacts « ${ref.nomAff} » sur cette structure dans MATRICE`); continue; }
+        else if (!valides.some(v => v.cible) && libres.length === 1 && homo.length === 1) ct = libres[0];
+        else if (homo.length){ bloqueTout('a_verifier', `Homonymie : « ${ref.nomAff} » existe déjà dans MATRICE${valides.some(v => v.cible) ? ' (autre structure)' : ''} — à rapprocher à la main`); continue; }
+      }
     } else {
       // sans e-mail ni identifiant : un nom et au moins un rattachement
       if (!valides.some(v => v.cible)){
@@ -288,7 +257,7 @@ export function planImport(fichier, base, options, outils){
         continue; }
       // même nom qu'un contact du fichier qui a un e-mail ou un identifiant (relecture B1) : jamais deux fiches pour une personne
       const autre = [...groupes].find(([k2, rs]) => k2 !== k && !k2.startsWith('n:') && rs.some(r => nk(r.nomAff) === nk(ref.nomAff)));
-      if (autre){ bloqueTout('a_verifier', `Même nom que la ligne ${autre[1].find(r => nk(r.nomAff) === nk(ref.nomAff)).l.ligne} du fichier (avec ${autre[0].startsWith('id:') ? 'identifiant' : 'e-mail'}) : répète son e-mail ou son identifiant sur cette ligne`); continue; }
+      if (autre){ bloqueTout('a_verifier', `Même nom que la ligne ${autre[1].find(r => nk(r.nomAff) === nk(ref.nomAff)).l.ligne} du fichier (avec ${autre[0].startsWith('id:') ? 'identifiant' : autre[0].startsWith('m:') ? 'e-mail' : 'sa réf. transfert'}) : répète son e-mail sur cette ligne`); continue; }
       if (new Set(valides.filter(v => v.cible).map(v => cibleCle(v.cible))).size > 1){
         bloqueTout('a_verifier', `Homonymie possible dans le fichier : « ${ref.nomAff} » sans e-mail sur plusieurs structures — ajoute son e-mail ou son identifiant`); continue; }
       const homo = ctByName.get(nk(ref.nomAff)) || [];
@@ -415,3 +384,130 @@ export function typesNouveaux(fichier, typesConnus, norm){
  */
 export const etatBrevo = (c, depuis) => !c?.email && !c?.email_2 ? 'sans e-mail (non concerné)'
   : c.brevo_at && c.brevo_at >= depuis ? (c.brevo_error ? 'échec' : 'synchronisé') : 'en attente';
+
+// ═══════════════ (02/12/2026) Format unique : UNE feuille, une ligne par structure ═══════════════
+// Demande d'Anthony du 02/12/2026 : le même fichier sert au modèle rempli à la main et au transfert d'un espace MATRICE à un autre.
+// Une ligne = les champs d'une structure, puis des blocs « Contact 1 », « Contact 2 »… et « Salle ou festival 1 »… : aucun
+// identifiant ni code de rattachement à saisir (le rattachement, c'est la ligne). Ligne sans structure = contacts sans structure.
+// Même structure répétée à l'identique sur plusieurs lignes = suite de la même structure (plus de contacts que de blocs).
+// Le nombre de blocs est libre (« Contact 7 — … » est reconnu). Colonne technique « Réf. transfert » : écrite et lue par MATRICE
+// seulement (export de transfert, masquée) ; le modèle vierge n'en a pas.
+export const FEUILLE = 'Structures et contacts';
+export const COLS_STRUCTURE = [
+  ['name', 'Nom de la structure', 'Obligatoire pour une structure. Laissé vide : les contacts de la ligne sont importés sans structure.'],
+  ['tags', 'Type de structure', 'Un ou plusieurs types séparés par « ; » (ex. Salle ; Festival). Un type nouveau dans MATRICE est accepté seulement après validation dans la prévisualisation.'],
+  ['address', 'Adresse', ''], ['postal_code', 'Code postal', 'Écrit comme du texte (zéro initial gardé).'], ['city', 'Ville', ''],
+  ['department', 'Département', 'Numéro (ex. 23) ou nom.'], ['country', 'Pays', 'Vide = France.'], ['website', 'Site web', ''],
+  ['generic_email', 'E-mail générique', 'Adresse générale de la structure (contact@…).'], ['generic_phone', 'Téléphone générique', 'Écrit comme du texte.'],
+];
+export const BLOCS = {
+  contact: {titre: 'Contact', champs: [
+    ['first_name', 'Prénom', ''], ['last_name', 'Nom', 'Prénom ou nom obligatoire.'],
+    ['email', 'E-mail', 'Adresse nominative : la même personne sur plusieurs lignes avec le même e-mail = une seule fiche, rattachée à chaque structure.'],
+    ['phone', 'Téléphone', 'Écrit comme du texte.'], ['role', 'Fonction dans la structure', 'Fonction propre à la structure de la ligne.'],
+    ['star', 'Étoile', 'Oui = contact principal.']],
+    tech: ['tref', 'Réf. transfert (ne pas modifier)', 'Colonne écrite par MATRICE (export de transfert) : relie une même personne sans e-mail sur plusieurs lignes. À ne pas remplir ni modifier.']},
+  lieu: {titre: 'Salle ou festival', champs: [
+    ['kind', 'Type', 'Festival, Salle ou Événement.'], ['name', 'Nom', 'Obligatoire pour un lieu (rattaché à la structure de la ligne).'],
+    ['date_start', 'Début', 'Date (jj/mm/aaaa).'], ['date_end', 'Fin', 'Date (jj/mm/aaaa).'], ['period', 'Période habituelle', 'ex. 2e week-end de juillet'],
+    ['place', 'Lieu (si différent)', ''], ['city', 'Ville', ''], ['capacity', 'Jauge', 'Nombre entier.'],
+    ['pricing', 'Payant ou gratuit', 'Payant, Gratuit ou Prix libre.'], ['price_avg', 'Prix moyen du billet (€)', 'Nombre.'], ['notes', 'Notes', '']]},
+};
+export const VISIBLES = {contact: 3, lieu: 2};   // blocs du modèle vierge (on peut en ajouter, ou répéter la structure sur une autre ligne)
+export const TEXTE_FEUILLE = new Set(['postal_code', 'generic_phone', 'generic_email', 'department', 'phone', 'email', 'tref']);
+
+/** En-têtes de la feuille, dans l'ordre : [{cle, lib, aide, bloc, n, tech}] */
+export function entetesFeuille(nC = VISIBLES.contact, nL = VISIBLES.lieu, technique = false){
+  const out = COLS_STRUCTURE.map(([cle, lib, aide]) => ({cle, lib, aide}));
+  for (const [b, nb] of [['contact', nC], ['lieu', nL]]) for (let n = 1; n <= nb; n++){
+    for (const [cle, lib, aide] of BLOCS[b].champs) out.push({cle, lib: `${BLOCS[b].titre} ${n} — ${lib}`, aide, bloc: b, n});
+    if (technique && BLOCS[b].tech) out.push({cle: BLOCS[b].tech[0], lib: `${BLOCS[b].titre} ${n} — ${BLOCS[b].tech[1]}`, aide: BLOCS[b].tech[2], bloc: b, n, tech: true});
+  }
+  return out;
+}
+/** En-têtes lus (1re ligne) → {cle, bloc?, n?} par colonne, null = colonne non reconnue ; majuscules, accents, « * », tirets ignorés */
+export function colonnesFeuille(entetes, norm){
+  const n = s => norm(String(s ?? '').replace(/\*/g, '')).replace(/[^a-z0-9€]+/g, ' ').trim();
+  const st = new Map(COLS_STRUCTURE.map(([c, lib]) => [n(lib), c]));
+  return entetes.map(h => { const k = n(h); if (!k) return null;
+    if (st.has(k)) return {cle: st.get(k)};
+    for (const [b, def] of Object.entries(BLOCS)){
+      const m = new RegExp(`^${n(def.titre)} (\\d{1,3}) (.+)$`).exec(k); if (!m) continue;
+      const f = [...def.champs, ...(def.tech ? [def.tech] : [])].find(([, lib]) => n(lib) === m[2]);
+      return f ? {cle: f[0], bloc: b, n: +m[1]} : null;
+    }
+    return null; });
+}
+const plein = o => Object.entries(o || {}).some(([k, v]) => k !== 'tref' && v != null && String(v instanceof Date ? 'd' : v).trim() !== '');
+
+/** Lignes d'exemple du modèle (fictives) : reconnues et IGNORÉES si elles sont laissées dans le fichier */
+export const EXEMPLES_FEUILLE = [
+  {s: {name: 'Salle des Lucioles (exemple)', tags: 'Salle ; Scène de Musiques Actuelles', address: '3 rue des Lucioles', postal_code: '01000', city: 'Bourg-en-Bresse', department: '01', country: 'France', website: 'lucioles.example', generic_email: 'contact@lucioles.example', generic_phone: '04 74 00 00 00'},
+   c: [{first_name: 'Léa', last_name: 'Exemple', email: 'lea.exemple@lucioles.example', phone: '06 00 00 00 01', role: 'Programmation', star: 'Oui'},
+       {first_name: 'Tom', last_name: 'Exemple', role: 'Régie générale'}],
+   l: [{kind: 'Salle', name: 'Salle des Lucioles (exemple)', city: 'Bourg-en-Bresse', capacity: '450', pricing: 'Payant', price_avg: '15'}]},
+  {s: {name: 'Festival Vent d’Ouest (exemple)', tags: 'Festival', postal_code: '29200', city: 'Brest', department: '29', country: 'France', generic_email: 'bonjour@ventdouest.example'},
+   c: [{first_name: 'Léa', last_name: 'Exemple', email: 'lea.exemple@lucioles.example', role: 'Direction artistique'}],
+   l: [{kind: 'Festival', name: 'Vent d’Ouest (exemple)', date_start: '09/07/2027', date_end: '11/07/2027', period: '2e week-end de juillet', city: 'Brest', capacity: '3000', pricing: 'Payant', price_avg: '25'}]},
+  {s: {}, c: [{first_name: 'Sam', last_name: 'Exemple', email: 'sam.exemple@exemple.example', phone: '06 00 00 00 02'}], l: []},
+];
+/** Rangée identique à une ligne d'exemple du modèle (dates et nombres du tableur comparés en texte) */
+export function estExempleRangee(r){
+  const t = v => v instanceof Date ? v.toISOString().slice(0, 10).split('-').reverse().join('/') : txt(v) ?? '';
+  const bloc = (a, b, champs) => champs.every(([k]) => t(a?.[k]) === t(b?.[k]));
+  const blocs = (as, bs, champs) => { const A = as.filter(plein), B = bs.filter(plein); return A.length === B.length && A.every((a, i) => bloc(a, B[i], champs)); };
+  return EXEMPLES_FEUILLE.some(ex => bloc(ex.s, r.s, COLS_STRUCTURE) && blocs(ex.c, r.c, BLOCS.contact.champs) && blocs(ex.l, r.l, BLOCS.lieu.champs));
+}
+
+/**
+ * Rangées lues → fichier interne de planImport ({structures, contacts, lieux}) : la structure de la ligne reçoit une référence
+ * automatique (« L<ligne> ») reprise par ses contacts et ses lieux ; une structure IDENTIQUE à celle d'une ligne précédente
+ * (tous ses champs) est la même : ses contacts et lieux s'y rattachent. rangée = {ligne, s: {…}, c: [{…}|undefined], l: [{…}|undefined]}
+ */
+export function fichierDeFeuille(rangees, norm){
+  const nk = v => norm(String(v instanceof Date ? v.toISOString() : txt(v) ?? '')).replace(/\s+/g, ' ').trim();
+  const fichier = {structures: [], contacts: [], lieux: []}, vues = new Map();
+  for (const r of rangees){
+    let ref = null;
+    if (plein(r.s)){
+      const emp = COLS_STRUCTURE.map(([c]) => c === 'postal_code' ? cpKey(r.s[c], r.s.country) ?? '' : nk(r.s[c])).join('|');
+      if (vues.has(emp)) ref = vues.get(emp);
+      else { ref = 'L' + r.ligne; vues.set(emp, ref); fichier.structures.push({...r.s, ligne: r.ligne, rangee: r.ligne, ref}); }
+    }
+    (r.c || []).forEach((c, i) => { if (plein(c)) fichier.contacts.push({...c, ligne: `${r.ligne} · Contact ${i + 1}`, rangee: r.ligne, sref: ref}); });
+    (r.l || []).forEach((l, i) => { if (plein(l)) fichier.lieux.push({...l, ligne: `${r.ligne} · Salle ou festival ${i + 1}`, rangee: r.ligne, sref: ref}); });
+  }
+  return fichier;
+}
+
+/**
+ * Transfert (export au format d'import, sans perte de liens) : une rangée par structure, avec TOUS ses contacts (étoilés d'abord,
+ * puis par nom) et TOUS ses lieux ; puis, si demandé, une rangée par contact sans structure. Réf. transfert = identifiant du
+ * contact dans l'espace d'origine (relie une même personne sans e-mail sur plusieurs lignes ; jamais lu comme identifiant ailleurs).
+ */
+export function rangeesTransfert(structures, base, {sansStructure = false} = {}){
+  const ctById = new Map(base.contacts.map(c => [c.id, c]));
+  const liensDe = new Map(); for (const l of base.contact_structures){ if (!liensDe.has(l.structure_id)) liensDe.set(l.structure_id, []); liensDe.get(l.structure_id).push(l); }
+  const evDe = new Map(); for (const e of base.structure_events){ if (!evDe.has(e.structure_id)) evDe.set(e.structure_id, []); evDe.get(e.structure_id).push(e); }
+  const nomC = c => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.display_name || '';
+  const date = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : null;
+  const contact = (c, lien) => ({first_name: c.first_name ?? (c.last_name ? null : c.display_name ?? null), last_name: c.last_name ?? null, email: c.email || c.email_2 || null,
+    phone: c.phone || c.phone_2 || null, role: lien ? (lien.role || (c.roles || []).filter(r => r !== '★').join(', ') || null) : null,
+    star: (c.roles || []).includes('★') ? 'Oui' : null, tref: c.id});
+  const rangees = structures.map(s => ({
+    s: {name: s.name, tags: (s.tags || []).join(' ; ') || null, address: s.address ?? null, postal_code: s.postal_code ?? null, city: s.city ?? null,
+      department: s.department_code || s.department_name || null, country: s.country ?? null, website: s.website ?? null,
+      generic_email: s.generic_email ?? null, generic_phone: s.generic_phone ?? null},
+    c: (liensDe.get(s.id) || []).map(l => ({l, c: ctById.get(l.contact_id)})).filter(x => x.c)
+      .sort((a, b) => ((b.c.roles || []).includes('★') - (a.c.roles || []).includes('★')) || nomC(a.c).localeCompare(nomC(b.c), 'fr'))
+      .map(x => contact(x.c, x.l)),
+    l: (evDe.get(s.id) || []).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr'))
+      .map(e => ({kind: e.kind ?? null, name: e.name ?? null, date_start: date(e.date_start), date_end: date(e.date_end), period: e.period ?? null, place: e.place ?? null,
+        city: e.city ?? null, capacity: e.capacity ?? null, pricing: e.pricing ?? null, price_avg: e.price_avg ?? null, notes: e.notes ?? null})),
+  }));
+  if (sansStructure){
+    const lies = new Set(base.contact_structures.map(l => l.contact_id));
+    for (const c of base.contacts.filter(x => !lies.has(x.id)).sort((a, b) => nomC(a).localeCompare(nomC(b), 'fr'))) rangees.push({s: {}, c: [contact(c, null)], l: []});
+  }
+  return rangees;
+}
