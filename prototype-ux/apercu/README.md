@@ -1,7 +1,7 @@
-# MATRICE — aperçu du prototype UX/UI (V10.2)
+# MATRICE — aperçu du prototype UX/UI (V11)
 
 Aperçu statique, lisible sans JavaScript : captures Mac (1440 × 900) et iPhone (393 × 852) de chaque écran, puis le texte affiché.
-Données fictives. Branche `ux/refonte-uxui`, commit `0a08586`, généré le 01/12/2026 16:31:51.
+Données fictives. Branche `ux/refonte-uxui`, commit `df9d571`, généré le 02/12/2026 09:22:45.
 Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code : https://github.com/Antcb/lartbo-matrice/tree/ux/refonte-uxui/prototype-ux
 
 ## Écrans
@@ -19,7 +19,10 @@ Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code
 - [Structures — coordonnées administratives](#12-structures-admin) — [Mac](12-structures-admin-mac.jpg) · [iPhone](12-structures-admin-iphone.jpg)
 - [Contacts — liste](#13-contacts-liste) — [Mac](13-contacts-liste-mac.jpg) · [iPhone](13-contacts-liste-iphone.jpg)
 - [Contacts — fiche (Lucie Fabre, deux structures)](#14-contacts-fiche) — [Mac](14-contacts-fiche-mac.jpg) · [iPhone](14-contacts-fiche-iphone.jpg)
-- [Préférences](#15-preferences) — [Mac](15-preferences-mac.jpg) · [iPhone](15-preferences-iphone.jpg)
+- [Projets — liste des artistes](#15-projets-liste) — [Mac](15-projets-liste-mac.jpg) · [iPhone](15-projets-liste-iphone.jpg)
+- [Projets — fiche (Lune Ardente) : aperçu](#16-projets-fiche) — [Mac](16-projets-fiche-mac.jpg) · [iPhone](16-projets-fiche-iphone.jpg)
+- [Projets — dates de l’artiste](#17-projets-dates) — [Mac](17-projets-dates-mac.jpg) · [iPhone](17-projets-dates-iphone.jpg)
+- [Préférences](#18-preferences) — [Mac](18-preferences-mac.jpg) · [iPhone](18-preferences-iphone.jpg)
 
 <a id="01-tableau-de-bord"></a>
 ## Tableau de bord
@@ -2671,12 +2674,440 @@ Aucune note.
 ```
 </details>
 
-<a id="15-preferences"></a>
+<a id="15-projets-liste"></a>
+## Projets — liste des artistes
+
+| Mac | iPhone |
+|---|---|
+| ![Projets — liste des artistes — Mac](15-projets-liste-mac.jpg) | ![Projets — liste des artistes — iPhone](15-projets-liste-iphone.jpg) |
+
+<details><summary>Texte de l’écran (Mac)</summary>
+
+```text
+Projets
+
+4 actifs
+DONNÉES FICTIVES
+
+Nouveau projet
+Projets
+Structures
+Contacts
+FC
+
+BOOKING SEUL
+
+Frères Cobalt
+
+Prochaine date 3 déc. · La Cale Sèche
+
+confirmées 2026
+3
+en cours
+2
+tâches
+2
+LA
+
+PRODUCTION
+
+Lune Ardente
+
+Prochaine date 28 nov. · Le Hangar Bleu
+
+confirmées 2026
+5
+en cours
+1
+tâches
+1
+NFT
+
+PRODUCTION
+
+Nadia Ferrant Trio
+
+Prochaine date 5 déc. · Théâtre du Rempart
+
+confirmées 2026
+1
+en cours
+0
+tâches
+1
+ODM
+
+PRODUCTION
+
+Orchestre de Minuit
+
+Prochaine date 18 déc. · Soirée privée — Domaine des Cèdres
+
+confirmées 2026
+1
+en cours
+1
+tâches
+2
+Projets inactifs 1
+```
+</details>
+
+<a id="16-projets-fiche"></a>
+## Projets — fiche (Lune Ardente) : aperçu
+
+| Mac | iPhone |
+|---|---|
+| ![Projets — fiche (Lune Ardente) : aperçu — Mac](16-projets-fiche-mac.jpg) | ![Projets — fiche (Lune Ardente) : aperçu — iPhone](16-projets-fiche-iphone.jpg) |
+
+<details><summary>Texte de l’écran (Mac)</summary>
+
+```text
+Projets
+LA
+Lune Ardente
+
+Production
+·
+Actif
+·
+Commission 20 % (par défaut)
+DONNÉES FICTIVES
+
+Dossier Drive
+Copier le lien de la fiche artiste
+
+Nouvelle date
+Nouvelle tâche
+Modifier
+Aperçu
+Dates
+9
+Suivis
+4
+Tâches
+1
+Échanges
+2
+Liens
+3
+Fiche artiste
+✓
+Drive
+Modèles de mail
+Administratif
+Membres
+3
+Prochaines dates
+28 nov. 2026
+Le Hangar Bleu
+Nantes
+Intérêt Festival
+Option Festival
+Confirmée Festival
+Intérêt Salle
+Option Salle
+Confirmée Salle
+Option Artiste
+Confirmée Artiste
+Annulée
+Sans Suite
+Sans statut
+12 déc. 2026
+Salle Paul-Verdier
+Lyon
+Intérêt Festival
+Option Festival
+Confirmée Festival
+Intérêt Salle
+Option Salle
+Confirmée Salle
+Option Artiste
+Confirmée Artiste
+Annulée
+Sans Suite
+Sans statut
+12 mars 2027
+Le Rocher
+Marseille
+Intérêt Festival
+Option Festival
+Confirmée Festival
+Intérêt Salle
+Option Salle
+Confirmée Salle
+Option Artiste
+Confirmée Artiste
+Annulée
+Sans Suite
+Sans statut
+13 mars 2027
+Le Vauban
+Brest
+Intérêt Festival
+Option Festival
+Confirmée Festival
+Intérêt Salle
+Option Salle
+Confirmée Salle
+Option Artiste
+Confirmée Artiste
+Annulée
+Sans Suite
+Sans statut
+24 juil. 2027
+Rencontres du Littoral
+Sète
+Intérêt Festival
+Option Festival
+Confirmée Festival
+Intérêt Salle
+Option Salle
+Confirmée Salle
+Option Artiste
+Confirmée Artiste
+Annulée
+Sans Suite
+Sans statut
+Exercices
+
+Du 1er octobre au 30 septembre.
+
+Exercice	Confirmées	Options	Intérêts	Dates	Cachets confirmés
+2026-2027
+01/10/2026 → 30/09/2027
+	2	1	3	6	6 100 €
+2025-2026
+01/10/2025 → 30/09/2026
+	3	0	0	3	6 500 €
+Comment sont comptés les cachets
+Spectacles
+2
+Nouveau spectacle
+Spectacle par défaut des nouvelles dates
+À choisir sur chaque date
+Tournée Écume
+Jeune public
+
+Présélectionné dans chaque nouvelle date, toujours modifiable. Vide : le spectacle est demandé. Les dates existantes ne changent pas.
+
+8 dates
+Proposé pour les nouvelles dates
+1 date
+Proposé pour les nouvelles dates
+
+Budget type de chaque spectacle : non repris dans le prototype.
+
+En cours
+
+1 tâche à faire · 4 suivis ouverts
+
+Tournée Écume jusqu’en juin. Jeune public : séances scolaires possibles en matinée.
+Accueil
+
+Repris dans les contrats et les mails. Enregistré dès que tu quittes le champ.
+
+Personnes sur la route (= repas)
+Mise à disposition du lieu (montage, balances), en heures
+Chambres single
+Chambres twin
+Commission L’ArtBo (%)
+```
+</details>
+
+<a id="17-projets-dates"></a>
+## Projets — dates de l’artiste
+
+| Mac | iPhone |
+|---|---|
+| ![Projets — dates de l’artiste — Mac](17-projets-dates-mac.jpg) | ![Projets — dates de l’artiste — iPhone](17-projets-dates-iphone.jpg) |
+
+<details><summary>Texte de l’écran (Mac)</summary>
+
+```text
+Projets
+LA
+Lune Ardente
+
+Production
+·
+Actif
+·
+Commission 20 % (par défaut)
+DONNÉES FICTIVES
+
+Dossier Drive
+Copier le lien de la fiche artiste
+
+Nouvelle date
+Nouvelle tâche
+Modifier
+Aperçu
+Dates
+9
+Suivis
+4
+Tâches
+1
+Échanges
+2
+Liens
+3
+Fiche artiste
+✓
+Drive
+Modèles de mail
+Administratif
+Membres
+3
+Nouvelle date
+Date	Lieu	Structure	Statut	Cachet	Contrat	
+Actions
+
+24/07/2027	Rencontres du Littoral
+Sète
+	Rencontres du Littoral	
+Intérêt Festival
+Option Festival
+Confirmée Festival
+Intérêt Salle
+Option Salle
+Confirmée Salle
+Option Artiste
+Confirmée Artiste
+Annulée
+Sans Suite
+Sans statut
+	4 800 €	N.C	Modifier
+13/03/2027	Le Vauban
+Brest
+		
+Intérêt Festival
+Option Festival
+Confirmée Festival
+Intérêt Salle
+Option Salle
+Confirmée Salle
+Option Artiste
+Confirmée Artiste
+Annulée
+Sans Suite
+Sans statut
+	2 600 €	Cession	Modifier
+12/03/2027	Le Rocher
+Marseille
+	Le Rocher	
+Intérêt Festival
+Option Festival
+Confirmée Festival
+Intérêt Salle
+Option Salle
+Confirmée Salle
+Option Artiste
+Confirmée Artiste
+Annulée
+Sans Suite
+Sans statut
+	3 000 €	Cession	Modifier
+12/12/2026	Salle Paul-Verdier
+Lyon
+	Salle Paul-Verdier	
+Intérêt Festival
+Option Festival
+Confirmée Festival
+Intérêt Salle
+Option Salle
+Confirmée Salle
+Option Artiste
+Confirmée Artiste
+Annulée
+Sans Suite
+Sans statut
+	2 800 €	N.C	Modifier
+28/11/2026	Le Hangar Bleu
+Nantes
+	Le Hangar Bleu	
+Intérêt Festival
+Option Festival
+Confirmée Festival
+Intérêt Salle
+Option Salle
+Confirmée Salle
+Option Artiste
+Confirmée Artiste
+Annulée
+Sans Suite
+Sans statut
+	3 200 €	Cession	Modifier
+09/10/2026	La Coopérative de Mai date archivée
+Clermont-Ferrand
+		
+Intérêt Festival
+Option Festival
+Confirmée Festival
+Intérêt Salle
+Option Salle
+Confirmée Salle
+Option Artiste
+Confirmée Artiste
+Annulée
+Sans Suite
+Sans statut
+	2 900 €	Cession	Modifier
+20/06/2026	Médiathèque Jean-Moulin
+Amiens
+		
+Intérêt Festival
+Option Festival
+Confirmée Festival
+Intérêt Salle
+Option Salle
+Confirmée Salle
+Option Artiste
+Confirmée Artiste
+Annulée
+Sans Suite
+Sans statut
+	1 500 €	Cession	Modifier
+14/02/2026	Le Moulin
+Besançon
+	Le Moulin	
+Intérêt Festival
+Option Festival
+Confirmée Festival
+Intérêt Salle
+Option Salle
+Confirmée Salle
+Option Artiste
+Confirmée Artiste
+Annulée
+Sans Suite
+Sans statut
+	2 400 €	Cession	Modifier
+13/02/2026	La Vapeur
+Dijon
+	La Vapeur	
+Intérêt Festival
+Option Festival
+Confirmée Festival
+Intérêt Salle
+Option Salle
+Confirmée Salle
+Option Artiste
+Confirmée Artiste
+Annulée
+Sans Suite
+Sans statut
+	2 600 €	Cession	Modifier
+```
+</details>
+
+<a id="18-preferences"></a>
 ## Préférences
 
 | Mac | iPhone |
 |---|---|
-| ![Préférences — Mac](15-preferences-mac.jpg) | ![Préférences — iPhone](15-preferences-iphone.jpg) |
+| ![Préférences — Mac](18-preferences-mac.jpg) | ![Préférences — iPhone](18-preferences-iphone.jpg) |
 
 <details><summary>Texte de l’écran (Mac)</summary>
 
