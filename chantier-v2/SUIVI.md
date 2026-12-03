@@ -7,6 +7,10 @@ Reprise après une coupure de session : lire `chantier-v2/REPRISE.md`, puis ce f
 
 Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mais non vérifié en conditions réelles` · `Partiellement réalisé` · `Bloqué par une dépendance externe` · `En attente d'une décision métier` · `Reporté conformément aux instructions`.
 
+<!-- synthese:debut (tools/suivi_bilan.py) -->
+**Synthèse (96 demandes R01 à R96, sans les sous-lignes R07a–l ni les chantiers exclus)** : Réalisé mais non vérifié en conditions réelles : 56 · Partiellement réalisé : 26 · Réalisé et vérifié : 11 · En attente d'une décision métier : 1 · À faire : 1 · Reporté conformément aux instructions : 1 — total 96
+<!-- synthese:fin -->
+
 | Réf. | Demande (cahier §) | Statut | Preuve / fichiers | Limite |
 |---|---|---|---|---|
 | R01 | Autonomie, compte rendu unique (§1) | Réalisé et vérifié | compte rendu unique (Projet claude.ai `chantier-v2/compte-rendu-final.md`) | — |
@@ -14,7 +18,7 @@ Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mai
 | R03 | Organisation : branche principale, suivi, liste exhaustive (§3) | Réalisé et vérifié | branche unique, ce suivi, journal | — |
 | R04 | Efficacité : tests ciblés puis globaux (§4) | Réalisé et vérifié | tests ciblés puis suite complète : 583 / 583 sur 13bbfa2 ; CI GitHub au vert | — |
 | R05 | Préservation de l'existant (§5) | Réalisé et vérifié | suite complète d’origine au vert ; règles existantes non modifiées hors demandes | — |
-| R06 | Principes transversaux (§6) | Partiellement réalisé | principes appliqués aux modules livrés ; modules du lot C non développés | — |
+| R06 | Principes transversaux (§6) | Réalisé mais non vérifié en conditions réelles | principes appliqués à tous les modules livrés (aucune règle inventée : décisions consignées A1–A28 ; règles écrites deux fois testées des deux côtés ; isolation ; essais) | — |
 | R07 | Anciennes demandes : état, fin des développements validés, régressions (§7) | Partiellement réalisé | `R07_anciennes_demandes.md` ; régressions : suite complète | inventaire « 23 demandes » introuvable : reconstitué |
 | R07a | Capitalisation des noms et prénoms | Réalisé mais non vérifié en conditions réelles | `R07_anciennes_demandes.md` | |
 | R07b | Affichage sur iPhone | Partiellement réalisé | `R07_anciennes_demandes.md` | |
@@ -24,8 +28,8 @@ Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mai
 | R07f | Import des mails | Réalisé mais non vérifié en conditions réelles | `R07_anciennes_demandes.md` | |
 | R07g | Caractères mal affichés dans les mails | Réalisé mais non vérifié en conditions réelles | `R07_anciennes_demandes.md` | |
 | R07h | Textes tronqués | Partiellement réalisé | `R07_anciennes_demandes.md` | |
-| R07i | Ordre chronologique des échanges | Partiellement réalisé | `R07_anciennes_demandes.md` | voir R35 |
-| R07j | Rattachements des mails | Partiellement réalisé | voir R38 | |
+| R07i | Ordre chronologique des échanges | Réalisé mais non vérifié en conditions réelles | voir R35 (ordre inversible, préférence individuelle) | |
+| R07j | Rattachements des mails | Réalisé mais non vérifié en conditions réelles | voir R38 (règle générale, rattachements multiples) | |
 | R07k | Informations présentes sur les factures | Réalisé et vérifié | `R07_anciennes_demandes.md` | |
 | R07l | Correction et déverrouillage des factures | Réalisé et vérifié | `R07_anciennes_demandes.md` | |
 | R08 | Suivi › « Lieu du concert » : recherche élargie automatique (§8) | Réalisé mais non vérifié en conditions réelles | `js/ui/autocomplete.js` (source `lieuxSuivi`), `js/views/suivi.js` ; essais `tests/e2e/lieu-suivi-v2.spec.js` (4), `lieu-suivi-v177`, `lieux-v1602` | Safari / iPhone réels non essayés ; géocodage simulé |
