@@ -1,0 +1,2336 @@
+MATRICE — DÉVELOPPEMENT GLOBAL DES ÉVOLUTIONS FONCTIONNELLES
+CAHIER DES CHARGES ET CONSIGNES DE TRAVAIL
+
+Ce document constitue la demande globale de développement de la prochaine version de MATRICE.
+
+Toutes les décisions métier ci-dessous ont été arbitrées. Je souhaite désormais que tu conduises ce développement de manière autonome, du début jusqu'à la présentation d'une version complète, fonctionnelle, testée et documentée.
+
+Je ne souhaite plus multiplier les échanges, les validations intermédiaires et les mises en production successives.
+
+Lis impérativement l'intégralité de cette demande avant de commencer.
+
+==================================================
+PARTIE 1 — MÉTHODE DE TRAVAIL IMPÉRATIVE
+==================================================
+
+1. AUTONOMIE
+
+Tu disposes de mon autorisation pour développer l'intégralité des fonctionnalités décrites dans ce document dans un environnement de développement isolé.
+
+Tu organises librement ton travail, l'ordre des développements, les dépendances, les branches techniques, les tests et les corrections.
+
+Tu peux créer les fichiers, migrations, fonctions, tables et composants nécessaires dans cet environnement isolé.
+
+Tu n'as pas besoin de mon autorisation intermédiaire pour les décisions techniques courantes.
+
+Je souhaite recevoir un seul compte rendu consolidé lorsque l'ensemble du travail est terminé.
+
+Ne t'arrête pas après chaque fonctionnalité pour me demander si tu dois continuer.
+
+Ne me redemande pas de valider des décisions déjà prises.
+
+Si une information secondaire manque, adopte la solution la plus cohérente, simple, réversible et compatible avec l'existant. Documente ton choix dans le compte rendu final.
+
+Si une décision métier indispensable manque, consigne-la et poursuis les autres développements. Regroupe les éventuelles questions restantes.
+
+Si une fonctionnalité dépend d'un service externe inaccessible, développe les parties indépendantes et poursuis le reste.
+
+Ne considère jamais une fonctionnalité incomplète, simulée ou non vérifiée comme définitivement opérationnelle.
+
+2. ISOLATION ABSOLUE DE LA PRODUCTION
+
+Je dois pouvoir continuer à utiliser MATRICE normalement pendant toute la durée de tes travaux.
+
+La version actuellement en production doit rester intégralement opérationnelle.
+
+Pendant toute la phase de développement :
+
+- Ne modifie pas main.
+- Ne modifie aucune donnée de production.
+- N'applique aucune migration en production.
+- Ne déploie aucune fonction sur la production.
+- Ne modifie aucun script Google actuellement utilisé.
+- Ne modifie aucun calendrier réel.
+- Ne modifie aucun fichier ou dossier Google Drive réel.
+- N'envoie aucun mail réel.
+- Ne crée aucune facture, aucun avoir, aucun paiement ni aucune autre opération réelle.
+- N'effectue aucune modification dans Brevo, Pennylane, Movinmotion ou les plateformes de billetterie réelles.
+- Ne modifie aucun automatisme actuellement en service.
+- Ne déclenche aucune synchronisation réelle par l'intermédiaire des tests.
+- Ne publie aucune version intermédiaire sur le site de production.
+
+Travaille avec un environnement de développement réellement séparé, comprenant une base indépendante, des données fictives et des intégrations simulées ou des environnements de test dédiés.
+
+Vérifie que les applications de démonstration, tâches planifiées, scripts, fonctions et automatisations de test ne peuvent pas agir sur la production.
+
+Prends notamment en compte les déploiements automatiques susceptibles d'être déclenchés par les branches de développement.
+
+Les consultations strictement nécessaires de l'existant peuvent être réalisées en lecture seule, dans le respect des accès autorisés et de la confidentialité.
+
+Ne copie pas inutilement de données réelles, particulièrement les données personnelles, bancaires, administratives ou salariales.
+
+Toutes les nouvelles données que je saisirai dans MATRICE pendant ton développement devront être intégralement conservées lors de la future mise en production.
+
+3. ORGANISATION DU DÉVELOPPEMENT
+
+Crée une branche principale dédiée à cette évolution globale.
+
+Tu peux utiliser des branches intermédiaires et effectuer autant de commits que nécessaire pour conserver une organisation claire et permettre de corriger séparément chaque fonctionnalité.
+
+Prévois une seule demande de fusion finale vers main.
+
+Conserve une progression documentée dans des fichiers de suivi afin de pouvoir reprendre tes travaux sans perte d'information en cas de changement de session ou de limite de contexte.
+
+Établis une liste exhaustive des demandes de ce document et tiens-la à jour au fur et à mesure.
+
+Aucune demande ne doit être oubliée.
+
+4. EFFICACITÉ ET MAÎTRISE DU TEMPS
+
+Je ne souhaite plus que l'intégralité de l'application soit réauditée, reconstruite et retestée manuellement à chaque modification.
+
+- Réutilise les travaux déjà réalisés.
+- Consulte les conventions et décisions existantes.
+- Vérifie uniquement les dépendances réellement concernées.
+- Privilégie les tests ciblés pendant le développement.
+- Corrige immédiatement les problèmes rencontrés.
+- Effectue les validations globales lorsque les fonctionnalités sont intégrées.
+- Évite les relectures redondantes et les analyses générales répétitives.
+- Réutilise les composants et mécanismes existants lorsqu'ils fonctionnent correctement.
+
+Cette consigne ne dispense pas des tests nécessaires sur les fonctions financières, les droits d'accès, les migrations, les synchronisations et les autres opérations sensibles.
+
+5. PRÉSERVATION DE L'EXISTANT
+
+Les règles métier déjà validées restent applicables, sauf modification explicitement demandée dans ce document.
+
+N'invente pas de nouveaux processus métier.
+
+Ne transforme pas un exemple donné pour illustrer une règle générale en traitement spécifique à un artiste, un client ou une structure.
+
+Ne modifie pas les comportements existants pour des raisons étrangères à ce chantier.
+
+La refonte graphique globale est traitée dans une autre conversation. Elle est totalement exclue de ce développement.
+
+Les nouvelles fonctionnalités doivent fonctionner dans l'interface actuelle et rester compatibles avec le futur design system.
+
+6. PRINCIPES TRANSVERSAUX
+
+Toutes les fonctionnalités doivent respecter les principes suivants :
+
+- Saisie unique des informations.
+- Interconnexion des modules.
+- Absence de duplication inutile des données.
+- Automatisation des tâches répétitives.
+- Conservation de l'historique.
+- Traçabilité des modifications importantes.
+- Cohérence des informations entre les écrans.
+- Respect des droits d'accès.
+- Protection des données personnelles.
+- Simplicité d'utilisation.
+- Limitation du nombre de clics.
+- Utilisation confortable sur ordinateur, tablette et smartphone.
+- Priorité à la compatibilité Safari sur Mac et iPhone.
+- Compatibilité avec une future commercialisation SaaS.
+
+Privilégie les solutions gratuites et compatibles avec une utilisation commerciale.
+
+Aucune souscription payante, aucun engagement commercial, aucune création de compte auprès d'un prestataire externe sans mon accord.
+
+==================================================
+PARTIE 2 — FINALISATION DES DEMANDES EXISTANTES
+==================================================
+
+7. ANCIENNES DEMANDES
+
+Reprends l'inventaire des 23 anciennes demandes d'amélioration déjà documentées dans le projet, ainsi que les compléments validés depuis.
+
+À partir des versions effectivement développées et publiées :
+
+- Identifie les demandes entièrement réalisées.
+- Identifie celles qui restent partiellement réalisées.
+- Identifie celles qui restent absentes.
+- Termine les développements déjà validés.
+- Corrige les éventuelles régressions.
+
+Ne recommence pas les études déjà effectuées.
+
+Prends notamment en compte les sujets historiques concernant :
+
+- La capitalisation automatique des noms et prénoms selon les règles validées.
+- L'affichage sur iPhone.
+- Les budgets types.
+- La distinction entre musiciens et multi-instrumentistes lorsque nécessaire.
+- Les frais d'émission des bulletins de paie.
+- L'import des mails.
+- Les caractères incorrectement affichés dans les mails.
+- Les textes tronqués.
+- L'ordre chronologique des échanges.
+- Les rattachements des mails.
+- Les informations présentes sur les factures.
+- Les possibilités de correction et de déverrouillage des factures.
+
+Vérifie leur état actuel avant toute intervention.
+
+8. CORRECTION DU CHAMP « LIEU DU CONCERT » DANS SUIVI
+
+Le fonctionnement actuel reste trop contraignant.
+
+Aujourd'hui, lorsque je saisis une ville qui ne figure pas dans les lieux rattachés à la structure, je dois cliquer sur « Rechercher un autre lieu ou une ville ». Le volet se ferme parfois et je dois cliquer de nouveau puis recommencer ma saisie.
+
+Je souhaite supprimer ces manipulations.
+
+Fonctionnement attendu :
+
+- Lorsque je clique dans « Lieu du concert », afficher immédiatement et uniquement les salles et festivals rattachés à la structure concernée.
+- Afficher leurs propres adresses, villes et codes postaux.
+- Dès que je commence à saisir un texte, lancer automatiquement la recherche élargie.
+- Afficher en premier les lieux correspondants déjà rattachés à la structure.
+- Afficher ensuite les autres lieux et villes correspondant à la saisie.
+- Distinguer visuellement ces deux groupes de résultats.
+- Permettre de sélectionner directement une ville, même si la salle exacte n'est pas encore connue.
+- Permettre de conserver un nom de lieu libre.
+- Conserver la navigation à la souris et au clavier.
+
+Il ne doit plus être nécessaire de cliquer sur un bouton pour lancer la recherche élargie.
+
+Aucune fermeture intempestive du volet.
+Aucune perte du texte saisi.
+Aucune réouverture manuelle du champ.
+Aucune écriture tant que l'utilisateur n'a pas effectué de choix.
+
+La recherche doit être pertinente, rapide et éviter les suggestions inutiles et les doublons.
+
+Cette nouvelle demande remplace les anciennes consignes imposant un clic préalable sur la recherche élargie.
+
+Conserve les autres règles déjà validées concernant la confirmation des lieux, la conservation des données historiques et la cohérence entre les coordonnées de la structure et celles du lieu de représentation.
+
+9. LIENS DANS LES ÉDITEURS ET LES MODÈLES DE MAILS
+
+Vérifie et corrige ce problème dans tous les éditeurs de mails et de modèles.
+
+Lorsqu'un mot, une phrase, une image ou un bouton contient un lien hypertexte, je dois pouvoir facilement :
+
+- Identifier qu'un lien existe.
+- Consulter son adresse complète.
+- Ouvrir le lien.
+- Modifier son adresse.
+- Copier son adresse.
+- Supprimer le lien sans supprimer le texte ou l'image.
+
+Je veux notamment pouvoir cliquer sur un mot comportant un lien et accéder directement aux actions correspondantes.
+
+L'ouverture doit préserver le travail en cours.
+
+La modification du lien doit conserver le texte, la mise en forme et les éventuelles variables du modèle.
+
+Vérifie l'enregistrement, la fermeture et la réouverture du modèle.
+
+Test obligatoire sur un lien associé à un mot dans l'éditeur de modèles, ainsi que dans un mail en cours de rédaction.
+
+10. COHÉRENCE DES FACTURES ET DE LA TVA
+
+Reprends le problème identifié concernant les factures de commission et l'autoliquidation.
+
+Règles déjà communiquées :
+
+- Toutes les factures émises par L'ArtBoristerie à Ricardo Delgado de la Obra sont en autoliquidation.
+- Les factures de commission émises par Pyrprod comportent normalement de la TVA.
+- Deux factures concernant un même artiste peuvent donc relever de traitements différents.
+- La détermination de la TVA ne doit pas dépendre uniquement du nom de l'artiste.
+
+La règle doit être générale, configurable et fondée sur les parties concernées ainsi que sur les informations de la facture.
+
+Pour une facture déjà émise, les montants réellement facturés doivent servir de référence.
+
+Une TVA absente ne doit pas être arbitrairement assimilée à une TVA explicitement renseignée à 0 % ou 20 %.
+
+L'autoliquidation doit pouvoir être identifiée distinctement.
+
+Exemple à contrôler :
+
+Facture F-AB-2025-11-31.
+The Locos, L'Accordeur.
+570 € HT.
+0 € de TVA facturée.
+570 € TTC.
+MATRICE affichait incorrectement 684 € TTC.
+
+Étudie les conséquences de ces écarts sur :
+
+- Les factures.
+- Les commissions.
+- Les montants restant à percevoir.
+- Les encaissements.
+- Les comptes de tournée.
+- Les sommes réellement présentes sur les comptes bancaires.
+- Les sommes théoriquement attendues.
+- Les budgets et résultats.
+- Les exports.
+- Les rapprochements avec Pennylane.
+
+Distingue les corrections de données, les corrections de calcul et les écarts bancaires réellement constatés.
+
+Ne crée aucune opération financière fictive pour compenser une erreur d'affichage.
+
+Ne modifie aucune facture émise ni aucun historique financier de production pendant le développement.
+
+Prépare les corrections historiques justifiées, avec un tableau avant/après et l'incidence exacte sur chaque compte concerné.
+
+Les corrections de données financières historiques seront soumises à mon accord explicite.
+
+==================================================
+PARTIE 3 — FRAIS DE CARBURANT, PÉAGES ET TRANSPORTS
+==================================================
+
+11. GESTION DES VÉHICULES
+
+Permettre de créer plusieurs véhicules dans les réglages.
+
+Pour chaque véhicule, prévoir notamment :
+
+- Nom.
+- Type de véhicule.
+- Carburant.
+- Consommation moyenne aux 100 km.
+- Catégorie de péage.
+- Nombre de places.
+- Coût kilométrique complémentaire facultatif.
+
+Possibilité d'associer un ou plusieurs véhicules par défaut à un projet.
+
+12. PRIX DU CARBURANT
+
+Prévoir :
+
+- Prix de référence configurable par type de carburant.
+- Actualisation automatique si une source gratuite, fiable et exploitable existe.
+- Possibilité de modifier le prix pour un trajet.
+- Conservation de la référence utilisée pour les calculs historiques.
+
+13. CALCUL DES TRAJETS
+
+Permettre de calculer notamment :
+
+- Départ depuis un lieu habituel.
+- Départ depuis le concert précédent.
+- Départ depuis une autre adresse.
+- Retour au point de départ.
+- Déplacement vers le concert suivant.
+- Étapes intermédiaires.
+- Plusieurs véhicules sur un même déplacement.
+- Kilométrage modifiable manuellement.
+
+Calcul du carburant :
+
+Distance × consommation aux 100 km ÷ 100 × prix du carburant.
+
+Intégrer les péages selon le trajet et la catégorie du véhicule lorsque cela est possible.
+
+Prévoir systématiquement une alternative manuelle.
+
+Intégrer également :
+
+- Stationnement.
+- Location de véhicules.
+- Train.
+- Avion.
+- Taxis.
+- Transports locaux.
+- Autres frais de déplacement.
+
+14. AFFECTATION AUX BUDGETS
+
+Lorsqu'un trajet concerne plusieurs dates, répartir son coût à parts égales par défaut, avec modification manuelle possible.
+
+Les estimations alimentent les budgets prévisionnels.
+
+Les frais réels remplacent progressivement les estimations correspondantes sans double comptabilisation.
+
+Conserver la distinction entre les montants HT, TVA, TTC et les sommes effectivement payées.
+
+Interconnecter ce fonctionnement avec Tour Management et les notes de frais.
+
+==================================================
+PARTIE 4 — SÉCURISATION ET PRÉPARATION AU SaaS
+==================================================
+
+15. SÉCURITÉ DE L'APPLICATION ACTUELLE
+
+Reprendre les protections déjà développées et compléter les besoins défensifs restant à traiter.
+
+Périmètre :
+
+- Authentification.
+- Gestion des sessions.
+- Gestion des utilisateurs et des habilitations.
+- Confidentialité des données personnelles.
+- Confidentialité des données financières et administratives.
+- Protection des données des salariés.
+- Protection des documents.
+- Configuration des pages publiques et des liens de consultation.
+- Gestion des clés et secrets.
+- Intégrations externes.
+- Gestion des dépendances.
+- Journalisation.
+- Sauvegardes et restauration.
+- Gestion des incidents.
+- Exigences RGPD.
+
+Ne reproduis pas inutilement les travaux déjà réalisés.
+
+Distingue les protections immédiatement nécessaires pour l'application actuelle des exigences supplémentaires à prévoir avant la commercialisation.
+
+Établis également une recommandation concernant l'intervention ultérieure d'un professionnel indépendant de la sécurité.
+
+16. AUTHENTIFICATION ET UTILISATEURS
+
+Prévoir la double authentification, configurable par entreprise, avec activation individuelle possible.
+
+Développer une gestion des droits par profils personnalisables.
+
+Exemples :
+
+- Administrateur.
+- Booking.
+- Production.
+- Communication.
+- Administration.
+- Comptabilité.
+- Tour management.
+- Artiste.
+- Technicien.
+- Consultation seule.
+
+Permettre de créer d'autres profils et de modifier les droits existants.
+
+Les droits doivent pouvoir porter sur :
+
+- Les modules.
+- Les projets.
+- Les artistes.
+- Les tournées.
+- Les documents.
+- Les informations financières.
+- Les informations administratives.
+- La consultation.
+- La création.
+- La modification.
+- La suppression.
+- L'import.
+- L'export.
+- Les opérations nécessitant une validation.
+
+Prévoir des ajustements individuels.
+
+Les droits doivent être effectivement appliqués au niveau des données et services concernés.
+
+17. HISTORIQUE ET CORBEILLE
+
+Conserver un historique des modifications importantes avec :
+
+- Auteur.
+- Date et heure.
+- Élément concerné.
+- Nature de la modification.
+- Ancienne et nouvelle valeur lorsque pertinent.
+
+Limiter l'accès aux informations sensibles aux utilisateurs habilités.
+
+Prévoir une corbeille et une possibilité de restauration pour les principales fiches lorsque cela est compatible avec les obligations de conservation.
+
+Réserver les suppressions définitives aux administrateurs.
+
+18. SAUVEGARDES
+
+Conserver les sauvegardes existantes.
+
+Étudier et mettre en œuvre, lorsque possible sans coût supplémentaire, une sauvegarde indépendante de l'environnement principal.
+
+Prévoir un déclenchement manuel depuis MATRICE pour les personnes autorisées.
+
+Inclure toutes les nouvelles données dans les sauvegardes.
+
+Vérifier la possibilité de restauration dans un environnement isolé et documenter la procédure.
+
+19. PRÉPARATION À UNE FUTURE COMMERCIALISATION SaaS
+
+Décision validée : préparer l'architecture à la commercialisation.
+
+La transformation complète de MATRICE en application multi-entreprises est reportée.
+
+En revanche, tous les nouveaux modules doivent être conçus dès maintenant pour éviter d'avoir à les reconstruire ultérieurement.
+
+Anticiper notamment :
+
+- L'identification de l'entreprise propriétaire des données.
+- L'isolation des données entre entreprises.
+- Les utilisateurs appartenant à plusieurs espaces.
+- Les paramètres propres à chaque entreprise.
+- Les intégrations propres à chaque entreprise.
+- Les identités d'expédition.
+- Les droits et profils personnalisables.
+- Les documents et espaces de stockage.
+- Les préférences individuelles.
+
+Éviter de coder en dur les noms d'artistes, les adresses de L'ArtBoristerie et les informations propres à l'entreprise lorsque ces valeurs doivent être configurables.
+
+==================================================
+PARTIE 5 — SYNCHRONISATION GOOGLE AGENDA
+==================================================
+
+20. STATUTS CONCERNÉS
+
+UNIQUEMENT :
+
+- Option.
+- Confirmé.
+
+Aucun autre statut ne doit apparaître automatiquement dans le calendrier de l'artiste.
+
+Sont notamment exclus :
+
+- Intérêt.
+- Confirmé artiste, si ce statut existe séparément.
+- Sans Suite.
+- Annulé.
+
+21. FONCTIONNEMENT
+
+Utiliser les calendriers actuellement rattachés aux projets.
+
+Prévoir une activation individuelle pour chaque calendrier concerné et les autorisations nécessaires.
+
+Créer des événements sur la journée entière, même lorsque l'horaire du concert est connu.
+
+Format :
+
+Option — Nom du festival ou de la salle — Ville
+Confirmé — Nom du festival ou de la salle — Ville
+
+Reprendre les couleurs de statut utilisées dans MATRICE. Si Google Agenda impose une palette limitée, utiliser la couleur disponible la plus proche.
+
+Aucune information financière, contractuelle, personnelle ou confidentielle ne doit être transmise.
+
+22. SYNCHRONISATION
+
+- Création automatique.
+- Modification du même événement lors d'un changement de statut, de date ou de lieu.
+- Suppression de l'événement MATRICE lorsque la représentation est annulée, supprimée ou passe dans un statut exclu.
+- Déplacement du même événement en cas de report.
+- Absence de doublons.
+- Recréation d'un événement généré par MATRICE si l'artiste le supprime alors que la date doit toujours apparaître.
+
+MATRICE reste la référence pour les événements qu'elle génère.
+
+Les événements créés manuellement par les artistes ou par d'autres services doivent rester intacts.
+
+Une modification effectuée dans Google Agenda ne doit pas modifier automatiquement les données métier de MATRICE.
+
+Conserver la lecture existante des disponibilités.
+
+Prévoir une première synchronisation des dates futures concernées avec prévisualisation et validation.
+
+Éviter les notifications et invitations inutiles.
+
+Afficher les éventuelles erreurs de synchronisation.
+
+==================================================
+PARTIE 6 — TICKETING, PRODUCTION ET BUDGETS
+==================================================
+
+23. SOURCE DE RÉFÉRENCE
+
+Ticketing devient l'espace central de saisie et de consultation des ventes.
+
+Les données doivent être reprises automatiquement dans les budgets et résultats concernés.
+
+Permettre d'accéder directement aux informations de billetterie depuis les autres modules concernés.
+
+Préserver les règles actuelles de production, coproduction et coréalisation.
+
+24. CATÉGORIES TARIFAIRES
+
+Permettre plusieurs tarifs par représentation :
+
+- Plein tarif.
+- Tarif réduit.
+- Prévente.
+- Sur place.
+- Invitations.
+- Catégories personnalisées.
+
+Pour chaque catégorie, gérer les informations nécessaires :
+
+- Prix TTC.
+- TVA applicable.
+- Quantité.
+- Frais.
+- Recette correspondante.
+
+25. SAISIE DES VENTES
+
+L'utilisateur renseigne le nombre total de billets vendus à la date du relevé.
+
+Le système calcule automatiquement l'évolution par rapport au relevé précédent.
+
+Conserver l'historique des relevés et permettre leur correction.
+
+Prévoir :
+
+- Historique des ventes.
+- Graphique d'évolution.
+- Comparaison entre dates.
+- Suivi du rythme des ventes.
+- Indication de la dernière actualisation.
+
+Autoriser une saisie globale lorsque l'organisateur communique uniquement le nombre total de billets vendus.
+
+Dans ce cas, utiliser le prix moyen prévisionnel pour estimer les recettes lorsque celui-ci est renseigné.
+
+Identifier clairement les recettes estimées.
+
+Permettre de remplacer cette estimation par une ventilation réelle ultérieurement.
+
+26. INDICATEURS
+
+Actualiser automatiquement :
+
+- Nombre de billets vendus.
+- Nombre d'invitations.
+- Nombre de places restantes.
+- Taux de remplissage commercial.
+- Taux d'occupation incluant les invitations.
+- Recettes brutes et nettes.
+- Frais de billetterie.
+- Seuil de rentabilité.
+- Nombre de billets restant à vendre pour atteindre le break.
+- Résultat prévisionnel.
+- Résultat actualisé.
+- Résultat réel lorsque les données nécessaires sont disponibles.
+
+Respecter la distinction entre jauge totale, jauge commercialisable et invitations.
+
+27. FRAIS ET ENCAISSEMENTS
+
+Permettre de renseigner :
+
+- Frais fixes par billet.
+- Pourcentage sur les ventes.
+- Montant forfaitaire.
+- Frais supportés par le public.
+- Frais supportés par l'organisateur ou la production.
+
+Distinguer systématiquement :
+
+- Recettes prévisionnelles.
+- Valeur des billets vendus.
+- Remboursements.
+- Recettes nettes.
+- Montants réellement encaissés.
+- Sommes restant à recevoir.
+
+Un billet vendu ne constitue pas automatiquement un encaissement bancaire.
+
+Les invitations ne génèrent aucune recette.
+
+28. BREAK ET PARTAGE DES RÉSULTATS
+
+Lorsqu'il existe plusieurs tarifs, utiliser le panier moyen prévisionnel des ventes restantes pour estimer le nombre de billets nécessaires afin d'atteindre le seuil de rentabilité.
+
+Préserver les règles existantes relatives aux minimums garantis, aux breaks contractuels, à la CNM et aux répartitions des résultats.
+
+Ne comptabiliser aucune dépense ou recette deux fois.
+
+En cas d'annulation, conserver l'historique des ventes et des remboursements.
+
+Ne réintroduire aucun mécanisme de partage des résultats sur une date annulée contrairement aux décisions déjà validées.
+
+29. PLATEFORMES DE BILLETTERIE
+
+Étudier les connexions avec :
+
+- Shotgun.
+- Ticketmaster.
+- Fnac.
+- See Tickets.
+
+Vérifier les possibilités réelles, les API, les autorisations, les conditions d'utilisation et les éventuels coûts.
+
+Développer les connexions effectivement accessibles.
+
+Prévoir dans tous les cas une solution d'import Excel ou CSV avec prévisualisation, gestion des correspondances et prévention des doublons.
+
+==================================================
+PARTIE 7 — REFONTE COMPLÈTE DE LA MESSAGERIE
+==================================================
+
+30. OBJECTIF
+
+Disposer d'une véritable messagerie intégrée, fluide et intuitive.
+
+Apple Mail est la référence ergonomique et fonctionnelle.
+
+Reprendre les fonctionnalités existantes et conserver les mécanismes techniques qui fonctionnent correctement.
+
+31. MULTICOMPTES
+
+Je souhaite pouvoir intégrer le maximum de fournisseurs de messagerie, notamment :
+
+- Gmail.
+- Google Workspace.
+- Microsoft 365.
+- Outlook.
+- OVH.
+- Les autres fournisseurs compatibles avec les protocoles standards disponibles.
+
+Ma boîte mail Pyrprod est hébergée chez OVH.
+
+Étudier les connexions appropriées, notamment OAuth et les protocoles de messagerie standards, selon les possibilités de chaque fournisseur.
+
+Prévoir :
+
+- Plusieurs comptes par utilisateur.
+- Boîtes personnelles.
+- Boîtes partagées.
+- Boîte de réception unifiée.
+- Consultation séparée de chaque compte.
+- Identités d'expédition multiples.
+- Signatures personnalisées.
+- Paramétrage individuel.
+
+Les messages personnels sans rattachement restent privés.
+
+Les échanges rattachés aux suivis sont accessibles selon les droits des utilisateurs sur les fiches concernées.
+
+32. RÉPONDRE AVEC UNE AUTRE ADRESSE
+
+Fonctionnalité impérative.
+
+Exemple :
+
+Je reçois un mail sur mon adresse Pyrprod hébergée chez OVH.
+
+Depuis ce message, je clique sur « Répondre ».
+
+Je dois pouvoir sélectionner anthony@lartboristerie.com comme adresse d'expédition et envoyer ma réponse depuis cette adresse, tout en conservant le message initial et la continuité de la conversation.
+
+Cette possibilité doit fonctionner avec toutes les identités d'expédition configurées et autorisées.
+
+Veiller à la cohérence du classement des messages envoyés et du fil de conversation, y compris lorsque les deux comptes relèvent de fournisseurs différents.
+
+33. ORGANISATION
+
+Prévoir :
+
+- Barre latérale.
+- Comptes.
+- Boîte de réception.
+- Messages envoyés.
+- Brouillons.
+- Archives.
+- Indésirables.
+- Corbeille.
+- Messages importants et étoilés.
+- Dossiers personnalisés.
+- Sous-dossiers.
+- Libellés.
+- Création, modification et suppression des dossiers.
+- Déplacement des messages par glisser-déposer.
+- Sélection et actions groupées.
+
+Respecter les différences de fonctionnement entre les dossiers des fournisseurs classiques et les libellés Gmail.
+
+34. AFFICHAGE
+
+Sur ordinateur :
+
+- Colonne gauche pour les comptes et dossiers.
+- Colonne centrale pour la liste des conversations.
+- Colonne droite pour la lecture et la réponse.
+- Colonnes redimensionnables et masquables.
+- Interface adaptée à la largeur disponible.
+
+Sur smartphone :
+
+- Navigation claire entre liste, conversation et rédaction.
+- Accès permanent aux actions nécessaires.
+- Aucun contenu inaccessible à cause du clavier ou d'une fenêtre bloquée.
+
+35. ORDRE CHRONOLOGIQUE
+
+- Conversations ayant les échanges les plus récents en premier.
+- Messages les plus récents en haut par défaut dans chaque conversation.
+- Possibilité d'inverser cet ordre.
+- Conservation du choix dans les préférences individuelles.
+- Réponse positionnée du côté du message le plus récent.
+- Historique cité dans les réponses repliable.
+
+36. RÉDACTION
+
+Supprimer le caractère bloquant des fenêtres actuelles.
+
+Prévoir :
+
+- Réponse directement intégrée à la conversation.
+- Réponse à tous.
+- Transfert.
+- Nouveau mail dans un espace non bloquant.
+- Possibilité de réduire ou agrandir la rédaction.
+- Plusieurs brouillons ouverts simultanément.
+- Accès aux autres modules pendant la rédaction.
+- Consultation permanente de l'historique.
+- Enregistrement automatique.
+- Récupération des brouillons.
+- Conservation des destinataires, copies, objets, textes, signatures et pièces jointes.
+- Programmation des envois lorsque possible.
+- Accès aux modèles.
+- Pièces jointes par glisser-déposer.
+- Prévisualisation et vérification des liens.
+- Modification des liens directement dans le texte.
+
+Utiliser ce même principe de rédaction non bloquante pour les autres mails de MATRICE :
+
+- Prospection.
+- Relances.
+- Confirmations.
+- Contrats.
+- Factures.
+- Boucles.
+- Autres modèles.
+
+Préserver toutes les règles d'envoi, variables et pièces jointes propres à chaque parcours.
+
+37. RECHERCHE ET HISTORIQUE
+
+Permettre une recherche efficace par :
+
+- Expéditeur.
+- Destinataire.
+- Objet.
+- Contenu.
+- Date.
+- Pièce jointe.
+- Structure.
+- Projet.
+- Statut de rattachement.
+
+Prévoir des filtres pour les messages non lus, étoilés et non rattachés.
+
+Pouvoir consulter l'historique complet lorsque le fournisseur le permet, avec chargement progressif des anciens messages.
+
+38. RATTACHEMENT AUX SUIVIS ET AUTRES FICHES
+
+Un même message doit pouvoir être associé à plusieurs :
+
+- Suivis.
+- Structures.
+- Projets.
+- Dates.
+
+Conserver une seule référence logique au message, avec plusieurs rattachements.
+
+Permettre de :
+
+- Voir immédiatement les rattachements existants.
+- Ouvrir les fiches concernées.
+- Ajouter un rattachement.
+- Modifier un rattachement.
+- Retirer un rattachement sans supprimer le mail.
+
+Le journal des échanges et la messagerie doivent rester cohérents.
+
+POINT IMPÉRATIF :
+
+Un mail de confirmation, une boucle ou un autre échange lié à une date ne doit pas être automatiquement rattaché à un suivi par simple correspondance d'artiste, de lieu, d'objet ou de destinataire.
+
+Exemple constaté : une boucle « Confirmation » de Kolybree s'est retrouvée rattachée au suivi de Montmartre sans que j'aie demandé ce rattachement.
+
+Corriger la règle générale.
+
+Lorsqu'un rattachement est ambigu, proposer une suggestion à valider.
+
+Préserver les véritables rattachements existants et les automatismes de suspension des relances lorsque leur condition métier est effectivement satisfaite.
+
+Ne corrige pas massivement les anciens rattachements sans présenter les conséquences.
+
+39. SYNCHRONISATION
+
+Assurer selon les possibilités des fournisseurs :
+
+- Apparition immédiate des mails envoyés.
+- Actualisation automatique des messages reçus.
+- Synchronisation de la lecture.
+- Synchronisation des dossiers et libellés.
+- Synchronisation des étoiles.
+- Synchronisation de l'archivage.
+- Synchronisation des brouillons.
+- Synchronisation de la corbeille et des restaurations.
+- Absence de doublons.
+- Reprise après interruption.
+- Signalement clair des erreurs.
+
+Aucune suppression définitive automatique.
+
+La synchronisation ne doit jamais écraser un brouillon en cours ou faire perdre une modification.
+
+==================================================
+PARTIE 8 — TYPOLOGIE DES SALLES ET FESTIVALS
+==================================================
+
+40. CONFIGURATION DES LIEUX
+
+Ajouter à chaque salle et festival :
+
+- Intérieur.
+- Plein air.
+- Mixte.
+- Non renseigné.
+
+Aucune obligation de compléter rétroactivement les lieux existants.
+
+Lorsqu'un lieu est uniquement intérieur ou uniquement extérieur, reprendre cette information par défaut sur les représentations concernées.
+
+Pour un lieu mixte, permettre de préciser la configuration propre à chaque représentation.
+
+Intégrer cette information dans :
+
+- Les fiches des lieux.
+- Les fiches des dates.
+- Les recherches et filtres des structures.
+- Les exports.
+- L'import Excel et le modèle de référence.
+- Les sélections de prospection.
+- Les campagnes Brevo.
+
+==================================================
+PARTIE 9 — CAMPAGNES ET INTÉGRATION BREVO
+==================================================
+
+41. PRINCIPE FONDAMENTAL
+
+J'utilise Brevo pour toutes mes newsletters.
+
+Je souhaite intégrer les possibilités de Brevo dans MATRICE afin de pouvoir travailler depuis une seule interface.
+
+Brevo reste mon unique moteur de diffusion des campagnes marketing.
+
+Les modèles marketing que j'utilise actuellement dans Brevo constituent ma base de travail. Leur récupération et leur exploitation sont prioritaires.
+
+Ne remplace pas Brevo par un outil de diffusion développé dans MATRICE.
+
+42. MODULE CAMPAGNES
+
+Intégrer les campagnes au module Communication.
+
+Permettre selon les possibilités officielles de Brevo :
+
+- Consultation des campagnes existantes.
+- Récupération des modèles marketing existants.
+- Récupération des brouillons.
+- Création de campagnes.
+- Modification.
+- Duplication.
+- Prévisualisation.
+- Envoi de mails de test.
+- Programmation.
+- Annulation d'une programmation.
+- Envoi après validation.
+- Consultation des statistiques.
+- Gestion des listes et segments.
+
+Conserver une séparation claire entre les campagnes marketing et la prospection individuelle.
+
+43. ÉDITEUR DE NEWSLETTERS
+
+Étudier en priorité la possibilité d'utiliser l'éditeur Brevo existant ou une intégration officielle.
+
+À défaut, prévoir une solution compatible permettant de travailler avec les modèles récupérés.
+
+Fonctionnalités attendues :
+
+- Blocs de texte.
+- Images.
+- Boutons.
+- Colonnes.
+- Séparateurs.
+- Logos.
+- Réseaux sociaux.
+- Variables personnalisées.
+- Réorganisation des blocs.
+- Modification des liens.
+- Prévisualisation ordinateur et téléphone.
+
+Préserver au maximum la fidélité des modèles existants.
+
+Ne jamais détériorer ou écraser les modèles Brevo d'origine lors d'une conversion.
+
+Si un modèle ne peut pas être modifié visuellement sans perte, proposer une solution de conservation et de modification compatible et expliquer cette limitation.
+
+44. DESTINATAIRES
+
+Permettre de constituer une sélection à partir :
+
+- Du répertoire.
+- Des fonctions des contacts.
+- Des types de structures.
+- De la localisation.
+- Des jauges.
+- De la configuration des lieux.
+- Des projets.
+- Des statuts de suivi.
+- Des filtres existants.
+- Des listes Brevo.
+- Des segments Brevo.
+- De sélections manuelles.
+
+Prévoir :
+
+- Listes fixes.
+- Listes dynamiques.
+- Enregistrement de sélections.
+- Inclusion et exclusion de groupes.
+- Décompte des destinataires.
+- Explication des exclusions.
+- Une seule diffusion par adresse e-mail au sein d'une campagne.
+
+45. CONTACTS ET DÉSABONNEMENTS
+
+MATRICE reste la référence pour les fiches contacts.
+
+Les modifications de campagnes, listes ou segments réalisées dans Brevo ne doivent pas altérer les fiches de MATRICE.
+
+Préserver les règles déjà développées relatives à la synchronisation et à la protection des désabonnements.
+
+Respecter les désabonnements, les exclusions et les conditions de consentement applicables.
+
+Un contact désabonné peut rester présent dans le répertoire et dans l'export de prospection conformément aux décisions antérieures, mais ne doit pas recevoir de campagne contraire à son désabonnement.
+
+46. EXPÉDITEURS
+
+Récupérer les identités d'expédition configurées et autorisées par Brevo.
+
+Permettre leur sélection par campagne, ainsi que le choix de l'adresse de réponse lorsque possible.
+
+47. STATISTIQUES
+
+Afficher les informations disponibles concernant :
+
+- Envois.
+- Délivrabilité.
+- Ouvertures.
+- Clics.
+- Performances par lien.
+- Désabonnements.
+- Erreurs de distribution.
+- Historique marketing d'un contact.
+
+Le pixel de suivi des ouvertures doit pouvoir être désactivé.
+
+Vérifier les possibilités réelles de Brevo concernant ce réglage. Ne présente pas un suivi comme désactivé si Brevo continue effectivement à l'appliquer.
+
+Une campagne ne crée pas automatiquement un suivi ou une action de prospection individuelle.
+
+==================================================
+PARTIE 10 — TOUR MANAGEMENT
+==================================================
+
+48. OBJECTIF ET RÉFÉRENCES
+
+Créer un véritable module de gestion de tournée, provisoirement nommé « Tour Management ».
+
+Les deux références fonctionnelles impératives sont :
+
+- Master Tour.
+- Corbac.
+
+Consulte leurs documentations officielles et leurs parcours disponibles avant de définir le fonctionnement détaillé.
+
+Je souhaite retrouver dans MATRICE les fonctionnalités utiles de ces outils, adaptées à notre organisation et interconnectées aux données existantes.
+
+Ne te contente pas d'une simple feuille de route statique ou d'un formulaire PDF.
+
+Si une différence importante entre le fonctionnement documenté de ces logiciels et mes décisions nécessite un arbitrage, consigne-la pour validation. Ne bloque pas les autres développements.
+
+49. ORGANISATION DES TOURNÉES
+
+Prévoir :
+
+- Projet.
+- Tournée.
+- Périodes ou séquences de tournée lorsque nécessaire.
+- Représentations.
+- Répétitions.
+- Journées de voyage.
+- Journées de repos.
+- Autres événements.
+
+Un même projet peut avoir plusieurs tournées.
+
+Créer une tournée à partir de dates existantes.
+
+Permettre également de gérer une représentation isolée et sa feuille de route sans imposer la création d'une tournée.
+
+Reprendre automatiquement les données déjà présentes dans Booking, Production, Projets, Structures, Contacts et Salariés.
+
+50. GESTION DES ÉQUIPES
+
+Gérer notamment :
+
+- Artistes.
+- Musiciens.
+- Techniciens.
+- Chauffeurs.
+- Régisseurs.
+- Accompagnateurs.
+- Prestataires.
+- Intervenants extérieurs.
+
+Permettre de définir :
+
+- Équipe habituelle du projet.
+- Équipe spécifique à la tournée.
+- Composition de l'équipe par date.
+- Fonctions.
+- Périodes de présence.
+- Arrivées et départs individualisés.
+- Remplacements.
+- Coordonnées utiles.
+- Disponibilités.
+
+Une personne peut occuper plusieurs fonctions ou intervenir sur plusieurs projets.
+
+51. PLANNING DYNAMIQUE
+
+Construire les journées à partir d'événements indépendants.
+
+Chaque événement peut contenir :
+
+- Nom.
+- Date.
+- Heure de début et de fin.
+- Lieu.
+- Participants.
+- Responsable.
+- Contacts.
+- Documents.
+- Consignes.
+- Règles de visibilité.
+
+Exemples :
+
+- Départ.
+- Vol.
+- Arrivée.
+- Déchargement.
+- Installation.
+- Montage.
+- Balances.
+- Interview.
+- Repas.
+- Ouverture des portes.
+- Concert.
+- Démontage.
+- Départ vers l'hôtel.
+
+Prévoir :
+
+- Journées types par projet.
+- Duplication de planning.
+- Modification groupée des horaires.
+- Horaires relatifs au début du concert ou à un autre événement.
+- Gestion des passages après minuit.
+- Prise en compte des fuseaux horaires.
+- Détection des incompatibilités horaires.
+- Affichage du planning général et du planning individuel.
+
+52. FEUILLES DE ROUTE
+
+Générer automatiquement des feuilles de route dynamiques comprenant :
+
+- Informations du concert.
+- Lieu et adresse.
+- Accès cartographique.
+- Contacts locaux.
+- Contacts de l'équipe.
+- Composition de l'équipe.
+- Planning et horaires.
+- Transports.
+- Stationnement et accès livraison.
+- Informations techniques.
+- Repas.
+- Hébergement.
+- Documents utiles.
+- Consignes particulières.
+- Déplacement suivant.
+
+Les informations issues des autres modules doivent être reprises automatiquement.
+
+Conserver la possibilité de compléter ou modifier les informations propres à la tournée.
+
+53. HÉBERGEMENTS
+
+Prévoir :
+
+- Plusieurs hébergements par date.
+- Adresses et contacts.
+- Dates et horaires d'arrivée et de départ.
+- Réservations.
+- Répartition nominative des chambres.
+- Chambres single, double, twin, triple et personnalisées.
+- Numéros de chambre.
+- Petit-déjeuner.
+- Parking.
+- Informations pratiques.
+- Documents de réservation.
+- Identification de la prise en charge financière.
+- Coûts prévisionnels et réels.
+
+54. REPAS ET PER DIEM
+
+Gérer les repas par personne et par journée.
+
+Prévoir :
+
+- Prise en charge par l'organisateur.
+- Prise en charge par la production.
+- Per diem.
+- Repas non nécessaire.
+- Montants individuels.
+- Régimes alimentaires et allergies lorsque leur traitement est nécessaire et autorisé.
+
+Limiter la consultation de ces informations aux personnes concernées.
+
+Répercuter les montants dans les budgets appropriés sans double comptabilisation.
+
+55. TRANSPORTS
+
+Permettre plusieurs déplacements simultanés pour les différents groupes.
+
+Gérer :
+
+- Véhicules.
+- Chauffeurs.
+- Passagers.
+- Vols.
+- Trains.
+- Transports locaux.
+- Adresses de départ et d'arrivée.
+- Étapes.
+- Horaires.
+- Réservations.
+- Billets.
+- Justificatifs.
+- Coûts.
+- Personnes responsables des paiements.
+
+56. CARTOGRAPHIE
+
+Prévoir :
+
+- Carte interactive de la tournée.
+- Affichage des différents lieux.
+- Itinéraires.
+- Distance entre les étapes.
+- Temps de route.
+- Kilométrage total.
+- Coût prévisionnel des déplacements.
+- Accès direct à Apple Plans, Google Maps ou Waze.
+- Identification des éventuelles incompatibilités entre temps de trajet et horaires.
+
+Réutiliser les calculs de carburant et de péages décrits précédemment.
+
+57. GESTION DU MATÉRIEL
+
+Créer un inventaire du matériel par projet.
+
+Prévoir notamment :
+
+- Désignation.
+- Catégorie.
+- Quantité.
+- Propriétaire.
+- Référence.
+- Numéro de série.
+- Valeur.
+- Poids lorsque connu.
+- Origine lorsque nécessaire.
+- État.
+- Documents associés.
+
+Distinguer :
+
+- Matériel transporté par l'équipe.
+- Matériel fourni par l'organisateur.
+- Matériel loué.
+- Matériel mis à disposition.
+- Matériel propre à un intervenant.
+
+Prévoir :
+
+- Liste de chargement.
+- Liste de déchargement.
+- Affectation aux véhicules.
+- Affectation aux dates.
+- Coûts et locations.
+- Export des listes.
+
+58. CARNET ATA
+
+Intégrer la préparation et le suivi des carnets ATA à partir des inventaires de matériel.
+
+Vérifier les exigences officielles applicables avant de définir les champs et les exports.
+
+Prévoir notamment :
+
+- Sélection du matériel concerné par un voyage.
+- Liste descriptive détaillée.
+- Numérotation.
+- Quantités.
+- Valeurs et devises.
+- Poids.
+- Numéros de série.
+- Pays d'origine.
+- Identification du propriétaire.
+- Totaux.
+- Pays et déplacements concernés.
+- Références du carnet.
+- Dates de validité.
+- Documents associés.
+- Suivi des passages et formalités lorsque nécessaire.
+- Rappels d'échéance et de restitution du carnet.
+- Export dans un format exploitable pour la constitution du dossier officiel.
+
+Permettre la réutilisation d'un inventaire pour plusieurs déplacements.
+
+Distinguer clairement les documents préparatoires générés par MATRICE du carnet officiel délivré par l'organisme compétent.
+
+59. GESTION DES INVITATIONS — GUEST LIST
+
+Reprendre les principes de Corbac et Master Tour.
+
+Prévoir par représentation :
+
+- Nombre d'invitations disponibles.
+- Quota par personne ou groupe.
+- Demande d'invitation depuis l'espace individuel.
+- Nom et prénom de l'invité.
+- Personne à l'origine de la demande.
+- Type d'accès lorsque nécessaire.
+- Validation ou refus.
+- Date limite de dépôt.
+- Verrouillage de la liste.
+- Export.
+- Transmission à l'organisateur après validation.
+
+Interconnecter les invitations retenues avec Ticketing sans double comptabilisation.
+
+60. VISIBILITÉ ET PERSONNALISATION
+
+Prévoir trois niveaux complémentaires :
+
+- Droits définis par type de poste.
+- Ajustements individuels.
+- Visibilité spécifique d'un événement, trajet, hébergement, document ou autre information.
+
+Chaque personne doit disposer d'une feuille de route adaptée à sa fonction et à son programme.
+
+Les personnes habilitées peuvent consulter la vision générale.
+
+Les informations financières, administratives et confidentielles sont exclues des vues non autorisées.
+
+61. PUBLICATION ET PARTAGE
+
+Distinguer :
+
+- Version en préparation.
+- Version publiée.
+
+Une modification peut être préparée sans être immédiatement visible par l'équipe.
+
+Lors de la publication, actualiser la feuille de route accessible aux personnes concernées.
+
+Prévoir :
+
+- Consultation dans l'espace individuel.
+- Lien privé révocable.
+- Export PDF.
+- Version imprimable.
+- Envoi par mail.
+- Choix des rubriques à inclure dans l'export.
+- Historique des versions publiées.
+- Date de dernière mise à jour.
+
+Un lien de consultation doit toujours présenter la dernière version publiée autorisée pour son destinataire.
+
+62. COMMUNICATION DE TOURNÉE
+
+Prévoir des annonces ciblées aux :
+
+- Membres d'une tournée.
+- Membres présents sur une date.
+- Participants à un événement.
+- Passagers d'un véhicule.
+- Personnes logées dans un hébergement.
+- Groupes personnalisés.
+- Personnes sélectionnées individuellement.
+
+Exemple : informer uniquement les personnes concernées qu'un départ est avancé de trente minutes.
+
+Intégrer :
+
+- Notification de publication.
+- Notification de modification importante.
+- Rappels de départ.
+- Confirmation de lecture.
+- Historique des annonces.
+
+Prévoir une configuration des notifications.
+
+Dans cette première version, privilégier les annonces. Une messagerie de groupe complète n'est pas prioritaire.
+
+63. CONSULTATION MOBILE ET HORS CONNEXION
+
+Prévoir un espace mobile installable sur l'écran d'accueil du téléphone dans la mesure du possible.
+
+Permettre la consultation hors connexion de la dernière feuille de route autorisée et synchronisée.
+
+Afficher la date de dernière mise à jour.
+
+Prévoir une gestion adaptée des données stockées sur l'appareil, notamment en cas de déconnexion ou de retrait des droits.
+
+Ne développe pas d'applications natives iOS et Android dans ce chantier.
+
+==================================================
+PARTIE 11 — ESPACE INDIVIDUEL ARTISTES ET TECHNICIENS
+==================================================
+
+64. COMPTES INDIVIDUELS
+
+Créer un espace personnel accessible sur ordinateur et smartphone pour :
+
+- Artistes.
+- Musiciens.
+- Techniciens.
+- Régisseurs.
+- Managers.
+- Collaborateurs extérieurs.
+- Prestataires lorsque leur intervention le nécessite.
+
+Accès sur invitation nominative.
+
+Une personne peut accéder à plusieurs projets avec un seul compte.
+
+65. DROITS PAR TYPE DE POSTE
+
+Je veux pouvoir configurer moi-même les droits et accès pour chaque type de poste.
+
+Ne définis pas de manière définitive ce qu'un artiste, un technicien ou un régisseur est autorisé à consulter.
+
+Prévoir notamment le paramétrage de :
+
+- Visibilité des intérêts.
+- Visibilité des options.
+- Visibilité des dates confirmées.
+- Visibilité de toutes les dates du projet ou uniquement des dates concernées.
+- Accès aux feuilles de route.
+- Horaires individuels et collectifs.
+- Transports.
+- Hébergements.
+- Contacts.
+- Documents.
+- Informations administratives personnelles.
+- Notes de frais.
+- Invitations.
+- Annonces.
+
+Ces règles sont indépendantes de la synchronisation des calendriers Google, qui reste limitée aux statuts Option et Confirmé.
+
+66. DISPONIBILITÉS
+
+Permettre à chacun de :
+
+- Renseigner ses indisponibilités.
+- Répondre à une demande de disponibilité.
+- Confirmer sa présence.
+- Refuser.
+- Indiquer une réponse en attente.
+
+Répercuter ces informations dans les modules concernés.
+
+Signaler les conflits et incompatibilités sans modifier automatiquement les décisions de booking.
+
+67. DOSSIER ADMINISTRATIF
+
+S'appuyer sur le questionnaire RH existant.
+
+Permettre :
+
+- Consultation de ses informations personnelles.
+- Complément des informations manquantes.
+- Mise à jour.
+- Dépôt de justificatifs.
+- Suivi des pièces demandées.
+- Demande de correction par l'administration.
+- Validation des modifications sensibles.
+- Conservation de l'historique.
+
+Prévoir une confidentialité stricte.
+
+Chaque personne ne consulte que les informations auxquelles elle est autorisée.
+
+Les bulletins de paie et documents sociaux restent gérés par Movinmotion. Ne reconstruis pas leur système de distribution.
+
+68. PRESTATAIRES ET AUTRES COLLABORATEURS
+
+Permettre l'ouverture d'un accès adapté aux personnes rémunérées sur facture.
+
+Prévoir :
+
+- Dépôt d'une facture.
+- Association à une date, une tournée ou un projet.
+- Transmission pour validation.
+- Consultation de son traitement.
+- Suivi du règlement lorsqu'il est enregistré.
+
+Préserver les dispositifs de facturation et de suivi financier existants.
+
+==================================================
+PARTIE 12 — NOTES DE FRAIS
+==================================================
+
+69. OBJECTIF
+
+Remplacer le fonctionnement actuel par fichiers Excel individuels.
+
+Les membres de l'équipe doivent pouvoir saisir leurs dépenses directement depuis leur espace personnel, notamment sur téléphone.
+
+Anthony et Chloé sont actuellement les personnes qui valident les notes de frais.
+
+Cette habilitation doit rester configurable.
+
+70. SAISIE DES DÉPENSES
+
+Prévoir :
+
+- Date.
+- Personne ayant avancé les frais.
+- Nature et catégorie.
+- Fournisseur.
+- Description.
+- Montant HT.
+- Taux de TVA.
+- Montant de TVA.
+- Montant TTC.
+- Plusieurs taux de TVA sur un même justificatif.
+- TVA récupérable lorsque applicable.
+- Montant réellement remboursable.
+- Devise.
+- Taux de conversion.
+- Montant en euros.
+- Photographie ou dépôt du justificatif.
+- Affectation à une date, plusieurs dates, une tournée ou un projet.
+- Commentaires.
+
+Prévoir des calculs automatiques cohérents entre HT, TVA et TTC sans inventer une TVA absente ou non déterminable.
+
+Permettre la correction manuelle des données.
+
+Étudier une lecture automatique des justificatifs si une solution gratuite, fiable et compatible avec la confidentialité existe.
+
+Toute donnée extraite automatiquement doit pouvoir être vérifiée avant validation.
+
+71. FRAIS DE DÉPLACEMENT
+
+Le fonctionnement habituel de L'ArtBoristerie repose sur le remboursement des frais réels d'essence et de péages.
+
+Ces dépenses doivent être proposées en priorité.
+
+Permettre également des indemnités kilométriques lorsque nécessaires avec :
+
+- Véhicule.
+- Kilométrage.
+- Barème applicable.
+- Calcul du montant.
+- Références du trajet.
+
+Ne jamais comptabiliser deux fois les mêmes frais de déplacement.
+
+72. CONSTITUTION ET VALIDATION D'UNE NOTE DE FRAIS
+
+Permettre de saisir progressivement plusieurs dépenses, puis de les regrouper dans une note de frais par période, projet ou tournée.
+
+Prévoir les étapes :
+
+- Brouillon.
+- Soumise.
+- À corriger.
+- Validée.
+- Refusée.
+- Partiellement remboursée lorsque nécessaire.
+- Remboursée.
+
+Permettre une validation ou un refus motivé des lignes lorsque nécessaire.
+
+Conserver :
+
+- Date de transmission.
+- Validateur.
+- Historique.
+- Montant accepté.
+- Date de remboursement.
+- Compte utilisé.
+- Référence du remboursement.
+
+73. AVANCES DE FRAIS
+
+Permettre d'enregistrer les avances versées aux membres de l'équipe.
+
+Calculer automatiquement :
+
+- Total des dépenses retenues.
+- Total des avances.
+- Montant restant à rembourser.
+- Montant à restituer par la personne lorsque les avances dépassent les dépenses.
+- Solde après règlements.
+
+74. DOCUMENT PDF DE NOTE DE FRAIS
+
+Générer automatiquement un document complet comprenant :
+
+- Identification de la personne.
+- Période.
+- Projet ou tournée.
+- Tableau récapitulatif des dépenses.
+- Détail HT, TVA et TTC.
+- Totaux.
+- Avances éventuelles.
+- Montant à rembourser ou à restituer.
+- Informations de validation.
+- Justificatifs.
+
+EXIGENCE IMPÉRATIVE :
+
+Les justificatifs doivent apparaître exactement dans le même ordre que les lignes du tableau récapitulatif.
+
+Chaque justificatif doit être identifiable par le numéro de la ligne correspondante.
+
+Prévoir également un export Excel lorsque nécessaire.
+
+75. INTÉGRATION FINANCIÈRE
+
+Les dépenses validées doivent alimenter les budgets concernés.
+
+Distinguer les dépenses engagées, leur validation et leur remboursement effectif.
+
+Une dépense et son remboursement ne doivent jamais être comptabilisés deux fois.
+
+Les notes de frais restent gérées dans MATRICE indépendamment du traitement de la paie par Movinmotion.
+
+==================================================
+PARTIE 13 — PAIE ET MOVINMOTION
+==================================================
+
+76. OBJECTIF
+
+Je souhaite gagner du temps sur les embauches et le suivi de la paie.
+
+Je ne souhaite pas reconstruire Movinmotion dans MATRICE.
+
+Mon fonctionnement actuel :
+
+- J'ouvre le projet de l'artiste dans Movinmotion.
+- Je sélectionne le salarié.
+- Je réalise son embauche.
+- Je récupère son contrat de travail en PDF.
+- Je le signe.
+- Je le transmets au salarié.
+- Le salarié le signe et me le renvoie.
+- Je redépose le contrat signé dans Movinmotion.
+- Je valide les éléments de paie.
+- Je réalise le paiement.
+- Les salariés reçoivent leurs documents depuis Movinmotion.
+
+Anthony et Chloé interviennent dans les validations.
+
+77. ÉTUDE DE FAISABILITÉ
+
+Vérifier :
+
+- Existence d'une API Movinmotion exploitable.
+- Modalités d'accès.
+- Conditions commerciales.
+- Import des recrutements.
+- Exports disponibles.
+- Création ou mise à jour des salariés.
+- Création des embauches.
+- Transmission des éléments variables.
+- Récupération des contrats.
+- Transmission des contrats signés.
+- Récupération des coûts employeurs.
+- Suivi du traitement.
+
+N'effectue aucune prise de contact externe en mon nom sans autorisation.
+
+Si une prise de contact est nécessaire, prépare le message à transmettre et poursuis les autres développements.
+
+78. FONCTIONNEMENT CIBLE
+
+Lorsque les intégrations le permettent :
+
+- Sélection des salariés depuis une date ou une tournée.
+- Préremplissage des informations administratives.
+- Préremplissage des rémunérations.
+- Identification des informations manquantes.
+- Validation humaine.
+- Transmission des éléments à Movinmotion.
+- Suivi des embauches.
+- Suivi des contrats envoyés et signés.
+- Suivi de la préparation de la paie.
+- Récupération ou saisie des coûts employeurs définitifs.
+- Actualisation automatique des budgets.
+
+Movinmotion conserve la gestion officielle :
+
+- Des contrats de travail.
+- Des déclarations sociales.
+- De l'édition des bulletins.
+- De la distribution des documents sociaux.
+
+Aucun paiement automatique.
+
+79. TYPES DE RÉMUNÉRATION
+
+Prendre en compte :
+
+- Cachets.
+- Rémunération horaire.
+- Rémunération journalière.
+- Rémunération mensuelle.
+- Factures de prestataires.
+- Primes.
+- Heures supplémentaires.
+- Indemnités.
+- Répétitions.
+- Journées de voyage.
+- Autres éléments variables nécessaires.
+
+Respecter les règles métier existantes et ne pas inventer de barèmes sociaux.
+
+80. COÛTS EMPLOYEURS ET FRAIS D'ÉMISSION DES BULLETINS
+
+RÈGLE IMPÉRATIVE :
+
+Les frais d'émission d'un bulletin sont une dépense distincte du coût employeur.
+
+Notre fonctionnement habituel est d'établir un bulletin par salarié et par date nécessitant une paie.
+
+Le montant de référence est de 20,30 € par bulletin.
+
+Exemple :
+
+Une date avec quatre salariés nécessitant chacun un bulletin entraîne quatre frais d'émission de 20,30 €, soit 81,20 €.
+
+Une personne rémunérée sur facture ne génère aucun frais de bulletin.
+
+Ne répartis pas automatiquement ces frais entre plusieurs dates.
+
+Prévoir un montant configurable dans les Réglages et modifiable lorsque nécessaire.
+
+Respecter la nature HT ou TTC de ce montant selon les données et règles déjà établies. Ne pas inventer de traitement de TVA si celui-ci n'est pas déterminé.
+
+Distinguer dans les budgets :
+
+- Rémunération brute.
+- Coût employeur prévisionnel.
+- Coût employeur définitif.
+- Frais d'émission des bulletins.
+- Autres frais de gestion éventuels.
+- Factures des prestataires.
+
+81. SOLUTION ALTERNATIVE
+
+Si l'intégration Movinmotion est trop complexe, payante ou dépend d'une autorisation externe indisponible, ne bloque pas le reste du développement.
+
+Privilégie les améliorations immédiatement utiles :
+
+- Récapitulatif des embauches à effectuer.
+- Identification des informations administratives manquantes.
+- Export des éléments de paie.
+- Compatibilité avec les modèles d'import Movinmotion disponibles.
+- Import ou saisie des coûts définitifs.
+- Actualisation des budgets.
+- Suivi des traitements.
+
+Si cette partie ne représente pas un gain de temps réel, présente une proposition et reporte l'intégration avancée avec les autres chantiers différés.
+
+==================================================
+PARTIE 14 — NOTIFICATIONS PERSONNALISABLES
+==================================================
+
+82. COMPLÉTER LE SYSTÈME EXISTANT
+
+Réutiliser le système de préférences individuelles développé en v1.82.
+
+Intégrer les nouvelles notifications relatives :
+
+- Aux tâches.
+- Aux échéances administratives.
+- Aux tournées.
+- Aux feuilles de route.
+- Aux modifications importantes.
+- Aux disponibilités.
+- Aux invitations.
+- Aux documents manquants.
+- Aux notes de frais.
+- Aux validations.
+- Aux autres nouveaux modules.
+
+Préserver les alertes indispensables déjà identifiées.
+
+83. CANAUX ET FRÉQUENCES
+
+Permettre à chaque utilisateur de choisir, selon les catégories :
+
+- Notification dans MATRICE.
+- Notification par mail.
+- Les deux.
+- Aucune lorsque la catégorie est désactivable.
+
+Prévoir :
+
+- Notification immédiate.
+- Récapitulatif quotidien.
+- Récapitulatif hebdomadaire.
+- Choix de l'heure.
+- Choix du jour pour le récapitulatif hebdomadaire.
+
+Les préférences restent individuelles et persistantes.
+
+Utiliser les comptes configurés plutôt que des destinataires codés en dur.
+
+Éviter les notifications en double.
+
+La désactivation d'une notification ne doit jamais supprimer une tâche, une échéance, une donnée ou un automatisme métier.
+
+Préserver les règles déjà validées concernant les périodes de désactivation et la réactivation des notifications.
+
+==================================================
+PARTIE 15 — ORGANISATION GOOGLE DRIVE
+==================================================
+
+84. PRÉSERVATION DE L'ORGANISATION EXISTANTE
+
+Je ne veux aucune désorganisation de mon Google Drive actuel.
+
+Ne déplace, ne renomme, ne supprime et ne réorganise aucun fichier ou dossier existant sans mon accord explicite.
+
+Avant toute évolution du classement, identifie le fonctionnement actuellement utilisé par MATRICE.
+
+Conserve les emplacements, noms et identifiants existants autant que possible.
+
+85. PROPOSITION DE CLASSEMENT
+
+Étudie la proposition suivante comme base de réflexion pour les nouveaux documents uniquement.
+
+Réutiliser les dossiers existants des projets, tournées et dates lorsqu'ils sont adaptés.
+
+Dans les dossiers appropriés, ajouter uniquement les sous-dossiers réellement nécessaires.
+
+DOSSIER DE LA TOURNÉE
+
+- Feuilles de route
+- Équipe
+- Transports
+- Hébergements
+- Documents techniques
+- Matériel
+- Carnets ATA
+
+DOSSIER DE LA DATE
+
+- Contrats et avenants
+- Facturation
+- Billetterie
+- Documents techniques
+- Logistique
+- Feuilles de route
+- Justificatifs
+
+ESPACE ADMINISTRATIF À ACCÈS RESTREINT
+
+- Dossiers individuels des salariés
+- Documents administratifs
+- Notes de frais
+- Justificatifs
+- Documents de préparation de la paie
+
+Pour les notes de frais, étudier une organisation par exercice puis par personne afin de faciliter les recherches comptables.
+
+Cette proposition doit être adaptée à mon arborescence réelle.
+
+Si un dossier équivalent existe déjà, le réutiliser.
+
+Éviter les dossiers vides et inutiles.
+
+Les documents doivent être accessibles depuis toutes les fiches concernées de MATRICE en conservant un fichier de référence unique lorsque c'est possible.
+
+Respecter les restrictions d'accès, notamment pour les documents RH.
+
+L'ajout d'un document dans un dossier partagé ne doit pas le rendre accessible à des personnes non autorisées.
+
+Présente dans le compte rendu final :
+
+- L'organisation actuelle identifiée.
+- Les nouveaux dossiers réellement nécessaires.
+- Leur emplacement proposé.
+- Les conventions de nommage.
+- Les droits d'accès.
+- Les éventuels impacts sur l'existant.
+
+Cette organisation devra être validée par moi avant toute application sur le Drive réel.
+
+==================================================
+PARTIE 16 — COHÉRENCE FINANCIÈRE GÉNÉRALE
+==================================================
+
+86. PRINCIPES OBLIGATOIRES
+
+Pour tous les développements financiers présents dans cette demande :
+
+- Conserver le budget initial.
+- Distinguer prévisionnel, engagé, réalisé, encaissé et payé.
+- Distinguer HT, TVA et TTC.
+- Distinguer montants facturés et mouvements bancaires.
+- Distinguer avoirs et remboursements.
+- Éviter toute double comptabilisation.
+- Préserver l'historique des corrections.
+- Identifier la provenance de chaque montant.
+- Permettre de comprendre et retrouver le détail d'un calcul.
+- Signaler les informations manquantes.
+- Ne pas inventer de montant lorsqu'une information manque.
+- Respecter les règles déjà validées de commission, coproduction, coréalisation, annulation et report.
+
+Un montant inconnu et un montant égal à zéro sont deux situations différentes.
+
+Les estimations doivent être identifiables.
+
+87. VALIDATION HUMAINE
+
+Maintenir une validation humaine pour les opérations sensibles, notamment :
+
+- Envois et programmation de campagnes.
+- Transmission des demandes de paie.
+- Paiements.
+- Remboursements.
+- Modifications administratives sensibles.
+- Suppressions définitives.
+- Corrections de données financières historiques.
+
+Préserver les automatismes existants déjà validés.
+
+==================================================
+PARTIE 17 — CHANTIERS EXCLUS
+==================================================
+
+Les chantiers suivants sont reportés et ne doivent pas être développés dans cette livraison :
+
+- Éditeur de documents intégré remplaçant Google Docs.
+- Migration des modèles Google Docs vers un nouvel éditeur.
+- Signature électronique générale.
+- Module Subventions et Crédits d'impôt.
+- Refonte graphique globale.
+- Commercialisation SaaS complète.
+- Applications natives iOS et Android.
+- Messagerie instantanée de groupe complète.
+
+L'intégration avancée Movinmotion peut également être reportée si sa faisabilité ou son intérêt réel ne sont pas établis.
+
+==================================================
+PARTIE 18 — TESTS ET VERSION DE DÉMONSTRATION
+==================================================
+
+88. VÉRIFICATIONS
+
+Les tests doivent couvrir les parcours utilisateurs réels et les interactions entre les modules développés.
+
+Pour chaque problème signalé :
+
+- Reproduire le problème lorsque possible.
+- Identifier sa cause.
+- Vérifier la correction.
+- Prévoir un test de non-régression pertinent.
+
+Accorder une attention particulière :
+
+- Aux calculs financiers.
+- Aux changements de statut.
+- Aux droits des différents profils.
+- À la confidentialité.
+- Aux synchronisations.
+- Aux suppressions.
+- Aux réimports.
+- Aux rétablissements après interruption.
+- Aux données historiques.
+- Aux différences entre utilisateurs.
+- À l'adaptation mobile.
+- À la conservation des brouillons.
+- Aux modifications simultanées.
+
+Tester également les migrations sur une base isolée représentative de la structure actuelle.
+
+Effectuer les contrôles automatiques habituels sur la version finale intégrée.
+
+Réaliser une relecture indépendante et ciblée sur les fonctionnalités développées et leurs dépendances.
+
+Indiquer les limites des tests et des relectures.
+
+89. VERSION DE DÉMONSTRATION
+
+Préparer une version complète de démonstration, accessible avant toute publication en production.
+
+Cette version doit :
+
+- Être indépendante de la production.
+- Contenir des données fictives suffisamment réalistes.
+- Permettre de tester les nouveaux modules.
+- Permettre de consulter les différents profils utilisateurs.
+- Inclure des exemples complets de tournées, budgets, équipes, campagnes et notes de frais.
+- Ne provoquer aucun envoi ou mouvement réel.
+- Ne contenir aucune donnée personnelle ou confidentielle de production.
+- Permettre une consultation sur Mac et iPhone.
+
+Indiquer clairement les services qui sont simulés.
+
+Je dois pouvoir vérifier concrètement le résultat global sans interrompre mon utilisation quotidienne de MATRICE.
+
+==================================================
+PARTIE 19 — DOCUMENTATION OBLIGATOIRE
+==================================================
+
+90. GUIDE D'UTILISATION COMPLET DE MATRICE
+
+À la fin du développement, produire une nouvelle version complète et actualisée du guide d'utilisation.
+
+Reprendre le guide existant et vérifier l'ensemble de son contenu par rapport à la version finale.
+
+Ce guide doit couvrir toutes les fonctionnalités de l'application, anciennes et nouvelles.
+
+Prévoir :
+
+- Sommaire interactif.
+- Présentation générale.
+- Prise en main.
+- Navigation.
+- Explication de chaque module.
+- Explication de chaque fonctionnalité.
+- Procédures détaillées étape par étape.
+- Captures d'écran actualisées.
+- Exemples concrets.
+- Explication des réglages.
+- Explication des profils et droits.
+- Explication des automatismes.
+- Explication des synchronisations.
+- Gestion des erreurs.
+- Questions fréquentes.
+- Glossaire lorsque nécessaire.
+
+Prévoir également les parcours propres aux artistes, techniciens et collaborateurs extérieurs.
+
+L'objectif est qu'une personne découvrant MATRICE puisse utiliser l'application de manière autonome.
+
+Les captures doivent provenir de la version finale de démonstration et utiliser des données fictives.
+
+Livraison obligatoire :
+
+- PDF.
+- Word modifiable.
+
+91. LIVRET EXHAUSTIF DES RÈGLES MÉTIER DE MATRICE
+
+C'est un livrable essentiel.
+
+Je veux pouvoir contrôler personnellement toutes les règles métier réellement appliquées dans l'application.
+
+Ce livret doit porter sur l'intégralité de MATRICE, y compris les fonctionnalités anciennes qui n'ont pas été modifiées dans ce développement.
+
+Pour l'établir, examiner les règles effectivement présentes dans :
+
+- Le code de l'application.
+- Les fonctions de calcul.
+- La base de données.
+- Les déclencheurs.
+- Les fonctions serveur.
+- Les scripts Google.
+- Les synchronisations.
+- Les configurations.
+- Les valeurs par défaut.
+- Les mécanismes de validation.
+- Les règles de statut.
+- Les droits d'accès.
+- Les exports.
+- Les automatismes.
+- Les règles historiques et les exceptions.
+
+Ne te limite pas à recopier les documents de conventions existants.
+
+Je veux savoir précisément ce que fait réellement MATRICE.
+
+Pour chaque règle :
+
+- Identifiant unique et stable.
+- Module.
+- Sous-catégorie.
+- Intitulé.
+- Description en français compréhensible.
+- Conditions d'application.
+- Déclenchement.
+- Données utilisées.
+- Formule de calcul lorsqu'elle existe.
+- Valeurs par défaut.
+- Exceptions.
+- Conséquences.
+- Interactions avec les autres modules.
+- Exemple concret, chiffré lorsque pertinent.
+- Origine de la décision lorsqu'elle est connue.
+- Référence technique permettant de retrouver la règle.
+- Possibilité pour moi de noter mon avis et ma décision.
+
+Exemple de présentation :
+
+Référence FIN-COM-001
+Module : Commissions
+Règle : Détermination de la TVA d'une facture de commission
+Conditions : Identification du prestataire, du client et du régime applicable
+Calcul : Détail du calcul réellement exécuté
+Exceptions : Détail des situations existantes
+Conséquences : Factures, budgets, commissions et comptes concernés
+Exemple : Cas concret chiffré
+Référence technique : Fichier et fonction
+Décision du responsable : À contrôler
+
+Ne simplifie pas les calculs au point de masquer les conditions ou exceptions importantes.
+
+Recenser notamment toutes les règles concernant :
+
+- Booking.
+- Suivi et prospection.
+- Contacts et structures.
+- Détection des doublons.
+- Statuts.
+- Relances.
+- Mails et rattachements.
+- Contrats.
+- Budgets.
+- Facturation.
+- TVA.
+- Commissions.
+- Encaissements.
+- Remboursements.
+- Avoirs.
+- Annulations.
+- Reports.
+- Coproduction.
+- Coréalisation.
+- Billetterie.
+- Seuils de rentabilité.
+- CNM.
+- Salaires et coûts employeurs.
+- Frais d'émission des bulletins.
+- Comptes de tournée.
+- Notes de frais.
+- Tour Management.
+- Calendriers.
+- Géolocalisation.
+- Notifications.
+- Documents.
+- Imports et exports.
+- Brevo.
+- Pennylane.
+- Autres intégrations.
+- Droits utilisateurs.
+- Archivage.
+- Automatisations.
+
+Cette liste n'est pas limitative.
+
+Produire séparément un rapport recensant :
+
+- Les contradictions entre plusieurs règles.
+- Les divergences entre les règles documentées et leur application réelle.
+- Les paramètres implicites.
+- Les calculs susceptibles de produire des résultats incorrects.
+- Les règles dont l'origine est inconnue.
+- Les décisions métier qui nécessitent une confirmation.
+- Les éventuelles zones non vérifiées.
+
+Ne modifie pas de ta propre initiative une règle métier simplement parce que cet inventaire te semble révéler une incohérence.
+
+Présente-la pour arbitrage, sauf si sa correction relève explicitement du présent cahier des charges.
+
+Livraison obligatoire :
+
+- PDF.
+- Word modifiable.
+
+92. REGISTRE EXCEL DES RÈGLES MÉTIER
+
+Créer également un fichier Excel exploitable pour mon travail de contrôle.
+
+Une ligne par règle métier.
+
+Colonnes minimales :
+
+- Identifiant.
+- Module.
+- Sous-catégorie.
+- Intitulé.
+- Description.
+- Conditions.
+- Calcul.
+- Exceptions.
+- Conséquences.
+- Exemple.
+- Origine connue.
+- Référence technique.
+- Anomalie éventuelle.
+- Niveau de priorité.
+- Décision d'Anthony.
+- Commentaire.
+- Correction souhaitée.
+- État du traitement.
+
+Prévoir des filtres, des en-têtes figés, une présentation lisible et des listes déroulantes.
+
+Valeurs de la colonne de décision :
+
+- À contrôler.
+- Validée.
+- À modifier.
+- À clarifier.
+- À supprimer.
+
+L'ensemble des règles doit être initialement présenté comme étant à contrôler.
+
+Prévoir un onglet de synthèse permettant de suivre l'avancement de ma vérification.
+
+Les identifiants doivent correspondre exactement à ceux du livret des règles métier.
+
+93. QUALITÉ DES DOCUMENTS
+
+Tous les documents doivent être :
+
+- Rédigés en français.
+- Clairs et professionnels.
+- Lisibles.
+- Structurés.
+- Paginés lorsque pertinent.
+- Datés.
+- Associés à la version et au commit exacts de l'application.
+- Actualisés après les éventuelles dernières corrections.
+- Fournis dans des formats réellement exploitables.
+
+==================================================
+PARTIE 20 — COMPTE RENDU FINAL ET VALIDATION
+==================================================
+
+94. COMPTE RENDU UNIQUE
+
+Lorsque le développement est terminé, fournis un compte rendu consolidé comprenant :
+
+1. La version finale.
+2. La branche.
+3. Le commit exact.
+4. La demande de fusion.
+5. Le lien vers la version de démonstration.
+6. Les accès de test nécessaires.
+7. La liste exhaustive des demandes traitées.
+8. Les résultats des tests.
+9. Les résultats de la relecture indépendante.
+10. Les éventuelles limitations.
+11. Les décisions techniques prises en autonomie.
+12. Les décisions métier restant réellement à arbitrer.
+13. Les fonctionnalités dépendantes de services externes.
+14. Les éventuels coûts.
+15. Les actions qui resteront à effectuer de mon côté.
+16. Les migrations et fonctions à déployer.
+17. Le plan de mise en production.
+18. Le plan de retour arrière.
+19. Le guide d'utilisation.
+20. Le livret des règles métier.
+21. Le registre Excel.
+22. Le rapport des incohérences.
+23. La roadmap actualisée.
+
+Présente également un tableau de suivi reprenant chaque demande de ce cahier des charges avec :
+
+- Référence.
+- Demande initiale.
+- Résultat obtenu.
+- Preuve ou test.
+- Statut.
+- Limite éventuelle.
+
+Statuts autorisés :
+
+- Réalisé et vérifié.
+- Réalisé mais non vérifié en conditions réelles.
+- Partiellement réalisé.
+- Bloqué par une dépendance externe.
+- En attente d'une décision métier.
+- Reporté conformément aux instructions.
+
+N'indique pas qu'un sujet est terminé si une partie essentielle manque.
+
+95. PRÉPARATION DE LA MISE EN PRODUCTION
+
+Préparer un déploiement global comprenant :
+
+- Sauvegarde complète vérifiée avant intervention.
+- Vérification de l'état réel de la production au moment du déploiement.
+- Prise en compte des données ajoutées ou modifiées pendant toute la période de développement.
+- Vérification des éventuelles évolutions intervenues sur main.
+- Contrôle des migrations et de leur ordre d'application.
+- Utilisation des fichiers exacts qui ont été testés et relus.
+- Préservation des données historiques.
+- Compatibilité temporaire entre les anciennes et nouvelles versions lorsque nécessaire.
+- Redéploiement des fonctions concernées.
+- Actualisation des sauvegardes.
+- Mise à jour éventuelle des scripts Google.
+- Publication de l'interface.
+- Contrôles après publication.
+- Procédure de retour arrière réaliste, compatible avec les données créées entre-temps.
+
+Ne prévois aucune restauration globale d'une ancienne base de développement sur la production.
+
+Si une interruption de service est indispensable, précise sa durée estimée et ses conséquences avant toute intervention.
+
+96. AUTORISATION FINALE
+
+Cette demande t'autorise à effectuer l'intégralité des développements, tests, corrections, travaux documentaires et préparatifs de livraison dans l'environnement isolé.
+
+Elle ne t'autorise pas à mettre en production.
+
+Tu ne dois procéder à aucune migration de production, fusion vers main, modification des données réelles ou activation d'une intégration réelle avant mon feu vert explicite sur la version finale.
+
+==================================================
+CONSigne FINALE
+==================================================
+
+Tu peux commencer immédiatement.
+
+Organise ton travail de manière autonome et méthodique.
+
+Je souhaite conserver ma disponibilité pour utiliser MATRICE et poursuivre mon activité pendant que tu travailles.
+
+Je ne veux pas recevoir une succession de demandes de validation, de comptes rendus intermédiaires ou de questions concernant des détails techniques.
+
+Ne limite pas ton travail à une étude, à une liste de recommandations ou à un plan de développement. Réalise effectivement les fonctionnalités demandées dans la mesure des possibilités techniques et des autorisations disponibles.
+
+Si un sujet est bloqué, documente-le, contourne la difficulté lorsque cela est possible sans compromettre les règles validées, puis continue sur les autres sujets.
+
+Si une limite de session interrompt le travail, conserve un état d'avancement précis permettant de reprendre immédiatement.
+
+L'objectif est de disposer à la fin d'une version complète, cohérente, démontrable, testée et documentée de MATRICE, prête pour une validation globale et une mise en production groupée.
+
+La simplicité d'utilisation, la fiabilité des données financières, la confidentialité, la préservation de mon travail et le gain de temps réel sont les critères prioritaires de réussite.
