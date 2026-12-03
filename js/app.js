@@ -38,6 +38,7 @@ import { viewMails } from './views/mails.js';
 import { viewFrais } from './ndf.js';
 import { attachTourMap, viewTournees } from './tournees.js';
 import { viewEspaces } from './espaces.js';
+import { attachApercus } from './campagnes.js';
 import { codeNecessaire, vueAutorisee } from './securite.js';
 import { startRealtime } from './realtime.js';
 import { bootTrace, startDiag } from './diag.js';
@@ -133,6 +134,7 @@ export function render(){
   autosizeAll(main);
   attachMap();
   attachTourMap();
+  attachApercus();
   hydratePhotos(main);
   if (S.view === 'settings') refreshAiState();
   trackPage(render);

@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.93.0 — 03/12/2026
+- chantier v2 — campagnes Brevo (R41–R47) : campagnes, modèles copiés sans les modifier, lettres par blocs, destinataires (une adresse = un envoi, exclusions expliquées), expéditeurs, test, programmation, envoi après confirmation, statistiques
+
+
 ## 1.92.0 — 03/12/2026
 - chantier v2 — messagerie multicomptes (R30–R39) : comptes IMAP / SMTP (OVH…) et identités d'expédition, réponse depuis une autre adresse dans le même fil, boîte unifiée en trois colonnes, rédaction non bloquante, rattachements multiples, ordre des messages, confidentialité des boîtes personnelles
 

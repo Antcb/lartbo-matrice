@@ -5,12 +5,16 @@
 import { POSTER } from '../constants.js';
 import { lingering } from '../data.js';
 import { byId, projName, showsFiltered } from '../selectors.js';
-import { filterBar, fold, viewHead } from '../ui/bits.js';
+import { curTab, filterBar, fold, tabsBar, viewHead } from '../ui/bits.js';
+import { campagnesHTML } from '../campagnes.js';
 import { cAc, cChk, cIn, cSel, cUrl } from '../ui/cells.js';
 import { esc, today } from '../utils.js';
 import { byArtist, dateCell, notConcerned } from './ticketing.js';
 
 export function viewCommunication(){
+  // (chantier v2, §42) campagnes Brevo : onglet distinct de la communication des dates et de la prospection individuelle
+  const onglets = tabsBar('com', [['dates', 'Communication des dates'], ['campagnes', 'Campagnes Brevo']]);
+  if (curTab('com', 'dates') === 'campagnes') return viewHead('Communication', {sub: 'Campagnes marketing (Brevo)'}) + onglets + campagnesHTML();
   const all = showsFiltered().filter(s => s.status && s.status.startsWith('Confirmée'));
   // artistes inactifs masqués
   const shows = all.filter(s => (s.communication_enabled || lingering(s.id)));   // artistes inactifs : filtre commun (bouton « Afficher les inactifs »)
@@ -33,7 +37,7 @@ export function viewCommunication(){
         ${row('Facebook', cUrl('shows',s.id,'facebook_url',s.facebook_url))}</td>
       <td>${cChk('shows',s.id,'communication_enabled',s.communication_enabled)}</td></tr>`).join('')}
     </tbody></table></div>`;
-  return viewHead('Communication', {sub: `${shows.length} date${shows.length>1?'s':''} suivie${shows.length>1?'s':''}`, filters: filterBar()})
+  return viewHead('Communication', {sub: `${shows.length} date${shows.length>1?'s':''} suivie${shows.length>1?'s':''}`, filters: filterBar()}) + onglets
     + (shows.length ? byArtist(shows).map(([pid, list]) => { const now = today(), up = list.filter(s => (s.date_end||s.date||'9999') >= now), past = list.filter(s => (s.date_end||s.date||'9999') < now);
         return `<section class="group"><div class="group-head"><h2>${esc(projName(pid)||'Sans projet')}</h2><span class="count">${up.length}</span></div>
           ${up.length ? table(up) : '<p class="muted mb-sm">Aucune date à venir.</p>'}

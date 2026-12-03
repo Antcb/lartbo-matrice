@@ -27,7 +27,8 @@ export const TABLES = ['structures','contacts','contact_structures','projects','
   'guest_demandes', 'tournee_publications', 'tournee_liens', 'tournee_annonces',
   'espace_comptes', 'espace_dispos', 'dispo_demandes', 'dispo_reponses', 'espace_modifs', 'prestataire_factures',
   'profils', 'utilisateur_profils',
-  'mail_comptes', 'mail_rattachements'];   // messagerie multicomptes (chantier v2, §30–§39 ; migration v2_12) ; brouillons serveur lus à la demande   // profils et droits (chantier v2, §16 ; migration v2_10) ; historique et corbeille lus à la demande   // espaces individuels (chantier v2, §64–§68 ; migration v2_09)   // Tour Management (chantier v2, §48–§63 ; migration v2_08) ; tournee_regimes lue à la demande (gestionnaires)
+  'mail_comptes', 'mail_rattachements',
+  'campagnes_selections', 'campagnes_lettres'];   // campagnes Brevo (chantier v2, §41–§47 ; migration v2_13)   // messagerie multicomptes (chantier v2, §30–§39 ; migration v2_12) ; brouillons serveur lus à la demande   // profils et droits (chantier v2, §16 ; migration v2_10) ; historique et corbeille lus à la demande   // espaces individuels (chantier v2, §64–§68 ; migration v2_09)   // Tour Management (chantier v2, §48–§63 ; migration v2_08) ; tournee_regimes lue à la demande (gestionnaires)
   // tables du chantier v2 : absentes tant que leur migration n'est pas appliquée
 
 export const S = {
