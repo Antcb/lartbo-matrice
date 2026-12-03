@@ -3393,3 +3393,22 @@ input.input[type=date]::-webkit-datetime-edit{padding:0}
   .rl-axis>.rl-axend.is-r{transform:translateX(-100%)}
 }
 @container page (max-width: 640px){ .ss-h0{font-size:calc(.8125rem * var(--ts))} }
+
+/* ═════════ V15.2 — typographie : la chasse fixe réservée aux chiffres qui s'alignent ═════════
+   Geist : texte courant, libellés, contexte, boutons, noms de mois. Space Grotesk : titres et noms mis en avant.
+   IBM Plex Mono : nombres, compteurs, montants, dates numériques, repères 01 / 02, numéros de téléphone. */
+#main .v-lab,#main .page-projets .pj-meta,#main .page-projets .pj-feat-l,#main .page-projets .pj-sub,#main .page-structures .stc-hero .stc-kind,#main .page-structures .stc-pc-l,#main .page-contacts .rep-kind,#main .page-contacts .ct-tile-l,#main .page-structures .stc-card .stc-kind{font-family:var(--font-ui);font-weight:600;letter-spacing:.04em}
+#main .page-projets .pj-meta,#main .page-structures .stc-pc-l{font-weight:500;letter-spacing:0}
+#main .page-projets .pj-tix .pj-pd span,#main .page-projets .pj-feat-d span,#main .page-projets .pj-prog .pj-pd span,#main .page-projets .pj-ps,#main .page-projets .pj-ld{font-family:var(--font-ui);letter-spacing:0;font-variant-numeric:tabular-nums}
+#main .page-projets .pj-ld{font-weight:600;color:var(--c-ink-2)}
+#main .page-projets .pj-ps{font-size:var(--fs-list)}
+#main .page-structures .stc-card-loc,#main .page-structures .stc-loc{font-family:var(--font-ui);letter-spacing:.03em}
+#main .ss-mh,#main .ss-l,#main .rl-axis>span,#main .rl-t>span,#main .rl-now>span{font-family:var(--font-ui);letter-spacing:0}
+#main .ss-mh{font-size:var(--fs-list)}
+#main .page-contacts .ct-av{font-family:var(--font-ui);letter-spacing:.02em}
+/* chiffres alignés conservés en chasse fixe : compteurs, nombres, jours, années de saison, repères, téléphones */
+#main .page-projets .pj-tix .pj-pd b,#main .page-projets .pj-stats dd,#main .ss-ll b,#main .rl-lab b,#main .ss-h0,
+#main .page-projets .count,#main .page-structures .count,#main .page-contacts .count,
+#main .page-contacts .ct-coord .ct-tel span,#main .page-contacts .ct-tile[href^="tel:"] .ct-tile-v{font-family:var(--font-mono)}
+#main .page-projets .chip,#main .page-structures .chip,#main .page-contacts .chip,#main .page-projets th.num,#main .page-projets thead th,#main .page-structures .sv-urg,#main .page-projets .sv-urg,#main .page-structures dt,#main .page-contacts .ct-v13 .ct-av.big{font-family:var(--font-ui)}
+#main .page-projets .chip,#main .page-structures .chip,#main .page-contacts .chip{letter-spacing:.02em}
