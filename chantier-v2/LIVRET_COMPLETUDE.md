@@ -1,8 +1,8 @@
-# Contrôle de complétude du livret et du guide (cahier §97) — 03/12/2026, version 1.95.0 (branche)
+# Contrôle de complétude du livret et du guide (cahier §97) — 03/12/2026, version 1.95.1 (branche)
 
 Méthode : liste de tout ce que l'on voit dans MATRICE (14 onglets de `VIEWS`, js/constants.js ; 23 panneaux des Réglages,
 titres `panel-title` de js/ ; 5 pages envoyées par lien) comparée au texte du guide et du livret générés.
-Livret : 113 règles (sections de CONVENTIONS.md + 36 règles du chantier v2) et 38 incohérences ou écarts.
+Livret : 114 règles (sections de CONVENTIONS.md + 37 règles du chantier v2) et 38 incohérences ou écarts.
 
 ## Résultat
 | Élément | Guide | Livret |
