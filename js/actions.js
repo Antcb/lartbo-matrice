@@ -6,6 +6,9 @@ import { CAL_ACTIONS, calCheckBeforeSave } from './calendars.js';
 import { IMPORT_ACTIONS } from './import.js';
 import { MAIL_ACTIONS } from './mailbox.js';
 import { TEXT_ACTIONS } from './textes-journal.js';
+import { TVA_ACTIONS } from './tva.js';
+import { TRAJETS_ACTIONS, majPrixCarburant } from './trajets.js';
+import { BILLETTERIE_ACTIONS } from './billetterie.js';
 import { afterFeeChange, askConfirmation, becameConfirmed, sendConfirmation, validateTerms } from './confirm-flow.js';
 import { go, render } from './app.js';
 import { BILL_KINDS, payeeParMouvements, billLockReason, billPct, changeBlocked, insertBlocked, commissionState, emittedLinesOf, isProdCommission, freezeOnEmit, isInvoiced, payAmount, paymentsOf, payVat, soldeInvoiced } from './calc.js';
@@ -84,6 +87,10 @@ export const ACTIONS = {
   ...IMPORT_ACTIONS,   // import Excel, export prospection, sélection des structures (v1.81)
   ...MAIL_ACTIONS,
   ...TEXT_ACTIONS,
+  ...TVA_ACTIONS,
+  ...TRAJETS_ACTIONS,
+  ...BILLETTERIE_ACTIONS,
+  fuelPrice: t => majPrixCarburant(t.dataset.fuel, t.value),   // chantier v2, §12 : prix de référence du carburant
   ...BUDGET_ACTIONS,
   ...ANNUL_ACTIONS,
   ...REPORT_ACTIONS,

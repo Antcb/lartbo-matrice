@@ -3,7 +3,7 @@
  * Chaque date se déplie : suivi admin, commissions, dossier Drive, facturation.
  * Projet en « booking seul » : seulement la conf, le contrat co-signé et la facture de commission.
  */
-import { annulationOf, compteDansTotaux, etatAnnulation, vatConflict, payeeParMouvements, avoirsVisiblesOf, facturesRemplaceesOf, avoirsHorsMatrice, QUALIFICATIONS_AVOIR, virementGroupeEtat, BILL_KINDS, avoirsARattacher, avoirsAVerifier, avoirsOf, origineEcart, resteDu, restesDate, soldeeParAvoir, reglementsTousOf, mouvementsOf, factureNetTtc, encaisseTtc, resteDuTtc, aRembourserTtc, tropPercuTtc, htFiable, canFixInvoice, correctionsOf, acompteRetire, acompteState, allPaymentsOf, counted, isCoproduction, commissionState, billLockReason, billPct, billedPct, billingOf, financeOf, multiSolde, isInvoiced, netArtbo, allPiecesToAttach, pieceShowId, piecesToAttach, tracked, payAmount, payPct, payVat, paymentsOf, showVat, ttc } from '../calc.js';
+import { annulationOf, compteDansTotaux, etatAnnulation, vatConflict, payeeParMouvements, avoirsVisiblesOf, facturesRemplaceesOf, avoirsHorsMatrice, QUALIFICATIONS_AVOIR, virementGroupeEtat, BILL_KINDS, avoirsARattacher, avoirsAVerifier, avoirsOf, origineEcart, resteDu, restesDate, soldeeParAvoir, reglementsTousOf, mouvementsOf, factureNetTtc, encaisseTtc, resteDuTtc, aRembourserTtc, tropPercuTtc, htFiable, canFixInvoice, correctionsOf, acompteRetire, acompteState, allPaymentsOf, counted, isCoproduction, commissionState, billLockReason, billPct, billedPct, billingOf, financeOf, multiSolde, isInvoiced, netArtbo, allPiecesToAttach, pieceShowId, piecesToAttach, tracked, payAmount, payPct, payVat, paymentsOf, showVat, ttc, factureTtc } from '../calc.js';
 import { BOOKING_STEPS, CONFIRMED_PROD, OPTION_PROD, PROD_STEPS } from '../constants.js';
 import { byId, isArchived, projName, setting, showsFiltered, spectacleName, structName } from '../selectors.js';
 import { followedInvoice, lateSteps, remindersOf, staleOf } from '../reminders.js';
@@ -18,6 +18,8 @@ import { commissionTransferCell, productionBudgetHTML, projectBudgetHTML, showBu
 import { isProductionShow } from '../production-budget.js';
 import { ficheAnnulationHTML } from '../annulation.js';
 import { reportsHTML } from '../report.js';
+import { vatBadge } from '../tva.js';
+const VAT_REGIME_COURT = {autoliquidation: 'Autoliquidation', non_soumise: 'Non soumise'};
 
 const vatWarn = s => vatConflict(s) ? ' <span class="warn-txt small">Structure administrative de l’artiste non soumise à la TVA : à vérifier (TTC = HT)</span>' : '';
 
@@ -300,8 +302,8 @@ function billingTab(s, booking, pays, late){
           <td class="num">${BILL_KINDS.includes(p.kind) ? `<input type="number" step="any" inputmode="decimal" class="narrow" data-t="show_payments" data-id="${p.id}" data-f="pct" value="${pctVal(billedPct(p))}" aria-label="% du cachet" ${pctLock}>`
             : ['cnm','autre'].includes(p.kind) ? cIn('show_payments',p.id,'pct',p.pct,'number','class="narrow"') : `<span class="muted">${payPct(p)??'—'}</span>`}</td>
           <td class="num"><input type="number" step="any" data-t="show_payments" data-id="${p.id}" data-f="amount" value="${ov?p.amount:''}" placeholder="${a==null?'à saisir':a}" ${lock || 'title="Laisse vide pour le calcul automatique"'} class="${ov?'override':''}"></td>
-          ${selfPaid ? '<td class="num muted">—</td>' : `<td class="num"><input type="number" step="any" class="narrow" data-t="show_payments" data-id="${p.id}" data-f="vat_rate" value="${p.vat_rate??''}" placeholder="${payVat(p)}" aria-label="TVA %" ${lock}></td>`}
-          <td class="num nowrap">${BILL_KINDS.includes(p.kind) && s.fee_ht ? `<input type="number" step="any" inputmode="decimal" data-t="show_payments" data-id="${p.id}" data-f="amount_ttc" value="${a==null?'':ttc(a, payVat(p))}" aria-label="Montant TTC" ${lock || 'title="Saisis le TTC : le HT et le % se calculent"'}>` : eur2(ttc(a, payVat(p)))}</td>
+          ${selfPaid ? '<td class="num muted">—</td>' : `<td class="num">${p.vat_regime ? '' : `<input type="number" step="any" class="narrow" data-t="show_payments" data-id="${p.id}" data-f="vat_rate" value="${p.vat_rate??''}" placeholder="${payVat(p)}" aria-label="TVA %" ${lock}>`}${lock ? (p.vat_regime ? `<span class="small">${esc(VAT_REGIME_COURT[p.vat_regime])}</span>` : '') : `<div class="small">${cSel('show_payments', p.id, 'vat_regime', p.vat_regime, [['autoliquidation', 'Autoliq.'], ['non_soumise', 'Non soumise']], true).replace('<select ', '<select aria-label="Régime de TVA" title="Régime de TVA : vide = taux ; autoliquidation = TVA due par le client (0 € facturé)" ')}</div>`}</td>`}
+          <td class="num nowrap">${BILL_KINDS.includes(p.kind) && s.fee_ht ? `<input type="number" step="any" inputmode="decimal" data-t="show_payments" data-id="${p.id}" data-f="amount_ttc" value="${a==null?'':isInvoiced(p) ? factureTtc(p) : ttc(a, payVat(p))}" aria-label="Montant TTC" ${lock || 'title="Saisis le TTC : le HT et le % se calculent"'}>` : eur2(isInvoiced(p) ? factureTtc(p) : ttc(a, payVat(p)))}${vatBadge(p)}</td>
           <td>${payeeCell(s, p, booking)}</td>
           ${selfPaid ? `<td class="muted small">Pas de facture : tu te verses ta commission depuis le compte de l’artiste</td><td></td><td></td>
           <td class="${commissionState(p).full || commissionState(p).legacy ? 'done-cell' : late.has('artbo') ? 'late-cell' : ''}" title="Versements de la commission à L’ArtBo">${commissionTransferCell(p)}</td><td></td>` : `

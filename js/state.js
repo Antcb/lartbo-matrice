@@ -19,7 +19,9 @@ export const TABLES = ['structures','contacts','contact_structures','projects','
   'show_deletions',   // journal des suppressions de dates (v1.60.3, lecture seule ; absent tant que la migration n'est pas appliquée)
   'artist_calendars', 'artist_calendar_events',   // agendas Google des artistes, lecture seule (v1.62)
   'mail_threads', 'mail_sync_state',   // messagerie intégrée, boîte anthony@ (v1.61) ; les messages restent lus dans Gmail
-  'user_preferences'];   // préférences personnelles (v1.82, Priorité 15) : la ligne du compte connecté seulement (RLS) ; absente tant que la migration n'est pas appliquée
+  'user_preferences',   // préférences personnelles (v1.82, Priorité 15) : la ligne du compte connecté seulement (RLS) ; absente tant que la migration n'est pas appliquée
+  'trajets',
+  'ticket_releves'];   // relevés des ventes de billets (chantier v2, §25) ; absente tant que la migration v2_05 n'est pas appliquée   // trajets estimés et leur répartition entre les dates (chantier v2, §11 à §14) ; absente tant que la migration v2_04 n'est pas appliquée
 
 export const S = {
   rtBuffers: new Set(), rtApply: null,   // changements en direct gardés pendant un rechargement partiel (data.js refreshFor)

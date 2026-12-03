@@ -13,6 +13,7 @@ import { CFG } from './config.js';
 import { CONTACT_ROLES, STRUCT_TAGS, CONFIRMED_PROD, CONTRACTS, EVENT_KINDS, LIEU_CONFIGS, PRICING, PRIORITIES, lieuConfigLabel, PRIORITY_OPTS, PROSPECT, PROSPECT_LABEL, PROSPECT_OPTS, STATUSES, TASK_STATUS, TASK_STATUS_OPTS, TEAM_NAMES, TICKETING, isOff } from './constants.js';
 import { archiveShow, deleteShow, insert, reactivateReminders, purgeStored, refreshFor, remove, removeWhere, save, saveLinger, sb, showDeletionState, signedUrl, syncLinks, uploadFiles } from './data.js';
 import { fillCoords, geocode, geoFrance, searchPlaces } from './geo.js';
+import { vehicules } from './trajets.js';
 import { configOfShow, contactMails, contactsWithMail, prospectionState, defaultCommission, settingAcompte, suiviClosed, attachmentsOf, byId, deptNames, isDone, eventsOfStructure, setting, lastExchange, linkRole, linksOfContact, linksOfStructure, logsOf, suiviCherche, placeOfSuivi, projIds, showPlaceNote, projName, projectOptions, prospectTitle, spectaclesOf, defaultSpectacleId } from './selectors.js';
 import { S, touch } from './state.js';
 import { CREATORS } from './ui/autocomplete.js';
@@ -310,6 +311,7 @@ export function editProject(id){
       {k:'_h_tpl', type:'html', full:true, html:'<h3 class="block-title mt-sm">Modèles de contrat propres à l’artiste</h3><p class="help m0">Lien d’un Google Doc. Laisse vide pour utiliser le modèle général (Réglages › Contrats).</p>'},
       {k:'contract_template_cc', label:'Contrat de cession', full:true, placeholder:'https://docs.google.com/document/d/…'},
       {k:'contract_template_cr', label:'Contrat de co-réalisation', full:true, placeholder:'https://docs.google.com/document/d/…'},
+      ...(vehicules().length ? [{k:'default_vehicle_ids', label:'Véhicules proposés par défaut pour ses trajets', type:'checks', full:true, options: vehicules().map(x => [x.id, x.nom])}] : []),   // chantier v2, §11
       {k:'notes', label:'Notes', type:'textarea', full:true},
       ...(id ? [{k:'_h_cal', type:'html', full:true, html:`<h3 class="block-title mt-sm">Agenda Google (lecture seule)</h3>${calPanelHTML(id)}`}] : []),
     ],

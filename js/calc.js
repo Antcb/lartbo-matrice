@@ -2,7 +2,8 @@
  * 🧮 Calculs financiers : acomptes, solde, commission L'ArtBo, part partenaire, net.
  */
 import { r2, eur2 } from './utils.js';
-import { byId, showCommissionPct } from './selectors.js';
+import { byId, setting, showCommissionPct } from './selectors.js';
+import { normaliserRegles, tvaLigne, tvaTexte } from './tva-regles.js';
 import { S } from './state.js';
 import { commissionBase } from './corea.js';
 import { avecMontant, operationsAnnulation, planAnnulation, relanceImpaye, suiviRegularisation } from './annulation-regles.js';
@@ -95,7 +96,14 @@ export const vatConflict = s => { if (s?.prod_mode !== 'booking') return false;
 
 /** TVA d'une ligne. En production, la commission L'ArtBo n'est pas facturée (L'ArtBo se la verse) : pas de TVA. */
 export const selfPaidCommission = p => p.kind === 'artbo' && byId('shows', p.show_id)?.prod_mode !== 'booking';
-export const payVat = p => selfPaidCommission(p) ? 0 : p.vat_rate ?? (['artbo','partner'].includes(p.kind) ? 20 : showVat(byId('shows', p.show_id)));
+/** TVA d'une ligne (chantier v2, §10) : référence de la facture émise, TVA ou régime notés sur la ligne, TVA de la date (cachets),
+ *  règle des Réglages selon les parties (factures pas encore émises), sinon taux par défaut « présumé ». Détail : js/tva-regles.js.
+ *  Même règle côté base : public.payment_vat (migration 2026-12-03_v2_02_tva.sql). */
+export const vatRules = () => normaliserRegles(setting('vat_rules')).regles;
+export const vatInfo = p => { const s = byId('shows', p.show_id);
+  return tvaLigne({p, show: s, project: byId('projects', s?.project_id), regles: vatRules(), emise: isInvoiced(p), ht: payAmount(p), interne: selfPaidCommission(p)}); };
+export const payVat = p => vatInfo(p).taux;
+export const vatLabel = p => tvaTexte(vatInfo(p));
 export const ttc = (ht, rate) => ht==null ? null : Math.round(ht * (1 + (Number(rate)||0)/100) * 100) / 100;
 
 /** Facture émise (CONVENTIONS §6.3–6.4, Q4) : envoyée, payée, numérotée ou liée à Pennylane.
@@ -217,7 +225,7 @@ export const reglementsOf = payId => (S.db.reglements || []).filter(r => r.payme
 export const reglementsTousOf = payId => (S.db.reglements || []).filter(r => r.payment_id === payId)
   .sort((a, b) => String(a.date || a.created_at || '').localeCompare(String(b.date || b.created_at || '')));
 /** TTC de la facture d'une ligne et TTC de ses avoirs (montant TTC de Pennylane, sinon calculé avec la TVA de la ligne) */
-export const factureTtc = p => ttc(payAmount(p) || 0, payVat(p)) || 0;
+export const factureTtc = p => { const v = vatInfo(p); return v.source === 'facture' ? v.ttcFacture : ttc(payAmount(p) || 0, v.taux) || 0; };   // v2 : TTC réellement facturé s'il est relevé
 export const avoirsTtc = p => Math.round(avoirsOf(p.id).reduce((t, a) => t + (a.amount_ttc != null && a.amount_ttc !== '' ? Number(a.amount_ttc) : ttc(Number(a.amount_ht) || 0, payVat(p))), 0) * 100) / 100;
 /** Équivalent HT d'un montant TTC de la ligne : affiché seulement s'il est fiable (TVA de la ligne connue, pas de doute de TVA sur la
  *  structure de l'artiste, E2) ; les calculs en HT (indicateurs, comptes) l'utilisent toujours, signalé « ≈ » s'il n'est pas fiable */
@@ -357,7 +365,7 @@ export function billLockReason(p){
 function acompteRetireOnly(row, patch){
   if (row.kind !== 'acompte' || isInvoiced(row) || isBookingShow(byId('shows', row.show_id)) || !soldeInvoiced(row.show_id)) return '';
   const zero = v => v == null || v === '' || Number(v) === 0;
-  const retire = !['vat_rate', 'show_id', 'kind'].some(k => k in patch && !sameVal(patch[k], row[k]))
+  const retire = !['vat_rate', 'vat_regime', 'show_id', 'kind'].some(k => k in patch && !sameVal(patch[k], row[k]))
     && 'pct' in patch && Number(patch.pct) === 0 && patch.pct !== null && patch.pct !== '' && zero('amount' in patch ? patch.amount : row.amount);
   return retire ? '' : 'Le solde de cette date est déjà facturé : un acompte non facturé peut seulement être retiré (0 %).';
 }
@@ -462,7 +470,9 @@ export function changeBlocked(table, id, patch){
     // même après le solde (la base ne le refuse plus : show_payments_caduc_guard)
     // (v1.72) ligne rattachée par changement de date ou de nature à une date annulée : même refus qu'une création (insertBlocked)
     if (['show_id', 'kind'].some(k => k in patch && !sameVal(patch[k], row[k]))){ const why = insertBlocked('show_payments', {...row, ...patch}); if (why) return why; }
-    if (!['amount', 'pct', 'vat_rate', 'show_id', 'kind'].some(k => k in patch && !sameVal(patch[k], row[k]))) return '';
+    // (v2, §10) TTC réellement facturé : relevé dans Pennylane par la synchronisation seulement (base : show_payments_tva_guard)
+    if (['invoiced_ttc', 'invoiced_ht'].some(k => k in patch && !sameVal(patch[k], row[k]))) return 'Le montant réellement facturé se relève dans Pennylane (synchronisation) : il ne se saisit pas ici.';
+    if (!['amount', 'pct', 'vat_rate', 'vat_regime', 'show_id', 'kind'].some(k => k in patch && !sameVal(patch[k], row[k]))) return '';
     return billLockReason(row) || acompteRetireOnly(row, patch);
   }
   // mode d'une date engagée (lot D1, décisions du 26/10) : jamais changé — même définition large que la suppression d'une date.

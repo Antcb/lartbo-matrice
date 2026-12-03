@@ -5,6 +5,18 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.86.0 — 03/12/2026
+- Chantier v2 — billetterie : relevés des ventes, évolution, recettes estimées ou ventilées, frais, encaissements, import CSV / Excel, reprise dans le budget (R23–R29) ; notifications : canal et fréquence du récapitulatif par compte (R82–R83)
+
+
+## 1.85.0 — 03/12/2026
+- Chantier v2 — rattachement des mails par identité seulement, correspondance d'adresse en suggestion à valider (R38) ; véhicules, prix du carburant, trajets et répartition dans les budgets (R11–R14)
+
+
+## 1.84.0 — 03/12/2026
+- Chantier v2 — TVA et autoliquidation (R10) : règles par parties dans les Réglages, régime d'autoliquidation distinct d'un taux à 0 %, TTC réellement facturé comme référence des factures émises, TVA présumée signalée, factures émises à qualifier
+
+
 ## 1.83.1 — 03/12/2026
 - Chantier v2 (non publié) : liens des éditeurs de mails et de modèles — clic sur un lien : adresse complète, Ouvrir, Modifier (texte, gras, variables gardés), Copier, Retirer (texte ou image gardés) ; bouton Lien sur un lien existant le modifie
 

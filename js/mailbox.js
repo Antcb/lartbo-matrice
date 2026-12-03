@@ -196,7 +196,9 @@ export async function linkThread(id){
     if (picked == null) return;
     if (picked === 'autre') picked = '';
   }
-  const values = {structure_id: row.structure_id || picked || (cand.structures.length === 1 ? cand.structures[0].id : ''), prospect_id: row.prospect_id || '', project_id: row.project_id || '', show_id: row.show_id || ''};
+  // (chantier v2, §38) suggestion par les adresses : présélectionnée (visible, modifiable), jamais enregistrée sans « Rattacher »
+  const sug = row.link_status === 'a_rattacher' && byId('prospects', row.suggested_prospect_id);
+  const values = {structure_id: row.structure_id || picked || (sug ? sug.structure_id : '') || (cand.structures.length === 1 ? cand.structures[0].id : ''), prospect_id: row.prospect_id || (sug ? sug.id : '') || '', project_id: row.project_id || '', show_id: row.show_id || ''};
   // un seul suivi OUVERT pour la structure proposée : présélectionné (visible, modifiable) ; plusieurs : rien d'office
   if (values.structure_id && !values.prospect_id){ const open = prospectsOfStructure(values.structure_id).filter(p => !suiviClosed(p)); if (open.length === 1) values.prospect_id = open[0].id; }
   const suiviOpts = st => prospectsOfStructure(st).map(p => [p.id, prospectTitle(p) + (suiviClosed(p) ? ' (clos)' : '')]);
@@ -489,6 +491,15 @@ export const MAIL_ACTIONS = {
   mailCompose: t => t.dataset.mode === 'new' ? compose('new')
     : compose(t.dataset.mode, M.open ? byId('mail_threads', M.open) : null, t.dataset.msg ? M.thread?.messages.find(m => m.id === t.dataset.msg) : null),
   mailLink: t => linkThread(t.dataset.id || M.open),
+  // (chantier v2, §38) suggestion par les adresses validée explicitement : rattachement « à la main » (mêmes contrôles et journal)
+  mailLinkSuggest: async t => {
+    const row = byId('mail_threads', t.dataset.id); const p = row && byId('prospects', row.suggested_prospect_id); if (!p) return;
+    if (!(await confirmAsk('Valider la suggestion ?', `Rattacher la conversation « ${row.subject || 'sans objet'} » au suivi « ${prospectTitle(p)} ». Ses échanges entreront dans le journal de ce suivi.`, 'Rattacher'))) return;
+    const {error} = await sb.rpc('mail_link_manual', {p_thread: row.id, p_structure: p.structure_id || null, p_prospect: p.id, p_project: row.project_id || p.project_id || null, p_show: row.show_id || null});
+    if (error) return toast('Rattachement impossible : ' + error.message, true);
+    await mailSync([row.gmail_thread_id]).catch(e => toast(e.message, true));
+    toast('Conversation rattachée'); render();
+  },
   mailNewContact: async t => { const {editContact} = await import('./forms.js').catch(() => ({})); if (editContact) editContact(null, {email: t.dataset.mail}); else toast('Crée le contact depuis l’onglet Contacts', true); },
   mailArchive: () => { const r = byId('mail_threads', M.open); if (r) modify(r, {archive: true}, 'Archivée (retirée de la boîte de réception)'); },
   mailInbox: () => { const r = byId('mail_threads', M.open); if (r) modify(r, {add: ['INBOX']}, 'Remise dans la boîte de réception'); },

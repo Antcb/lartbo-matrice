@@ -1077,3 +1077,8 @@ dialog.ask.read .mail-frame{height:60vh;height:60dvh}
 /* v1.69 : avoirs Pennylane sous la facture d'origine (onglet Factures d'une date) */
 .avoir-row td,.reglement-row td{background:var(--soft);border-top:0}
 .reglement-row.is-cancelled td{color:var(--muted)}
+/* chantier v2, §25–§26 : billetterie d'une date (tuiles d'indicateurs, courbe des ventes) */
+.bil-tuiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--sp-1);margin:var(--sp-1) 0}
+.bil-tuile{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+.bil-courbe{width:100%;max-width:320px;height:70px;display:block;margin:var(--sp-1) 0}
+.bil-courbe polyline{fill:none;stroke:var(--brand-2);stroke-width:2}

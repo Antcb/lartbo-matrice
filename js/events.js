@@ -26,6 +26,12 @@ document.addEventListener('change', async e => {
   const cat = e.target.dataset?.notifCat; if (!cat) return;
   const {setNotifCategorie} = await import('./notif-prefs.js'); await setNotifCategorie(cat, e.target.checked);
 });
+// (chantier v2, §83) canal d'une catégorie, fréquence / heure / jour du récapitulatif
+document.addEventListener('change', async e => {
+  const c = e.target.dataset?.notifCanal, r = e.target.dataset?.notifRecap; if (!c && !r) return;
+  const {setNotifCanal} = await import('./notif-prefs.js');
+  await setNotifCanal(c ? {canal: [c, e.target.value]} : {recap: {[r]: r === 'frequence' ? e.target.value : Number(e.target.value)}});
+});
 
 // Structures : filtre « configuration des lieux » (chantier v2, §40)
 document.addEventListener('change', async e => { if (!e.target.matches?.('[data-struct-config]')) return;

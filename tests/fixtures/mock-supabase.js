@@ -54,7 +54,7 @@
         body: '**Confirmation envoyée** · Salle Exemple\n**Objet :** Confirmation Artiste Alpha\n\nBonjour Camille',
         body_html: '<div>Bonjour <b>Camille</b>,</div><table width="400" align="center"><tr><td colspan="2">Cachet : 4 000 € HT</td></tr></table><div><a href="https://example.com/fiche">Fiche de renseignements</a></div>' },
     ],
-    prospect_files: [], budget_lines: [], spectacles: [], structure_events: [], project_logs: [], project_members: [], attachments: [],
+    prospect_files: [], budget_lines: [], trajets: [], ticket_releves: [], spectacles: [], structure_events: [], project_logs: [], project_members: [], attachments: [],
     notifications: [{ id: 'nt-1', title: 'Notification de test', body: 'Artiste Alpha', created_at: new Date().toISOString(), read_by: [], show_id: 'sh-1' }],
     employees: [{ id: 'em-1', last_name: 'EXEMPLE', first_name: 'Dominique', email: 'dominique@example.com', active: true, info: {}, docs: [], form_token: 'jeton-rh-test-00000001' }],
     mail_templates: [{ id: 'mt-1', project_id: ART, kind: 'confirmation', name: 'Confirmation (test)', subject: 'Confirmation {{artiste}}', html: '<div>Bonjour {{contact}}</div>', attachments: [] }],
@@ -90,7 +90,11 @@
         // coupure terminée (catégorie réactivée) : gardée par le serveur seul [début, fin] (valeur du client ignorée)
         const coup = structuredClone(r?.notif_coupures || {});
         for (const k of Object.keys(avant)) if (!(k in off)) (coup[k] ||= []).push([avant[k], now]);
-        if (!r) { r = { email, created_at: now }; rows.push(r); } Object.assign(r, { notif_off: off, notif_coupures: coup, updated_at: now });
+        // (chantier v2, migration v2_06) canaux et récapitulatif : valeurs connues seulement (imitation de user_preferences_canaux_guard)
+        const canaux = p.notif_canaux ?? r?.notif_canaux ?? {}, recap = 'notif_recap' in p ? p.notif_recap : r?.notif_recap ?? null;
+        if (Object.values(canaux).some(v => !['les_deux', 'matrice', 'mail'].includes(v))) return { data: null, error: { code: 'P0001', message: 'Canal inconnu' } };
+        if (recap && !['quotidien', 'hebdo', 'immediat'].includes(recap.frequence)) return { data: null, error: { code: 'P0001', message: 'Récapitulatif illisible' } };
+        if (!r) { r = { email, created_at: now }; rows.push(r); } Object.assign(r, { notif_off: off, notif_coupures: coup, notif_canaux: canaux, notif_recap: recap, updated_at: now });
         return { data: clone(st.single ? r : [r]), error: null }; }
       if (st.op === 'select') { let d = rows.filter(match); if (st.range) d = d.slice(st.range[0], st.range[1] + 1); return { data: clone(st.single ? d[0] : d), error: null }; }
       if (st.op === 'update') {
@@ -323,7 +327,7 @@
     })(),
     // v1.68 : correction d'une facture émise (déverrouillage explicite) — mêmes contrôles que la fonction SQL facture_corriger
     // (essayée sur une vraie base PostgreSQL : supabase/repetitions/2026-11-26_v1.68_correction_facture_essai.sql)
-    facture_corriger: ({ p_payment, p_amount, p_pct, p_vat, p_motif }) => {
+    facture_corriger: ({ p_payment, p_amount, p_pct, p_vat, p_motif, p_regime }) => {   // v2_02 : + régime de TVA
       const D = window.__DB, err = (m, code = 'P0001') => { throw Object.assign(new Error(m), { code }); };
       const m = String(p_motif ?? '').replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, ''); if (!m) err('Motif obligatoire pour corriger une facture émise', '22023');
       if (m.length > 500) err('Motif trop long (500 caractères au plus)', '22023');
@@ -335,12 +339,14 @@
       const f = v => v != null && String(v).trim() !== '';
       if (!['sent_at', 'paid_at', 'invoice_number', 'pennylane_id'].some(k => f(r[k]))) err('Facture pas encore émise : elle se modifie directement dans le tableau');
       if (p_amount == null || !Number.isFinite(Number(p_amount)) || p_amount < 0 || p_amount >= 1e8) err('Montant HT à saisir (0 ou plus, moins de 100 millions)', '22023');
-      const amount = Math.round(p_amount * 100) / 100, n = v => v == null ? null : Number(v);
-      if (amount === n(r.amount) && n(p_pct) === n(r.pct) && n(p_vat) === n(r.vat_rate)) err('Aucun changement à enregistrer', '22023');
-      const before = { amount: n(r.amount), pct: n(r.pct), vat_rate: n(r.vat_rate) };
-      Object.assign(r, { amount, pct: n(p_pct), vat_rate: n(p_vat) });
+      const amount = Math.round(p_amount * 100) / 100, n = v => v == null ? null : Number(v), reg = f(p_regime) ? String(p_regime).trim() : null;
+      if (reg && !['autoliquidation', 'non_soumise'].includes(reg)) err('Régime de TVA inconnu', '22023');
+      if (reg && n(p_vat)) err('Autoliquidation ou non soumise : la TVA facturée est de 0 %', '22023');
+      if (amount === n(r.amount) && n(p_pct) === n(r.pct) && n(p_vat) === n(r.vat_rate) && reg === (r.vat_regime ?? null)) err('Aucun changement à enregistrer', '22023');
+      const before = { amount: n(r.amount), pct: n(r.pct), vat_rate: n(r.vat_rate), vat_regime: r.vat_regime ?? null };
+      Object.assign(r, { amount, pct: n(p_pct), vat_rate: n(p_vat), vat_regime: reg });
       D.facture_corrections.push({ id: D.facture_corrections.length + 1, at: new Date().toISOString(), actor: USER, payment_id: r.id, show_id: r.show_id,
-        invoice_number: r.invoice_number ?? null, motif: m, before, after: { amount, pct: n(p_pct), vat_rate: n(p_vat) } });
+        invoice_number: r.invoice_number ?? null, motif: m, before, after: { amount, pct: n(p_pct), vat_rate: n(p_vat), vat_regime: reg } });
       return { ok: true, row: r }; },
     // v1.67 : ligne Movinmotion posée seulement s'il y a une ligne de salaire AU CACHET (même règle que la fonction SQL)
     ensure_movinmotion: ({ p_show }) => { const D = window.__DB, sh = (D.shows || []).find(x => x.id === p_show); if (!sh || sh.prod_mode === 'booking') return null;

@@ -9,7 +9,8 @@ import { ENV } from './config.js';
 import { S } from './state.js';
 import { addDays, dayOf, daysUntil, fmtDate, matches, norm, today } from './utils.js';
 import { addrsIn } from './export-suivis.js';
-import { estMasquee } from './notif-categories.js';
+import { categorieDe, estMasquee } from './notif-categories.js';
+import { dansCloche } from './notif-canaux.js';
 
 const CACHE = {};
 /** Index mis en cache tant que les tables listées n'ont pas changé */
@@ -401,7 +402,7 @@ export const activeNotifs = () => S.db.notifications.filter(n => !n.withdrawn_at
 /** (v1.82, Priorité 15) préférences personnelles du compte connecté (table user_preferences, une ligne par compte, lue seulement pour soi) */
 export const myPrefs = () => (S.db.user_preferences || []).find(p => String(p.email || '').toLowerCase() === String(S.user?.email || '').toLowerCase()) || null;
 /** Notifications affichées au compte connecté : actives, sans les catégories qu'il a désactivées (js/notif-categories.js) */
-export const visibleNotifs = () => { const p = myPrefs(); return activeNotifs().filter(n => !estMasquee(n, p?.notif_off, p?.notif_coupures)); };
+export const visibleNotifs = () => { const p = myPrefs(); return activeNotifs().filter(n => dansCloche(categorieDe(n), p?.notif_canaux, estMasquee(n, p?.notif_off, p?.notif_coupures))); };   // v2 §83 : canal « mail seulement » hors cloche
 /** (v1.82, Priorité 15, décision d'Anthony du 02/12/2026, 17 h 48) Relances à vérifier, consultables et rétablissables dans Suivi par
  *  toute l'équipe, QUELLES QUE SOIENT les préférences de notification : notifications « mail-relances » actives (communes) dont le
  *  suivi d'origine a encore des relances annulées par une réponse (repère d'affichage ; le rétablissement exact est fait par

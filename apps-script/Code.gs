@@ -7,7 +7,8 @@
  *    en copiant le dossier modèle (L'ARTBO TEMPLATES), puis enregistre l'ID sur la date.
  * 2. Brouillons Gmail : le site envoie le mail préparé (action "draft").
  * 3. Chaque matin (déclencheur dailyJob) : brouillons des boucles à envoyer
- *    + récap des notifications par mail à Anthony et Chloé, un mail par compte selon ses préférences (v1.82).
+ *    + récap des notifications par mail à Anthony et Chloé, un mail par compte selon ses préférences (v1.82) ;
+ *    + (chantier v2) canaux (MATRICE / mail / les deux) et fréquence par compte : déclencheur horaire recapJob à créer.
  * 4. "contract" / "contract_pdf" : contrat rempli depuis le modèle Google Docs, puis PDF.
  * 5. Salariés : "rh_folders" (dossier « NOM Prénom » de chaque salarié), "rh_file_docs" (range
  *    les pièces reçues, renommées « RIB - NOM Prénom », « BDS-NOM Prénom AAAA-MM-JJ »…).
@@ -310,22 +311,15 @@ function dailyJob() {
   // (Matrice v1.82, Priorité 15) un récapitulatif PAR COMPTE, selon ses préférences (catégories désactivées depuis un instant :
   // notifications plus récentes retirées de SON mail) ; préférences illisibles ou table absente : tout est envoyé (comme avant)
   var prefs = notifPrefs_();
-  var site = setting_('site_url') || 'https://antcb.github.io/lartbo-matrice/';
-  RECAP_DESTINATAIRES_.forEach(function (dest) {
+  // (chantier v2, §83) comptes configurés (app_users) ; un compte qui a choisi sa fréquence reçoit son récapitulatif par recapJob
+  // (passage horaire) ; ici : les autres, au passage du matin, comme avant — seulement les catégories qu'il reçoit PAR MAIL
+  destinataires_(prefs).forEach(function (dest) {
     var pr = prefs[dest] || {};
-    var liste = notifs.filter(function (n) { return !notifMasquee_(n, pr.off, pr.coupures); });
+    if (recapDe_(pr.recap).explicite) return;
+    var liste = notifs.filter(function (n) { return parMail_(notifCategorieTous_(n), pr.canaux, notifMasquee_(n, pr.off, pr.coupures)); });
     if (!liste.length) return;
     var brouillons = drafted.filter(function (d) { return !notifMasquee_(d.n, pr.off, pr.coupures); }).map(function (d) { return d.txt; });
-    var rows = liste.map(function (n) {
-      return '<li><b>' + esc_(n.title) + '</b>' + (n.body ? '<br><span style="color:#5B677D">' + esc_(n.body) + '</span>' : '') + '</li>';
-    }).join('');
-    var html = '<div style="font-family:Helvetica,Arial,sans-serif;font-size:14px;color:#16213A">'
-      + '<p>Bonjour,</p><p>' + liste.length + ' nouveauté' + (liste.length > 1 ? 's' : '') + ' dans la Matrice :</p><ul>' + rows + '</ul>'
-      + (brouillons.length ? '<p><b>Brouillons préparés dans Gmail (production@) :</b><br>' + brouillons.map(esc_).join('<br>') + '</p>' : '')
-      + '<p><a href="' + site + '" style="color:#283C63;font-weight:bold">Ouvrir la Matrice</a></p></div>';
-    GmailApp.sendEmail(dest,
-      'Matrice · ' + liste.length + ' rappel' + (liste.length > 1 ? 's' : '') + ' du ' + Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM'),
-      plain_(html), { htmlBody: html, name: 'Matrice L\'ArtBoristerie' });
+    envoyerRecap_(dest, liste, brouillons);
   });
   var ids = notifs.map(function (n) { return n.id; });
   sb_('PATCH', 'notifications?id=in.(' + ids.join(',') + ')', { emailed_at: new Date().toISOString() });
@@ -334,7 +328,81 @@ function dailyJob() {
 // ─────────────── Notifications personnalisables (Matrice v1.82, Priorité 15) ───────────────
 // MÊME règle que js/notif-categories.js (NOTIF_CATEGORIES : types → catégorie, catégories désactivables) et que la migration v1.82
 // (notif_categories_desactivables) : comparées par tests/static/notif-categories.mjs. Type inconnu ou alerte indispensable : jamais retiré.
-var RECAP_DESTINATAIRES_ = ['anthony@lartboristerie.com', 'production@lartboristerie.com'];
+var RECAP_DESTINATAIRES_ = ['anthony@lartboristerie.com', 'production@lartboristerie.com'];   // destinataires d'avant la v2 (repli)
+
+// ─────────────── Canaux et fréquences par compte (chantier v2, §82–§83) ───────────────
+// MÊME règle que js/notif-canaux.js (canalDe, parMail, recapDe, recapDu, notifsDuRecap) : comparées par tests/static/notif-canaux.mjs.
+var CANAUX_ = ['les_deux', 'matrice', 'mail'], FREQUENCES_ = ['quotidien', 'hebdo', 'immediat'], HEURE_DEFAUT_ = 7;
+function canalDe_(canaux, cat) { var c = canaux && typeof canaux === 'object' ? canaux[cat] : null; return CANAUX_.indexOf(c) >= 0 ? c : 'les_deux'; }
+function parMail_(cat, canaux, masquee) { return !masquee && canalDe_(canaux, cat) !== 'matrice'; }
+function recapDe_(r) {
+  var ok = !!r && typeof r === 'object' && FREQUENCES_.indexOf(r.frequence) >= 0;
+  var h = ok && /^\d{1,2}$/.test(String(r.heure)) && Number(r.heure) <= 23 ? Number(r.heure) : HEURE_DEFAUT_;
+  var j = ok && /^[1-7]$/.test(String(r.jour)) ? Number(r.jour) : 1;
+  return { frequence: ok ? r.frequence : 'quotidien', heure: h, jour: j, explicite: ok };
+}
+function recapDu_(r, maintenant, dernier) {
+  var x = recapDe_(r), d = dernier ? Date.parse(dernier) : NaN, now = Date.parse(maintenant.iso);
+  var depuis = isNaN(d) ? Infinity : (now - d) / 36e5;
+  if (x.frequence === 'immediat') return true;
+  if (maintenant.heure !== x.heure) return false;
+  if (x.frequence === 'quotidien') return depuis > 20;
+  return maintenant.jour === x.jour && depuis > 6 * 24;
+}
+function notifsDuRecap_(notifs, pr) {
+  var d = pr.dernier ? Date.parse(pr.dernier) : NaN;
+  return (notifs || []).filter(function (n) {
+    return !n.withdrawn_at && (isNaN(d) ? !n.emailed_at : Date.parse(n.created_at) > d)
+      && parMail_(notifCategorieTous_(n), pr.canaux, notifMasquee_(n, pr.off, pr.coupures));
+  });
+}
+/** Catégorie d'une notification, alertes indispensables comprises (canal choisi) ; inconnue : 'autres' (toujours par les deux canaux) */
+function notifCategorieTous_(n) {
+  var c = notifCategorie_(n); if (c) return c;
+  return ['sauvegarde', 'date_archivee_facture'].indexOf(String(n && n.kind || '')) >= 0 ? 'alertes' : 'autres';
+}
+/** Comptes configurés : comptes de l'équipe (app_users) qui ont réglé leurs notifications, plus les destinataires d'avant la v2 ;
+ *  lecture impossible : destinataires d'avant (jamais personne d'autre) */
+function destinataires_(prefs) {
+  var equipe = [];
+  try { equipe = (sb_('GET', 'app_users?select=email') || []).map(function (u) { return String(u.email || '').toLowerCase(); }); } catch (e) { return RECAP_DESTINATAIRES_.slice(); }
+  var out = RECAP_DESTINATAIRES_.filter(function (a) { return equipe.indexOf(a) >= 0 || !equipe.length; });
+  Object.keys(prefs || {}).forEach(function (a) { if (equipe.indexOf(a) >= 0 && out.indexOf(a) < 0 && recapDe_(prefs[a].recap).explicite) out.push(a); });
+  return out;
+}
+function envoyerRecap_(dest, liste, brouillons) {
+  var site = setting_('site_url') || 'https://antcb.github.io/lartbo-matrice/';
+  var rows = liste.map(function (n) {
+    return '<li><b>' + esc_(n.title) + '</b>' + (n.body ? '<br><span style="color:#5B677D">' + esc_(n.body) + '</span>' : '') + '</li>';
+  }).join('');
+  var html = '<div style="font-family:Helvetica,Arial,sans-serif;font-size:14px;color:#16213A">'
+    + '<p>Bonjour,</p><p>' + liste.length + ' nouveauté' + (liste.length > 1 ? 's' : '') + ' dans la Matrice :</p><ul>' + rows + '</ul>'
+    + (brouillons && brouillons.length ? '<p><b>Brouillons préparés dans Gmail (production@) :</b><br>' + brouillons.map(esc_).join('<br>') + '</p>' : '')
+    + '<p><a href="' + site + '" style="color:#283C63;font-weight:bold">Ouvrir la Matrice</a></p></div>';
+  GmailApp.sendEmail(dest,
+    'Matrice · ' + liste.length + ' rappel' + (liste.length > 1 ? 's' : '') + ' du ' + Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM'),
+    plain_(html), { htmlBody: html, name: 'Matrice L\'ArtBoristerie' });
+}
+/**
+ * (chantier v2, §83) Déclencheur HORAIRE à créer une fois (Déclencheurs › recapJob › toutes les heures) : récapitulatif des comptes
+ * qui ont choisi leur fréquence (immédiat, quotidien à l'heure choisie, hebdomadaire au jour et à l'heure choisis). Chaque compte a sa
+ * date de dernier récapitulatif (user_preferences.notif_dernier_recap, écrite ici) : aucune notification envoyée deux fois ni perdue.
+ * N'écrit jamais emailed_at (réservé au passage du matin) ; ne prépare aucun brouillon (dailyJob s'en charge).
+ */
+function recapJob(e) {   // e : évènement du déclencheur (ignoré) ; une chaîne ISO seulement dans les essais
+  var prefs = notifPrefs_(), comptes = destinataires_(prefs).filter(function (a) { return prefs[a] && recapDe_(prefs[a].recap).explicite; });
+  if (!comptes.length) return;
+  var now = typeof e === 'string' ? new Date(e) : new Date(), maintenant = { iso: now.toISOString(), heure: Number(Utilities.formatDate(now, 'Europe/Paris', 'H')), jour: Number(Utilities.formatDate(now, 'Europe/Paris', 'u')) };
+  var depuis = new Date(now.getTime() - 31 * 864e5).toISOString();
+  var notifs = sb_('GET', 'notifications?withdrawn_at=is.null&created_at=gte.' + encodeURIComponent(depuis) + '&select=*&order=created_at.asc') || [];
+  comptes.forEach(function (dest) {
+    var pr = prefs[dest];
+    if (!recapDu_(pr.recap, maintenant, pr.dernier)) return;
+    var liste = notifsDuRecap_(notifs, pr);
+    if (liste.length) envoyerRecap_(dest, liste, []);
+    sb_('PATCH', 'user_preferences?email=eq.' + encodeURIComponent(dest), { notif_dernier_recap: maintenant.iso });
+  });
+}
 var NOTIF_CATS_ = {
   contrats_confirmer: ['precontrat'],
   contrats_envoyer: ['contrat_envoi', 'contrat_cosigne'],
@@ -379,10 +447,16 @@ function notifMasquee_(n, off, coupures) {
 function notifPrefs_() {
   var out = {};
   try {
-    (sb_('GET', 'user_preferences?select=email,notif_off,notif_coupures') || []).forEach(function (p) {
+    var lu;
+    try { lu = sb_('GET', 'user_preferences?select=email,notif_off,notif_coupures,notif_canaux,notif_recap,notif_dernier_recap') || []; }
+    catch (e2) { lu = sb_('GET', 'user_preferences?select=email,notif_off,notif_coupures') || []; }   // migration v2_06 pas encore appliquée
+    lu.forEach(function (p) {
       if (p && p.email) out[String(p.email).toLowerCase()] = {
         off: p.notif_off && typeof p.notif_off === 'object' ? p.notif_off : {},
-        coupures: p.notif_coupures && typeof p.notif_coupures === 'object' ? p.notif_coupures : {} };
+        coupures: p.notif_coupures && typeof p.notif_coupures === 'object' ? p.notif_coupures : {},
+        canaux: p.notif_canaux && typeof p.notif_canaux === 'object' ? p.notif_canaux : {},
+        recap: p.notif_recap && typeof p.notif_recap === 'object' ? p.notif_recap : null,
+        dernier: p.notif_dernier_recap || null };
     });
   } catch (e) { Logger.log('Préférences de notifications illisibles, récapitulatif complet : ' + e); }
   return out;

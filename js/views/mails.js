@@ -46,6 +46,10 @@ function syncLine(){
     + (st.last_error ? ` <span class="mail-err" role="alert">Erreur au dernier passage (${esc(when(st.last_run_at))}) : ${esc(st.last_error)}</span>` : '');
 }
 
+/** (chantier v2, §38) Suggestion par les adresses : jamais un rattachement ; « Valider la suggestion » rattache à la main */
+const suggestion = row => row.link_status !== 'a_rattacher' || !row.suggested_prospect_id || !byId('prospects', row.suggested_prospect_id) ? ''
+  : `<p class="mail-suggest" data-suggestion="${row.id}">Suggestion : suivi <b>${esc(prospectTitle(byId('prospects', row.suggested_prospect_id)))}</b>${row.suggested_structure_id ? ` (${esc(structName(row.suggested_structure_id))})` : ''}
+      — vérifie l’artiste et la date avant de valider. <button class="btn sm" data-act="mailLinkSuggest" data-id="${row.id}">Valider la suggestion</button></p>`;
 const linkBadge = t => { const k = linkState(t); return `<span class="badge mail-link mail-${k}">${esc(LINK_LABEL[k] || k)}</span>`; };
 const ctxText = t => [structName(t.structure_id), t.prospect_id ? 'suivi' : '', t.project_id ? projName(t.project_id) : '', t.show_id ? fmtDate(byId('shows', t.show_id)?.date) : ''].filter(Boolean).join(' · ');
 
@@ -76,6 +80,7 @@ function reader(){
     ${inTrash ? '<button class="btn sm" data-act="mailUntrash">Retirer de la corbeille</button>' : '<button class="btn sm ghost danger" data-act="mailTrash">Corbeille</button>'}</div>`;
   const link = `<div class="panel pad mail-linkbox">${linkBadge(row)} ${row.link_reason ? `<span class="muted">${esc(row.link_reason)}</span>` : ''}
     ${row.structure_id ? `<p>Structure : <b>${esc(structName(row.structure_id))}</b>${row.prospect_id ? ` · Suivi : <b>${esc(prospectTitle(byId('prospects', row.prospect_id) || {}))}</b>` : ''}${row.project_id ? ` · Artiste : ${esc(projName(row.project_id))}` : ''}${row.show_id ? ` · Date : ${fmtDate(byId('shows', row.show_id)?.date)}` : ''}</p>` : ''}
+    ${suggestion(row)}
     ${!row.structure_id && c.structures.length > 1 ? `<p class="muted">Structures possibles : ${c.structures.map(s => esc(s.name)).join(', ')} — « Rattacher » pour choisir.</p>` : ''}
     ${inTrash ? '<p class="muted">Dans la corbeille de Gmail (récupérable 30 jours) ; le journal du suivi est gardé.</p>' : !inInbox ? '<p class="muted">Archivée : hors boîte de réception, toujours dans Gmail (« Tous les messages ») et ses libellés.</p>' : ''}
     ${!row.structure_id && c.unknown.length ? `<p class="muted">Adresse${c.unknown.length > 1 ? 's' : ''} inconnue${c.unknown.length > 1 ? 's' : ''} : ${c.unknown.map(esc).join(', ')}</p>` : ''}
