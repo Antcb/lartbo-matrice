@@ -1,4 +1,4 @@
-# MATRICE — prototype UX/UI V15 « Booking, Suivi et Répertoire »
+# MATRICE — prototype UX/UI V15.1 « Booking, Suivi et Répertoire »
 
 Branche `ux/refonte-uxui`, créée depuis `main` au commit `ee1f806` (v1.68.3, 26/11/2026). `main` inchangée depuis.
 Référentiel graphique sur cette branche : **cahier des charges UX/UI v1.0** (arbitrage A2). `DESIGN_SYSTEM.md` reste celui de `main`.
@@ -21,6 +21,13 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Aucune connexion : ni Supabase, ni Google, ni Pennylane, ni Brevo. Aucun appel réseau.
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
+
+## V15.1 (03/12/2026) — finition du Répertoire « instrument » (non publiée ; le site reste en V13.1)
+- Une seule surface claire par fiche : l'« écran » de l'instrument (frise, ligne de relation, carte du contact) ; le reste est posé sur le fond, colonnes séparées par des filets ; onglets typographiques ; listes en registre sans feuille blanche.
+- Projets : la frise se lit comme une table — une ligne par statut (Confirmées, Options, Intérêts, avec leur nombre), une colonne par mois, mois courant et trait « aujourd'hui » en accent.
+- Structures : la ligne de relation a deux pistes nommées, « Dates » et « Échanges », passé hachuré, « aujourd'hui » au centre.
+- Contacts : la carte du contact (identité, actions, Écrire / Appeler) en colonne gauche ; structures, prospection et notes à droite.
+- Captures : `captures/v15-1-repertoire/`.
 
 ## V15 (03/12/2026) — Répertoire « instrument » (non publiée ; le site reste en V13.1)
 - Famille : surfaces plates à filets, noms en Space Grotesk, chiffres et étiquettes courtes en IBM Plex Mono, sections numérotées 01, 02…, une seule couleur active.

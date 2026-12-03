@@ -57,14 +57,19 @@
     const { esc } = X(), y0 = Number(TODAY.slice(5, 7)) >= 10 ? Number(TODAY.slice(0, 4)) : Number(TODAY.slice(0, 4)) - 1;
     const from = `${y0}-10-01`, to = `${y0 + 1}-09-30`, list = showsOf(p.id).filter(s => s.date >= from && s.date <= to && stage(s.status) !== 'off' && !s.archived_at);
     const mi = d => { const m = Number(d.slice(5, 7)); return m >= 10 ? m - 10 : m + 2; }, dim = d => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 0).getDate();
-    const nowM = mi(TODAY), nowX = Math.round((Number(TODAY.slice(8, 10)) - .5) / dim(TODAY) * 100);
+    const nowM = mi(TODAY), nowX = Math.round((Number(TODAY.slice(8, 10)) - .5) / dim(TODAY) * 100), x = d => Math.round((Number(d.slice(8, 10)) - .5) / dim(d) * 100);
     const n = k => list.filter(s => stage(s.status) === k).length;
-    const cells = SM.map((m, i) => { const ms = list.filter(s => mi(s.date) === i);
-      return `<span class="ss-c ${i < nowM ? 'is-past' : ''}">${ms.map(s => `<i class="ss-m sg-${stage(s.status)}" style="left:${Math.round((Number(s.date.slice(8, 10)) - .5) / dim(s.date) * 100)}%" title="${esc(BK().fmtMed(s.date) + ' ' + s.date.slice(0, 4) + ' — ' + s.venue + ' · ' + s.status)}"></i>`).join('')}
-        ${i === nowM ? `<b class="ss-now" style="left:${nowX}%"></b>` : ''}${big || i % 3 === 0 ? `<span class="ss-l">${esc(m)}</span>` : ''}</span>`; }).join('');
-    return `<figure class="ss ${big ? 'is-big' : ''}" aria-label="Saison ${y0}-${y0 + 1} : ${n('conf')} confirmée${n('conf') > 1 ? 's' : ''}, ${n('opt')} option${n('opt') > 1 ? 's' : ''}, ${n('int')} intérêt${n('int') > 1 ? 's' : ''}">
-      ${big ? `<figcaption class="ss-cap"><span>Saison ${y0}–${y0 + 1}</span><span class="ss-leg" aria-hidden="true"><span><i class="ss-k sg-conf"></i>${n('conf')} confirmée${n('conf') > 1 ? 's' : ''}</span><span><i class="ss-k sg-opt"></i>${n('opt')} option${n('opt') > 1 ? 's' : ''}</span><span><i class="ss-k sg-int"></i>${n('int')} intérêt${n('int') > 1 ? 's' : ''}</span></span></figcaption>` : ''}
-      <div class="ss-g" aria-hidden="true">${cells}</div></figure>`;
+    const mk = s => `<i class="ss-m sg-${stage(s.status)}" style="left:${x(s.date)}%" title="${esc(BK().fmtMed(s.date) + ' ' + s.date.slice(0, 4) + ' — ' + s.venue + ' · ' + s.status)}"></i>`;
+    const label = `Saison ${y0}-${y0 + 1} : ${n('conf')} confirmée${n('conf') > 1 ? 's' : ''}, ${n('opt')} option${n('opt') > 1 ? 's' : ''}, ${n('int')} intérêt${n('int') > 1 ? 's' : ''}`;
+    if (!big){   // compacte (liste) : une ligne de 12 mois, marques sur trois hauteurs
+      const cells = SM.map((m, i) => `<span class="ss-c ${i < nowM ? 'is-past' : ''}">${list.filter(s => mi(s.date) === i).map(mk).join('')}${i === nowM ? `<b class="ss-now" style="left:${nowX}%"></b>` : ''}</span>`).join('');
+      return `<figure class="ss" aria-label="${esc(label)}"><div class="ss-g" aria-hidden="true">${cells}</div></figure>`;
+    }
+    // V15.1 : grande frise lue comme une table — une ligne par statut (libellé + nombre), une colonne par mois, aujourd'hui en accent
+    const lanes = [['conf', 'Confirmées'], ['opt', 'Options'], ['int', 'Intérêts']];
+    const head = `<span class="ss-h0">${y0}–${y0 + 1}</span>${SM.map((m, i) => `<span class="ss-mh ${i < nowM ? 'is-past' : ''} ${i === nowM ? 'is-now' : ''}"><span class="f">${esc(m)}</span><span class="i">${esc(m[0].toUpperCase())}</span></span>`).join('')}`;
+    const rows = lanes.map(([k, l]) => `<span class="ss-ll"><span>${l}</span><b>${n(k)}</b></span>${SM.map((m, i) => `<span class="ss-c ${i < nowM ? 'is-past' : ''}">${list.filter(s => mi(s.date) === i && stage(s.status) === k).map(mk).join('')}${i === nowM ? `<b class="ss-now" style="left:${nowX}%"></b>` : ''}</span>`).join('')}`).join('');
+    return `<figure class="ss is-big" aria-label="${esc(label)}"><div class="ss-t" aria-hidden="true">${head}${rows}</div></figure>`;
   }
   const photo = (p, big = false) => `<span class="pj-ph ${big ? 'big' : ''} ${p.active ? '' : 'off'}" aria-hidden="true">${X().esc(initials(p.name))}</span>`;
 
