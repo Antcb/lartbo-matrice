@@ -45,7 +45,9 @@ test('Réglages : véhicule créé (contrôles), prix du carburant daté et hist
   // lieu habituel
   await page.locator('#vehicules-panel [data-act=trajetDepartEdit]').click();
   await page.locator('#modal .ac-input').fill('1 rue Fictive 45000 Ville');
+  await page.locator('#modal .ac-input').press('Tab');   // liste de suggestions fermée avant l'enregistrement (essai stable en parallèle)
   await page.locator('#modal button[type=submit]').click();
+  await expect(page.locator('#modal')).not.toBeVisible();
   await expect.poll(async () => (await db(page, 'settings')).find(s => s.key === 'trajet_depart')?.value).toMatchObject({ label: '1 rue Fictive 45000 Ville', lat: 47.9, lng: 1.9 });
   expectClean(ctx);
 });
@@ -86,16 +88,21 @@ test('Trajet sur deux dates : distance calculée, carburant = km × conso ÷ 100
   await m.locator('input[name=dates][value="tj-2"]').uncheck({ force: true });
   await m.locator('button[type=submit]').click();
   await expect.poll(async () => (await db(page, 'budget_lines')).find(l => l.id === l2.id)).toMatchObject({ amount: 110, trajet_id: null });
+  // prévu et réel distincts et consultables sur la carte du trajet (cahier §14)
+  const l1 = (await db(page, 'budget_lines')).find(l => l.show_id === 'tj-1' && l.trajet_id);
+  await page.evaluate(async id => { const { save } = await import('./js/data.js'); await save('budget_lines', id, { amount: 180.5 }); }, l1.id);
+  await expect(page.locator('[data-trajet-budget]')).toContainText('142,60');   // prévu recalculé (seule date restante : aller-retour 600 km)
+  await expect(page.locator('[data-trajet-budget]')).toContainText('180,50');   // réel saisi
   // autre frais (train) : HT / TVA / TTC
   await page.locator('[data-trajets="tj-1"] [data-act=trajetFrais]').click();
   await m.locator('[name=type]').selectOption('train');
   await m.locator('[name=ttc]').fill('66'); await m.locator('[name=tva]').fill('6');
   await m.locator('button[type=submit]').click();
   await expect.poll(async () => (await db(page, 'trajets'))[0].frais).toEqual([{ type: 'train', label: null, ht: 60, tva: 6, ttc: 66, paye_le: null }]);
-  // suppression : les parts prévues sans réel disparaissent
+  // suppression : les parts prévues sans réel disparaissent ; celles qui ont un réel restent (détachées)
   await page.locator('[data-trajets="tj-1"] [data-act=trajetRemove]').click();
   await page.locator('dialog.ask button', { hasText: 'Supprimer' }).click();
   await expect.poll(async () => (await db(page, 'trajets')).length).toBe(0);
-  await expect.poll(async () => (await db(page, 'budget_lines')).filter(l => /^Trajet/.test(l.label)).map(l => l.amount)).toEqual([110]);
+  await expect.poll(async () => (await db(page, 'budget_lines')).filter(l => /^Trajet/.test(l.label)).map(l => l.amount).sort((a, b) => a - b)).toEqual([110, 180.5]);
   expectClean(ctx);
 });

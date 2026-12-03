@@ -71,7 +71,7 @@ export const TVA_ACTIONS = {
       fields: [
         {k: 'emetteur', label: 'Qui facture', type: 'select', options: emetteurs, blank: false},
         {k: 'destinataire', label: 'Qui reçoit la facture (vide : tout destinataire)', type: 'ac', kind: 'structures',
-          help: 'Commission L’ArtBo : la structure administrative de l’artiste. Part du partenaire : L’ArtBoristerie (laisser vide). Cachet : l’organisateur de la date.'},
+          help: 'Commission L’ArtBo : la structure administrative de l’artiste. Cachet : l’organisateur de la date. Part du partenaire : destinataire non connu, seule une règle « tout destinataire » s’applique.'},
         {k: 'nature', label: 'Factures concernées', type: 'select', options: VAT_NATURES, blank: false},
         {k: 'regime', label: 'Traitement', type: 'select', options: VAT_REGIMES, blank: false},
         {k: 'taux', label: 'Taux de TVA (%) — seulement pour « Taux de TVA »', type: 'number'},

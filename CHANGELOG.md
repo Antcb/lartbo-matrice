@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.86.2 — 03/12/2026
+- Chantier v2 — TVA : jamais de taux réel sur une facture à 0 € HT, client réel relevé dans Pennylane, part du partenaire à destinataire inconnu ; trajets : prévu et réel consultables par date
+
+
 ## 1.86.1 — 03/12/2026
 - Chantier v2 — relecture : taux de TVA réel calculé sur le HT relevé dans Pennylane (arrondi au dixième) ; relevés et trajets sans vidage global
 

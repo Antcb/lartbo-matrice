@@ -168,8 +168,8 @@ t('v1.64 délais des nouveaux documents : réglage lisible appliqué, sinon 14 j
 });
 
 t('chantier v2 §10 : montants réellement facturés relevés (référence du TTC) ; brouillon, annulée ou illisible : rien', () => {
-  assert.deepEqual(regles.montantsFactures({ currency_amount_before_tax: '570.00', currency_amount: '570.00', status: 'paid' }), { ht: 570, ttc: 570 });
-  assert.deepEqual(regles.montantsFactures({ currency_amount_before_tax: 570, currency_amount: 684, status: 'upcoming' }), { ht: 570, ttc: 684 });
+  assert.deepEqual(regles.montantsFactures({ currency_amount_before_tax: '570.00', currency_amount: '570.00', status: 'paid', customer: { id: 42 } }), { ht: 570, ttc: 570, client: '42' });
+  assert.deepEqual(regles.montantsFactures({ currency_amount_before_tax: 570, currency_amount: 684, status: 'upcoming' }), { ht: 570, ttc: 684, client: null });
   assert.equal(regles.montantsFactures({ currency_amount_before_tax: 570, currency_amount: 570, draft: true }), null);
   assert.equal(regles.montantsFactures({ currency_amount_before_tax: 570, currency_amount: 570, status: 'cancelled' }), null);
   assert.equal(regles.montantsFactures({ currency_amount_before_tax: '', currency_amount: 570 }), null);

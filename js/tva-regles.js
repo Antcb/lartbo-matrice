@@ -24,10 +24,11 @@ const num = v => plein(v) && Number.isFinite(Number(v)) ? Number(v) : null;
 export const natureDe = p => ['artbo', 'partner'].includes(p?.kind) ? 'commission' : 'cachet';
 /** Qui facture : L'ArtBoristerie, ou le partenaire de la date pour sa part de commission */
 export const emetteurDe = (p, show) => p?.kind === 'partner' ? 'partner:' + (show?.partner_id || '?') : 'artbo';
-/** Qui reçoit la facture : commission L'ArtBo → la structure administrative de l'artiste (client de la facture de commission, comme
- *  la fonction Pennylane) ; part du partenaire → L'ArtBoristerie (le partenaire facture sa part à L'ArtBo : numéros « …_LARTBO »
- *  relevés en lecture seule le 03/12/2026 — décision D5 du chantier, à confirmer) ; cachet → l'organisateur de la date. */
-export const destinataireDe = (p, show, project) => p?.kind === 'partner' ? 'artbo' : natureDe(p) === 'commission' ? project?.admin_structure_id || null : show?.structure_id || null;
+/** Qui reçoit la facture : commission L'ArtBo → la structure administrative de l'artiste (client prévu de la facture de commission,
+ *  comme la fonction Pennylane) ; cachet → l'organisateur de la date ; part du partenaire → INCONNU (A3 : le destinataire ne se déduit
+ *  pas d'un nom de fichier ; seules les règles « tout destinataire » s'appliquent). Facture émise : le client réel relevé dans
+ *  Pennylane prime (tvaLigne, destinataireReel). */
+export const destinataireDe = (p, show, project) => p?.kind === 'partner' ? null : natureDe(p) === 'commission' ? project?.admin_structure_id || null : show?.structure_id || null;
 
 /** Règles lisibles (réglage brut {regles, historique} ou liste → liste propre, règles invalides écartées avec leur motif) */
 export function normaliserRegles(raw){
@@ -65,16 +66,18 @@ export function regleApplicable(regles, {emetteur, destinataire, nature}){
  *   source : 'interne' | 'facture' (TTC relevé dans Pennylane) | 'ligne' | 'date' | 'regle' | 'defaut' (TVA présumée)
  *   suggestion : règle qui donnerait un autre traitement à une facture émise (à qualifier, jamais appliquée seule)
  */
-export function tvaLigne({p, show, project, regles = [], emise = false, ht = null, interne = false}){
+export function tvaLigne({p, show, project, regles = [], emise = false, ht = null, interne = false, destinataireReel = null}){
   if (interne) return {taux: 0, regime: 'interne', source: 'interne', regle: null, suggestion: null, ttcFacture: null};
-  const nature = natureDe(p), regle = regleApplicable(regles, {emetteur: emetteurDe(p, show), destinataire: destinataireDe(p, show, project), nature});
+  // destinataire RÉEL d'une facture émise (client Pennylane relevé = structure liée) prioritaire sur le destinataire prévu
+  const nature = natureDe(p), regle = regleApplicable(regles, {emetteur: emetteurDe(p, show), destinataire: destinataireReel || destinataireDe(p, show, project), nature});
   const regimeLigne = ['autoliquidation', 'non_soumise'].includes(p?.vat_regime) ? p.vat_regime : null;
   const tauxLigne = num(p?.vat_rate);
   let out;
   // taux réel : TTC ÷ HT RELEVÉS dans Pennylane (le HT de la Matrice seulement si le HT relevé manque) ; arrondi au dixième
   // (des montants arrondis au centime donneraient 5,49 % au lieu de 5,5 %) — relecture B1 du 03/12/2026
-  const ttcF = num(p?.invoiced_ttc), htF = num(p?.invoiced_ht), htN = htF > 0 ? htF : num(ht);
-  if (emise && ttcF != null && htN){
+  // HT relevé à 0 (facture ou ligne à 0 €) : aucun taux réel calculable — on passe aux sources suivantes (relecture du 03/12, −100 %)
+  const ttcF = num(p?.invoiced_ttc), htF = num(p?.invoiced_ht), htN = htF != null ? htF : num(ht);
+  if (emise && ttcF != null && htN > 0 && ttcF >= 0){
     const taux = Math.round((ttcF / htN - 1) * 1000) / 10;
     out = {taux: Math.abs(taux) < 0.005 ? 0 : taux, regime: regimeLigne || 'taux', source: 'facture', ttcFacture: ttcF};
   }

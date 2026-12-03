@@ -483,7 +483,7 @@ Deno.serve(async (req) => {
       };
       // paiements repris : acomptes / soldes / autres lignes de PRODUCTION, et factures de commission BOOKING (lot C1) ;
       // jamais les factures de l'artiste en booking, ni la commission de production (pas une facture)
-      const pays = ((await readAll(() => admin.from('show_payments').select('id, show_id, kind, label, invoice_number, pennylane_id, paid_at, payee, drive_file_id, invoiced_ttc, invoiced_ht, shows(date, city, venue, drive_folder_id, prod_mode)')
+      const pays = ((await readAll(() => admin.from('show_payments').select('id, show_id, kind, label, invoice_number, pennylane_id, paid_at, payee, drive_file_id, invoiced_ttc, invoiced_ht, invoiced_customer_id, shows(date, city, venue, drive_folder_id, prod_mode)')
         .in('kind', ['acompte', 'solde', 'autre', 'artbo']).is('hors_calcul', null).or('invoice_number.not.is.null,pennylane_id.not.is.null'))) || [])
         .filter((p: any) => payable(p, p.shows?.prod_mode));
       const updated: any[] = [], pennylaneLate: any[] = [], toFile: { p: any; x: any }[] = [];
@@ -498,8 +498,8 @@ Deno.serve(async (req) => {
         // (chantier v2, §10) montants réellement facturés relevés : référence du TTC de la facture émise dans la Matrice (TVA réelle,
         // autoliquidation comprise). Lecture de Pennylane seulement ; rien n'est écrit dans Pennylane.
         const mf = estAvoir(x) ? null : montantsFactures(x);
-        if (mf && (Number(p.invoiced_ttc) !== mf.ttc || Number(p.invoiced_ht) !== mf.ht || p.invoiced_ttc == null)) {
-          const { error: ef } = await admin.from('show_payments').update({ invoiced_ttc: mf.ttc, invoiced_ht: mf.ht }).eq('id', p.id);
+        if (mf && (Number(p.invoiced_ttc) !== mf.ttc || Number(p.invoiced_ht) !== mf.ht || p.invoiced_ttc == null || (mf.client && p.invoiced_customer_id !== mf.client))) {
+          const { error: ef } = await admin.from('show_payments').update({ invoiced_ttc: mf.ttc, invoiced_ht: mf.ht, ...(mf.client ? { invoiced_customer_id: mf.client } : {}) }).eq('id', p.id);
           if (ef) erreurs.push(`${p.invoice_number || x.id} : montant facturé non relevé (${ef.message})`);
         }
         // à ranger : jamais rangée, ou rangée seulement en compta alors que la date a maintenant un dossier

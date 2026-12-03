@@ -35,11 +35,16 @@ eq(t({kind: 'artbo', invoiced_ttc: 570}, {emise: false, ht: 570}).source, 'regle
 eq(t({kind: 'solde', invoiced_ttc: 1266, invoiced_ht: 1200}, {emise: true, ht: 1000}).taux, 5.5, 'HT Pennylane 1 200 ≠ HT Matrice 1 000 : 5,5 % (et non 26,6 %)');
 eq(t({kind: 'solde', invoiced_ttc: 1055, invoiced_ht: 1000.13}, {emise: true, ht: 1000}).taux, 5.5, 'arrondis au centime : 5,5 % (et non 5,49 %)');
 eq(t({kind: 'solde', invoiced_ttc: 1266, invoiced_ht: 1200}, {emise: true, ht: 1000}).ttcFacture, 1266, 'TTC de référence : celui de Pennylane');
+eq([t({kind: 'solde', invoiced_ttc: 0, invoiced_ht: 0}, {emise: true, ht: 1000}).taux, t({kind: 'solde', invoiced_ttc: 0, invoiced_ht: 0}, {emise: true, ht: 1000}).source], [5.5, 'defaut'], 'facture à 0 € HT : aucun taux réel (jamais −100 %)');
 // régime noté sur la ligne, distinct d'un taux à 0 %
 eq([t({kind: 'artbo', vat_regime: 'autoliquidation'}, {emise: true, ht: 570}).regime, t({kind: 'artbo', vat_regime: 'autoliquidation'}, {emise: true, ht: 570}).suggestion], ['autoliquidation', null], 'autoliquidation notée : conforme à la règle');
 const zero = t({kind: 'artbo', vat_rate: 0}, {emise: true, ht: 570});
 eq([zero.taux, zero.regime, zero.suggestion?.regime], [0, 'taux', 'autoliquidation'], '0 % saisi ≠ autoliquidation : à qualifier');
 eq(T.tvaLigne({p: {kind: 'artbo'}, show, project: projEsp, regles, interne: true}).regime, 'interne', 'commission de production : pas de facture');
+// A1 : le destinataire RÉEL (client Pennylane relevé) décide, jamais le nom de l'artiste
+eq(T.tvaLigne({p: {kind: 'artbo', vat_rate: 0}, show, project: projEsp, regles, emise: true, ht: 600, destinataireReel: 'st-autre'}).suggestion, null, 'facture émise à un autre client : aucune suggestion d’autoliquidation');
+eq(T.tvaLigne({p: {kind: 'artbo', vat_rate: 0}, show, project: projFr, regles, emise: true, ht: 600, destinataireReel: ESP}).suggestion?.regime, 'autoliquidation', 'client réel = structure de la règle : suggestion « autoliquidation »');
+eq(T.destinataireDe({kind: 'partner'}, show, projEsp), null, 'part du partenaire : destinataire inconnu (A3)');
 // textes
 eq(T.tvaTexte(t({kind: 'artbo'})), 'Autoliquidation (TVA due par le client)', 'texte autoliquidation');
 eq(T.tvaTexte(T.tvaLigne({p: {kind: 'artbo'}, show, project: projFr, regles})), '20 % présumés (TVA non renseignée)', 'texte TVA présumée');

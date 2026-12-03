@@ -70,9 +70,20 @@ function carte(t, s){
       ${(t.frais || []).map((f, i) => { const x = fraisLigne(f); return `<li>${esc((FRAIS_TYPES.find(y => y[0] === f.type) || [0, 'Frais'])[1])}${f.label ? ' — ' + esc(f.label) : ''} : ${eur2(x.ht)} HT${x.tva ? ` + TVA ${eur2(x.tva)}` : ''} = ${eur2(x.ttc)} TTC${f.paye_le ? ` · payé le ${fmtDate(f.paye_le)}` : ''}
         <button class="btn sm ghost" data-act="trajetFraisRemove" data-id="${t.id}" data-i="${i}" aria-label="Retirer ce frais">✕</button></li>`; }).join('')}</ul>
     <p class="m0">Total estimé ${eur2(tot.total)}${(t.show_ids || []).length > 1 ? ` · part de cette date ${part ? `<b>${eur2(part.montant)}</b> (${pct(part.part)})` : `<span class="warn-txt">${esc(parts.erreur || '')}</span>`} sur ${(t.show_ids || []).length} dates` : ''}</p>
+    ${prevuReel(t)}
     <div class="vh-actions mt-sm"><button class="btn sm" data-act="trajetEdit" data-id="${t.id}" data-show="${s.id}">Modifier</button>
       <button class="btn sm" data-act="trajetFrais" data-id="${t.id}">Ajouter un frais</button>
       <button class="btn sm ghost danger" data-act="trajetRemove" data-id="${t.id}">Supprimer</button></div></div>`;
+}
+
+/** Prévu et réel distincts (cahier §14) : par date, la part estimée (prévu de la ligne VHR) et le montant réel saisi sur la même ligne */
+function prevuReel(t){
+  const ls = (S.db.budget_lines || []).filter(l => l.trajet_id === t.id).sort((a, b) => String(byId('shows', a.show_id)?.date || '').localeCompare(String(byId('shows', b.show_id)?.date || '')));
+  if (!ls.length) return '<p class="small muted m0">Hors budget (date en booking ou sans budget).</p>';
+  const reel = ls.filter(l => l.amount != null && l.amount !== ''), som = k => ls.reduce((a, l) => a + (Number(l[k]) || 0), 0);
+  return `<table class="small mt-sm" data-trajet-budget="${t.id}"><thead><tr><th>Date</th><th class="num">Prévu</th><th class="num">Réel</th><th>Payé</th></tr></thead><tbody>
+    ${ls.map(l => `<tr><td>${esc(showLabel(byId('shows', l.show_id)))}</td><td class="num">${eur2(l.forecast)}</td><td class="num">${l.amount != null && l.amount !== '' ? eur2(l.amount) : '<span class="muted">à saisir</span>'}</td><td>${l.paid_at ? fmtDate(l.paid_at) : '—'}</td></tr>`).join('')}
+    <tr><td><b>Total</b></td><td class="num"><b>${eur2(som('forecast'))}</b></td><td class="num"><b>${reel.length ? eur2(som('amount')) : '—'}</b></td><td>${reel.length < ls.length ? `<span class="small muted">${ls.length - reel.length} part(s) sans réel</span>` : ''}</td></tr></tbody></table>`;
 }
 
 /** Affectation aux budgets : une ligne VHR par date en production ; prévu = part ; réel jamais touché ; ligne avec réel jamais supprimée */

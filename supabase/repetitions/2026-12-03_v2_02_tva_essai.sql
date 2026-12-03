@@ -66,6 +66,9 @@ reset role; set request.jwt.claims = '{"role":"service_role"}'; set role service
 insert into public.show_payments (id, show_id, kind, amount, invoice_number, invoiced_ttc, invoiced_ht) values
   ('00000000-0000-0000-0000-0000000000d6', '00000000-0000-0000-0000-0000000000c3', 'autre', 1000, 'F-FICTIF-3', 1266, 1200);
 select pg_temp.ok(pg_temp.tva('00000000-0000-0000-0000-0000000000d6') = 5.5 and pg_temp.ttcf('00000000-0000-0000-0000-0000000000d6') = 1266, 'taux réel sur le HT relevé : 5,5 % (et non 26,6 %), TTC 1 266 €');
+insert into public.show_payments (id, show_id, kind, amount, invoice_number, invoiced_ttc, invoiced_ht) values
+  ('00000000-0000-0000-0000-0000000000d7', '00000000-0000-0000-0000-0000000000c3', 'autre', 1000, 'F-FICTIF-4', 0, 0);
+select pg_temp.ok(pg_temp.tva('00000000-0000-0000-0000-0000000000d7') = 5.5, 'facture à 0 € HT relevée : aucun taux réel (jamais −100 %)');
 -- 5. annulation d'une date en booking : encaissé HT de la commission en autoliquidation (570 TTC = 570 HT, et non 475)
 reset role; reset request.jwt.claims;
 insert into public.reglements (payment_id, sens, etat, montant_ttc, date) values ('00000000-0000-0000-0000-0000000000d1', 'encaissement', 'fait', 570, '2025-12-20');

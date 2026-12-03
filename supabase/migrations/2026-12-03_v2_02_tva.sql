@@ -17,6 +17,7 @@ begin;
 alter table public.show_payments add column if not exists vat_regime text;
 alter table public.show_payments add column if not exists invoiced_ttc numeric(12,2);
 alter table public.show_payments add column if not exists invoiced_ht numeric(12,2);
+alter table public.show_payments add column if not exists invoiced_customer_id text;   -- client RÉEL de la facture (identifiant Pennylane), relevé par la synchronisation
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'show_payments_vat_regime_check') then
     alter table public.show_payments add constraint show_payments_vat_regime_check check (vat_regime is null or vat_regime in ('autoliquidation', 'non_soumise'));
@@ -33,7 +34,7 @@ as $$
   with ctx as (
     select case when p.kind in ('artbo', 'partner') then 'commission' else 'cachet' end nature,
            case when p.kind = 'partner' then 'partner:' || coalesce(s.partner_id::text, '?') else 'artbo' end emetteur,
-           case when p.kind = 'partner' then 'artbo' when p.kind = 'artbo' then pr.admin_structure_id::text else s.structure_id::text end destinataire
+           case when p.kind = 'partner' then null when p.kind = 'artbo' then pr.admin_structure_id::text else s.structure_id::text end destinataire
       from (select 1) x left join public.shows s on s.id = p.show_id left join public.projects pr on pr.id = s.project_id),
   regles as (
     select r.value v, r.ordinality o from public.settings st,
@@ -64,8 +65,9 @@ declare emise boolean := public.payment_is_emitted(p); ht numeric; s public.show
 begin
   if p.kind = 'artbo' and exists (select 1 from public.shows x where x.id = p.show_id and coalesce(x.prod_mode, 'production') <> 'booking') then return 0; end if;
   -- taux réel : TTC ÷ HT relevés dans Pennylane (HT de la Matrice si le HT relevé manque), arrondi au dixième (relecture B1)
-  ht := case when coalesce(p.invoiced_ht, 0) > 0 then p.invoiced_ht else public.payment_amount_now(p) end;
-  if emise and p.invoiced_ttc is not null and coalesce(ht, 0) <> 0 then
+  -- HT relevé à 0 : aucun taux réel calculable, sources suivantes (relecture du 03/12, −100 %)
+  ht := case when p.invoiced_ht is not null then p.invoiced_ht else public.payment_amount_now(p) end;
+  if emise and p.invoiced_ttc is not null and p.invoiced_ttc >= 0 and coalesce(ht, 0) > 0 then
     t := round((p.invoiced_ttc / ht - 1) * 100, 1); return case when abs(t) < 0.05 then 0 else t end;
   end if;
   if p.vat_regime in ('autoliquidation', 'non_soumise') then return 0; end if;
@@ -85,7 +87,7 @@ grant execute on function public.payment_vat(public.show_payments) to authentica
 create or replace function public.payment_ttc_facture(p public.show_payments) returns numeric
  language sql stable security definer set search_path = public, pg_temp
 as $$
-  select case when public.payment_is_emitted(p) and p.invoiced_ttc is not null and (coalesce(p.invoiced_ht, 0) > 0 or coalesce(public.payment_amount_now(p), 0) <> 0) then p.invoiced_ttc
+  select case when public.payment_is_emitted(p) and p.invoiced_ttc is not null and coalesce(p.invoiced_ht, public.payment_amount_now(p), 0) > 0 then p.invoiced_ttc
               else round(coalesce(public.payment_amount_now(p), 0) * (1 + public.payment_vat(p) / 100), 2) end
 $$;
 revoke all on function public.payment_ttc_facture(public.show_payments) from public, anon;
@@ -110,12 +112,12 @@ as $$
 declare service boolean := coalesce(auth.role(), '') = 'service_role' or current_user in ('postgres', 'supabase_admin', 'service_role');
 begin
   if tg_op = 'INSERT' then
-    if (new.invoiced_ttc is not null or new.invoiced_ht is not null) and not service then
+    if (new.invoiced_ttc is not null or new.invoiced_ht is not null or new.invoiced_customer_id is not null) and not service then
       raise exception 'Le montant réellement facturé se relève dans Pennylane (synchronisation) : il ne se saisit pas ici.' using errcode = 'P0001';
     end if;
     return new;
   end if;
-  if (new.invoiced_ttc is distinct from old.invoiced_ttc or new.invoiced_ht is distinct from old.invoiced_ht) and not service then
+  if (new.invoiced_ttc is distinct from old.invoiced_ttc or new.invoiced_ht is distinct from old.invoiced_ht or new.invoiced_customer_id is distinct from old.invoiced_customer_id) and not service then
     raise exception 'Le montant réellement facturé se relève dans Pennylane (synchronisation) : il ne se saisit pas ici.' using errcode = 'P0001';
   end if;
   if new.vat_regime is distinct from old.vat_regime and public.payment_is_emitted(old)

@@ -20,3 +20,16 @@
 
 ## Règles du référentiel toujours applicables
 `CLAUDE.md`, `CONVENTIONS.md`, `DESIGN_SYSTEM.md`, `QA_CHECKLIST.md` : pas de fenêtre native, pas de style en ligne, jetons de couleur uniquement, une règle corrigée partout, règles écrites deux fois modifiées des deux côtés, aucune règle métier inventée (ambiguïté → `JOURNAL.md` « À arbitrer », on continue le reste).
+
+## État au 03/12/2026, 18 h 45 (reprise après le bilan intermédiaire)
+- Dernier commit relu : `17f7ba6` (v1.86.1), relecture « Bloquants : aucun ». Instructions d'Anthony du 03/12 18 h 43 :
+  poursuivre TOUT le cahier (lot C compris), corriger les points restants, démonstration accessible sans serveur (Mac / iPhone),
+  livrables actualisés à la toute fin, aucune mise en production. Réponses : A1/A2 règle générale « L'ArtBo → Ricardo :
+  autoliquidation » (préparer, ne reclasser aucune facture sur le seul nom ou le seul 0 %) ; A3 ne pas déduire le destinataire du
+  nom de fichier, consigner l'ambiguïté ; A5 présenter les 4 rattachements douteux ; A6 consigner ce qui manque ; A9 tables
+  autorisées dans l'environnement isolé ; A14 démonstration hébergée gratuitement, sans serveur à administrer.
+- Ordre de travail : corrections (−100 %, essai trajets instable, réel / prévu des trajets, total du suivi) → notes de frais →
+  profils et sécurité → Tour Management (tournées, équipe, feuilles de route, hébergements, repas, transports, matériel, ATA,
+  guest list, partage) → espaces individuels → agenda Google → messagerie multicomptes (OVH) → Brevo campagnes → Movinmotion →
+  notifications des nouveaux modules → documentation finale → démonstration publiée → relecture → compte rendu.
+- Avancement détaillé : `SUIVI.md` ; décisions : `JOURNAL.md`.

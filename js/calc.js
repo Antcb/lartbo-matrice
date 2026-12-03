@@ -101,7 +101,8 @@ export const selfPaidCommission = p => p.kind === 'artbo' && byId('shows', p.sho
  *  Même règle côté base : public.payment_vat (migration 2026-12-03_v2_02_tva.sql). */
 export const vatRules = () => normaliserRegles(setting('vat_rules')).regles;
 export const vatInfo = p => { const s = byId('shows', p.show_id);
-  return tvaLigne({p, show: s, project: byId('projects', s?.project_id), regles: vatRules(), emise: isInvoiced(p), ht: payAmount(p), interne: selfPaidCommission(p)}); };
+  const client = p.invoiced_customer_id ? (S.db.structures || []).find(x => String(x.pennylane_id || '') === String(p.invoiced_customer_id)) : null;   // client réel (Pennylane)
+  return tvaLigne({p, show: s, project: byId('projects', s?.project_id), regles: vatRules(), emise: isInvoiced(p), ht: payAmount(p), interne: selfPaidCommission(p), destinataireReel: client?.id || null}); };
 export const payVat = p => vatInfo(p).taux;
 export const vatLabel = p => tvaTexte(vatInfo(p));
 export const ttc = (ht, rate) => ht==null ? null : Math.round(ht * (1 + (Number(rate)||0)/100) * 100) / 100;
@@ -471,7 +472,7 @@ export function changeBlocked(table, id, patch){
     // (v1.72) ligne rattachée par changement de date ou de nature à une date annulée : même refus qu'une création (insertBlocked)
     if (['show_id', 'kind'].some(k => k in patch && !sameVal(patch[k], row[k]))){ const why = insertBlocked('show_payments', {...row, ...patch}); if (why) return why; }
     // (v2, §10) TTC réellement facturé : relevé dans Pennylane par la synchronisation seulement (base : show_payments_tva_guard)
-    if (['invoiced_ttc', 'invoiced_ht'].some(k => k in patch && !sameVal(patch[k], row[k]))) return 'Le montant réellement facturé se relève dans Pennylane (synchronisation) : il ne se saisit pas ici.';
+    if (['invoiced_ttc', 'invoiced_ht', 'invoiced_customer_id'].some(k => k in patch && !sameVal(patch[k], row[k]))) return 'Le montant réellement facturé se relève dans Pennylane (synchronisation) : il ne se saisit pas ici.';
     if (!['amount', 'pct', 'vat_rate', 'vat_regime', 'show_id', 'kind'].some(k => k in patch && !sameVal(patch[k], row[k]))) return '';
     return billLockReason(row) || acompteRetireOnly(row, patch);
   }
