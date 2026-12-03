@@ -1,7 +1,7 @@
-# MATRICE — aperçu du prototype UX/UI (V15)
+# MATRICE — aperçu du prototype UX/UI (V15.1)
 
 Aperçu statique, lisible sans JavaScript : captures Mac (1440 × 900) et iPhone (393 × 852) de chaque écran, puis le texte affiché.
-Données fictives. Branche `ux/refonte-uxui`, commit `d5c9241`, généré le 03/12/2026 12:39:55.
+Données fictives. Branche `ux/refonte-uxui`, commit `9cb885d`, généré le 03/12/2026 13:17:59.
 Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code : https://github.com/Antcb/lartbo-matrice/tree/ux/refonte-uxui/prototype-ux
 
 ## Écrans
@@ -2306,15 +2306,20 @@ Relance
 Modifier la fiche
 Créer
 Prochaine date 3 déc. 2026 — Frères Cobalt, Option Salle0 date confirmée sur 1 poséeDernier échange il y a 3 j (24/11/2026)1 suivi en cours (Option)
-août
-nov.
-févr.
+Dates
+1
+Échanges
+2
+juil.
+sept.
+janv.
+mars
 mai
 aujourd’hui
-échange
 date confirmée
 option
 intérêt
+échange
 
 Contact principal
 
@@ -2407,15 +2412,20 @@ Relance
 Modifier la fiche
 Créer
 Prochaine date 3 déc. 2026 — Frères Cobalt, Option Salle0 date confirmée sur 1 poséeDernier échange il y a 3 j (24/11/2026)1 suivi en cours (Option)
-août
-nov.
-févr.
+Dates
+1
+Échanges
+2
+juil.
+sept.
+janv.
+mars
 mai
 aujourd’hui
-échange
 date confirmée
 option
 intérêt
+échange
 
 Contact principal
 
@@ -2776,10 +2786,7 @@ PROCHAINE DATE
 nov. 2026
 Le Hangar Bleu
 Nantes · Confirmée Salle
-SAISON 2026–2027
-1 confirmée
-1 option
-3 intérêts
+2026–2027
 oct.
 nov.
 déc.
@@ -2792,6 +2799,12 @@ juin
 juil.
 août
 sept.
+Confirmées
+1
+Options
+1
+Intérêts
+3
 Aperçu
 Dates
 9
@@ -2921,10 +2934,7 @@ PROCHAINE DATE
 nov. 2026
 Le Hangar Bleu
 Nantes · Confirmée Salle
-SAISON 2026–2027
-1 confirmée
-1 option
-3 intérêts
+2026–2027
 oct.
 nov.
 déc.
@@ -2937,6 +2947,12 @@ juin
 juil.
 août
 sept.
+Confirmées
+1
+Options
+1
+Intérêts
+3
 Aperçu
 Dates
 9
