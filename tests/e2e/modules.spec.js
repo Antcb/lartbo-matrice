@@ -8,7 +8,7 @@ import { openApp, expectClean } from './helpers.js';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const walk = d => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith('.js') ? [p] : []; });
 // Pages publiques autonomes (démarrent leur propre écran) : testées à part dans pages-publiques.spec.js
-const ENTRY = new Set(['js/app.js', 'js/fiche.js', 'js/rh.js', 'js/artiste.js']);
+const ENTRY = new Set(['js/app.js', 'js/fiche.js', 'js/rh.js', 'js/artiste.js', 'js/route-page.js', 'js/espace-page.js']);   // route / espace : tournees-v2, espaces-v2
 const MODULES = walk(join(ROOT, 'js')).map(p => relative(ROOT, p).split('\\').join('/')).filter(m => !ENTRY.has(m)).sort();
 
 test(`les ${MODULES.length} modules se chargent sans erreur`, async ({ page }) => {

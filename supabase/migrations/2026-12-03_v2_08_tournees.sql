@@ -194,7 +194,13 @@ begin
     if new.membre_id is null and not public.tm_gestionnaire() then raise exception 'Lien « vision générale » : réservé aux gestionnaires de tournée' using errcode = '42501'; end if;
     return new;
   end if;
-  if tg_op = 'DELETE' then raise exception 'Un lien se révoque, il ne se supprime pas' using errcode = 'P0001'; end if;
+  -- (relecture) suppression : seulement par cascade, quand la personne retirée de la tournée ou la tournée elle-même n'existe plus
+  -- (le lien disparaît avec elle et ne donne plus accès à rien) ; un lien d'une personne toujours présente se révoque
+  if tg_op = 'DELETE' then
+    if not exists (select 1 from public.tournees where id = old.tournee_id)
+       or (old.membre_id is not null and not exists (select 1 from public.tournee_membres where id = old.membre_id)) then return old; end if;
+    raise exception 'Un lien se révoque, il ne se supprime pas' using errcode = 'P0001';
+  end if;
   if (new.token, new.tournee_id, new.membre_id) is distinct from (old.token, old.tournee_id, old.membre_id) then raise exception 'Lien non modifiable (créer un nouveau lien)' using errcode = 'P0001'; end if;
   if old.revoque_le is not null and new.revoque_le is null then raise exception 'Un lien révoqué ne se rétablit pas' using errcode = 'P0001'; end if;
   return new;

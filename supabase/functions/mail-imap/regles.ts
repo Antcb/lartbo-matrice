@@ -60,4 +60,11 @@ export function construireMessage(m: { from: { nom?: string; adresse: string }; 
   return h.join('\r\n') + '\r\n\r\n' + ligne76(b64(m.html));
 }
 /** Points en début de ligne doublés (SMTP, RFC 5321 §4.5.2) */
+/** Adresse utilisable dans MAIL FROM / RCPT TO : une seule adresse, sans espace, chevron, retour à la ligne ni séparateur (relecture :
+ *  une copie cachée « x@y>\r\nRCPT TO:<z@w » ajoutait une commande SMTP) — sinon refus de tout l'envoi */
+export function adresseSmtp(v: unknown): string {
+  const s = String(v ?? '').trim();
+  if (!/^[^\s<>()\[\]",;:\\@]+@[^\s<>()\[\]",;:\\@]+\.[^\s<>()\[\]",;:\\@]+$/.test(s)) throw new Error('adresse invalide : ' + s.replace(/[\r\n]/g, ' ').slice(0, 80));
+  return s;
+}
 export const pointsSmtp = (s: string) => s.replace(/(^|\r\n)\./g, '$1..');

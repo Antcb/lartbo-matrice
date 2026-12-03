@@ -6,6 +6,13 @@
 // ⚠ Non déployée (chantier v2) ; à déployer avec « Verify JWT » activé, APRÈS la migration v2_09. Réglage nécessaire : adresse du site
 // (settings.site_url) dans les adresses de redirection autorisées de Supabase Auth.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+// (relecture) droits du profil (v2_10) appliqués aussi par la fonction serveur, avec la même fonction que la base (droit) ; compte sans
+// profil : tous les droits ; base pas encore migrée (fonction absente) : comportement d'avant ; toute autre erreur : refus
+const peut = async (c: any, fn: 'droit' | 'droit_transversal', args: Record<string, string>) => {
+  const { data, error } = await c.rpc(fn, args);
+  if (error) return /PGRST202|42883|Could not find the function/.test(`${error.code} ${error.message}`);
+  return data !== false;
+};
 
 const URL_ = Deno.env.get('SUPABASE_URL')!, SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
 const admin = createClient(URL_, SERVICE, { auth: { persistSession: false } });
@@ -20,6 +27,7 @@ Deno.serve(async (req) => {
     const moi = createClient(URL_, ANON, { auth: { persistSession: false }, global: { headers: { Authorization: 'Bearer ' + jeton } } });
     const { data: equipe, error: e1 } = await moi.rpc('is_team');
     if (e1 || equipe !== true) return refus('réservé à l’équipe', 403);
+    if (!(await peut(moi, 'droit', { p_module: 'espaces', p_action: 'creation' }))) return refus('droit insuffisant (profil : espaces individuels)', 403);
     const b = await req.json().catch(() => null), email = String(b?.email || '').trim().toLowerCase();
     if (!MAIL.test(email)) return refus('adresse invalide', 400);
     const { data: compte } = await admin.from('espace_comptes').select('email, actif').eq('email', email).maybeSingle();

@@ -25,8 +25,20 @@
   (consulter, créer, modifier, supprimer, importer, exporter, valider), accès financiers et administratifs, projets autorisés ;
   ajustements individuels. **Appliqués par la base** : règles RESTRICTIVES ajoutées à 37 tables (un droit retiré = refus de la base,
   pas seulement un bouton caché). Compte sans profil = tous les droits (aucune coupure à la mise en production). Un administrateur ne
-  peut pas se retirer ses propres droits. Import / export : contrôlés par l'application (l'export ne peut de toute façon contenir que
-  ce que la base laisse lire).
+  peut pas se retirer ses propres droits, par aucune voie (profil attribué, retraits individuels, modification de son profil : contrôle
+  par instruction). **Projets autorisés** : appliqués à toutes les tables reliées à un projet, directement ou par une date, un
+  paiement, un suivi, une tournée ou une note ; un élément rattaché à aucun projet reste visible (élément commun, A30).
+  **Réglages** : droit « Réglages › modifier » exigé par la base ; réglages qui donnent des droits ou lèvent un verrou (double
+  authentification, gestionnaires de tournée, valideurs, droits des espaces, listes et mode essai Brevo) réservés aux
+  administrateurs ; `securite_2fa` contrôlé à l'écriture (forme, et refus d'une obligation qui couperait son auteur sans code actif).
+  **Fonctions serveur** : pennylane (factures), brevo-campagnes (communication), agenda-ecrire (projets), espace-inviter (espaces),
+  lire-piece (production + accès financier) vérifient le droit du profil avec la même fonction `droit` ; sauvegarde-lancer : administrateurs.
+  Limite : brevo-sync, cal-sync, mail-sync, resume-suivi, import-suivi et script-google vérifient l'équipe seulement (fonctions
+  d'avant le chantier, sans action réservée par profil) ; import / export : contrôlés par l'application (l'export ne peut de toute
+  façon contenir que ce que la base laisse lire).
+- **Messagerie (§31)** : une conversation rattachée à une fiche devient LISIBLE par ceux qui ont droit à la fiche, jamais modifiable ni
+  supprimable par eux ; seul le titulaire de la boîte (ou du compte partagé) rattache une conversation ; envoi SMTP : chaque adresse
+  contrôlée (aucune commande ajoutée par un destinataire).
 - **Historique (§17)** : `journal_modifs` sur 22 tables (auteur, date et heure, élément, nature, avant / après des seuls champs
   modifiés) ; valeurs secrètes masquées (IBAN, sécurité sociale, pièces, réglages secrets) ; lecture réservée au droit « historique ».
 - **Corbeille (§17)** : copie de chaque fiche supprimée ; restauration et suppression définitive réservées aux administrateurs.

@@ -10,6 +10,13 @@
 //   { action: 'reemission', payment_id, invoice_number, motif? } (v1.71 : la ligne suit une facture réémise — option B, L2b)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { montantsFactures, acomptesDeLaDate, baseCommission, describe, emise, estAvoir, factureIsolee, figerMontant, frDate, isBooking, montantAcompte, montantAttendu, origineAvoir, payable, pctCommission, planAvoir, planEncaissement, planRemboursement, rangeeDansLeDrive, remboursementsAutoActifs, relieAuDevis, soldeDouteux, texteCommission, delaiDocument } from './regles.ts';
+// (relecture) droits du profil (v2_10) appliqués aussi par la fonction serveur, avec la même fonction que la base (droit) ; compte sans
+// profil : tous les droits ; base pas encore migrée (fonction absente) : comportement d'avant ; toute autre erreur : refus
+const peut = async (c: any, fn: 'droit' | 'droit_transversal', args: Record<string, string>) => {
+  const { data, error } = await c.rpc(fn, args);
+  if (error) return /PGRST202|42883|Could not find the function/.test(`${error.code} ${error.message}`);
+  return data !== false;
+};
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const admin = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -173,6 +180,9 @@ Deno.serve(async (req) => {
     if (!tok) return json({ error: 'Pas encore de jeton Pennylane : Réglages › Pennylane' }, 503);
     TOKEN = String(tok);
     const body = await req.json();
+    const actionPl: Record<string, string> = { status: 'consultation', lire_avoir: 'consultation', sync: 'modification', reemission: 'modification', quote: 'creation', invoice: 'creation' };
+    if (!(await peut(user, 'droit', { p_module: 'finances', p_action: actionPl[body.action] || 'modification' })) || !(await peut(user, 'droit_transversal', { p_cle: 'financier' })))
+      return json({ error: 'Droit insuffisant (profil : factures et encaissements)' }, 403);
 
     if (body.action === 'status') {
       const me = await pl('GET', '/me');

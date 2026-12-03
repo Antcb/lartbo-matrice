@@ -62,3 +62,19 @@ test('Destinataires : une adresse = un envoi, exclusions expliquées ; lettre pa
   await expect.poll(() => page.locator('.camp-tel').evaluate(e => e.shadowRoot?.innerHTML || '')).toContain('contact.PRENOM');
   expectClean(ctx);
 });
+
+// (relecture) programmation = envoi réel différé : même confirmation écrite ; heure de Paris quel que soit le fuseau de l'appareil
+test.describe('appareil à New York', () => {
+  test.use({ timezoneId: 'America/New_York' });
+  test('Programmer : confirmation ENVOYER exigée, heure de Paris convertie', async ({ page }) => {
+    const ctx = await openApp(page);
+    await preparer(page);
+    await page.locator('[data-campagne="11"]').getByRole('button', { name: 'Programmer' }).click();
+    const m = page.locator('#modal');
+    await m.locator('[name=jour]').fill('2027-07-15'); await m.locator('[name=heure]').fill('14:30');
+    await m.locator('button[type=submit]').click();
+    await page.locator('dialog.ask #ask-input').fill('ENVOYER'); await page.locator('dialog.ask button', { hasText: 'Valider' }).click();
+    await expect.poll(async () => (await appels(page)).filter(b => b.action === 'programmer')).toEqual([{ action: 'programmer', id: '11', quand: '2027-07-15T12:30:00.000Z', confirmation: 'ENVOYER' }]);
+    expectClean(ctx);
+  });
+});

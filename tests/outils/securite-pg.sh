@@ -65,7 +65,38 @@ select pg_temp.ok((select count(*) = 1 from shows), 'suppression refusée par la
 do $f$ begin insert into shows (project_id, venue) values ('00000000-0000-0000-0000-0000000000b2', 'Hors périmètre'); raise exception 'ÉCHEC : création hors projets autorisés' using errcode = 'Z9999';
 exception when insufficient_privilege then raise notice 'OK création refusée hors des projets autorisés'; end $f$;
 select pg_temp.ok(public.est_admin() = false, 'profil Booking : pas administrateur');
-reset role; insert into settings values ('securite_2fa', '{"comptes": ["booking@exemple.invalid"]}');
+-- (relecture B2) Réglages : droit exigé par la base ; réglages sensibles réservés aux administrateurs
+do $f$ begin insert into settings values ('brevo_listes_campagnes', 'true'); raise exception 'ÉCHEC : réglage écrit sans droit' using errcode = 'Z9999';
+exception when insufficient_privilege then raise notice 'OK réglage refusé sans le droit « Réglages »'; end $f$;
+do $f$ begin insert into settings values ('securite_2fa', '{"comptes": ["autre@exemple.invalid"]}'); raise exception 'ÉCHEC : obligation posée par un non-administrateur' using errcode = 'Z9999';
+exception when insufficient_privilege then raise notice 'OK double authentification : réglage réservé aux administrateurs'; end $f$;
+-- (relecture B3) projets autorisés sur les tables reliées : paiement et budget d'une date d'un autre artiste invisibles
+reset role; set request.jwt.claims = '{"email":"anthony@lartboristerie.com"}'; set role authenticated;
+insert into profils (id, nom, droits) values ('00000000-0000-0000-0000-0000000000d3', 'Production P1', '{"modules": {"booking": ["consultation"], "production": ["consultation"], "finances": ["consultation"], "projets": ["consultation"]}, "financier": true, "projets": ["00000000-0000-0000-0000-0000000000b1"]}');
+update utilisateur_profils set profil_id = '00000000-0000-0000-0000-0000000000d3' where email = 'booking@exemple.invalid';
+insert into show_payments (show_id, amount) values ('00000000-0000-0000-0000-0000000000c2', 999);
+insert into budget_lines (show_id, amount, label) values ('00000000-0000-0000-0000-0000000000c2', 50, 'Ligne P2 sans projet'), ('00000000-0000-0000-0000-0000000000c1', 40, 'Ligne P1');
+reset role; set request.jwt.claims = '{"email":"booking@exemple.invalid"}'; set role authenticated;
+select pg_temp.ok((select count(*) = 1 from show_payments) and (select bool_and(show_id = '00000000-0000-0000-0000-0000000000c1') from show_payments), 'projets autorisés : paiement d''une date d''un autre artiste invisible');
+select pg_temp.ok((select count(*) = 1 from budget_lines) and (select bool_and(label = 'Ligne P1') from budget_lines), 'projets autorisés : budget relié par la date (sans projet) filtré');
+select pg_temp.ok((select count(*) = 1 from projects), 'projets autorisés : liste des projets filtrée');
+reset role; set request.jwt.claims = '{"email":"anthony@lartboristerie.com"}'; set role authenticated;
+update utilisateur_profils set profil_id = '00000000-0000-0000-0000-0000000000d1' where email = 'booking@exemple.invalid';
+-- (relecture B1) un administrateur ne peut se retirer ses droits par aucune voie
+insert into profils (id, nom, droits) values ('00000000-0000-0000-0000-0000000000a1', 'Administrateur', '{"modules": {"historique": ["consultation", "creation", "modification", "suppression"], "reglages": ["consultation", "modification"], "booking": ["consultation"]}, "financier": true, "administratif": true}');
+insert into utilisateur_profils (email, profil_id) values ('anthony@lartboristerie.com', '00000000-0000-0000-0000-0000000000a1');
+select pg_temp.ok(public.est_admin(), 'administrateur avec profil');
+do $f$ begin update utilisateur_profils set ajustements = '{"retraits": {"historique": ["suppression"]}}' where email = 'anthony@lartboristerie.com'; raise exception 'ÉCHEC : retrait individuel accepté' using errcode = 'Z9999';
+exception when sqlstate 'P0001' then raise notice 'OK retrait individuel de ses propres droits refusé'; end $f$;
+do $f$ begin update profils set droits = '{"modules": {"historique": ["suppression"]}}' where id = '00000000-0000-0000-0000-0000000000a1'; raise exception 'ÉCHEC : profil vidé accepté' using errcode = 'Z9999';
+exception when sqlstate 'P0001' then raise notice 'OK modification de son propre profil qui retire l''administration refusée'; end $f$;
+select pg_temp.ok(public.est_admin(), 'toujours administrateur');
+do $f$ begin insert into settings values ('securite_2fa', '{"obligatoire": "oui"}'); raise exception 'ÉCHEC : valeur mal formée acceptée' using errcode = 'Z9999';
+exception when sqlstate '22023' then raise notice 'OK securite_2fa mal formé refusé'; end $f$;
+do $f$ begin insert into settings values ('securite_2fa', '{"obligatoire": true}'); raise exception 'ÉCHEC : obligation sans code actif' using errcode = 'Z9999';
+exception when sqlstate 'P0001' then raise notice 'OK obligation qui couperait l''accès de son auteur refusée'; end $f$;
+delete from utilisateur_profils where email = 'anthony@lartboristerie.com';
+reset role; set request.jwt.claims = ''; insert into settings values ('securite_2fa', '{"comptes": ["booking@exemple.invalid"]}');
 set request.jwt.claims = '{"email":"booking@exemple.invalid","aal":"aal1"}'; set role authenticated;
 select pg_temp.ok(public.is_team() = false and (select count(*) = 0 from shows), 'double authentification exigée : session sans code refusée');
 reset role; set request.jwt.claims = '{"email":"booking@exemple.invalid","aal":"aal2"}'; set role authenticated;
@@ -84,7 +115,7 @@ reset role; set request.jwt.claims = '{"email":"booking@exemple.invalid","aal":"
 do $f$ begin perform public.corbeille_purger(gen_random_uuid()); raise exception 'ÉCHEC : purge par un non-administrateur' using errcode = 'Z9999';
 exception when insufficient_privilege then raise notice 'OK suppression définitive réservée aux administrateurs'; end $f$;
 select pg_temp.ok((select count(*) = 0 from corbeille), 'corbeille illisible hors administrateurs');
-reset role; insert into settings values ('brevo_api_key', '"cle-fictive"'); update settings set value = '"autre-cle"' where key = 'brevo_api_key';
+reset role; set request.jwt.claims = ''; insert into settings values ('brevo_api_key', '"cle-fictive"'); update settings set value = '"autre-cle"' where key = 'brevo_api_key';
 select pg_temp.ok((select bool_and(changements::text not like '%cle-fictive%' and changements::text not like '%autre-cle%') from journal_modifs where table_name = 'settings'), 'réglage secret : jamais copié dans l''historique');
 select pg_temp.ok((select count(*) = 0 from tournees) and exists (select 1 from information_schema.columns where table_name = 'tournees' and column_name = 'org_id'), 'tables du chantier : entreprise propriétaire (org_id)');
 select 'BILAN v2_10 : tous les essais sont passés';

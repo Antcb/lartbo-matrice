@@ -20,4 +20,5 @@ eq(E.conflitsDispo([{etat: 'indisponible', du: '2027-03-10', au: '2027-03-15', n
 eq([E.traitementModif('iban'), E.traitementModif('phone'), E.traitementModif('ssn')], ['a_valider', 'appliquee', 'a_valider'], 'modifications sensibles à valider');
 eq(E.CHAMPS_MODIFIABLES.includes('payroll_id'), false, 'matricule de paie : tenu par l’équipe');
 eq([E.transitionFacture('transmise', 'validee'), E.transitionFacture('refusee', 'reglee'), E.transitionFacture('validee', 'reglee')], [true, false, true], 'facture de prestataire');
+eq(E.droitsCompte({postes: ['poste_inconnu']}).feuilles && !E.droitsCompte({postes: ['poste_inconnu']}).factures, true, 'poste inconnu : défaut prudent, comme la base');
 console.log(`espace-regles : ${n}/${n} essais passés`);

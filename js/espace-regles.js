@@ -20,13 +20,14 @@ export const DROITS = [['interets', 'Intérêts'], ['options', 'Options'], ['con
   ['documents', 'Documents'], ['admin', 'Informations administratives personnelles'], ['ndf', 'Notes de frais'], ['invitations', 'Invitations'], ['annonces', 'Annonces'],
   ['disponibilites', 'Disponibilités'], ['factures', 'Factures (prestataires)']];
 export const POSTES_ESPACE = [...POSTES, ['manager', 'Manager'], ['collaborateur', 'Collaborateur extérieur']];
-export const DROITS_ESPACE_DEFAUT = Object.fromEntries(POSTES_ESPACE.map(([p]) => [p, {feuilles: true, horaires: true, annonces: true, admin: true, disponibilites: true, confirmees: true,
-  ...(p === 'prestataire' ? {factures: true} : {})}]));
+const DEFAUT_POSTE = {feuilles: true, horaires: true, annonces: true, admin: true, disponibilites: true, confirmees: true};
+export const DROITS_ESPACE_DEFAUT = Object.fromEntries(POSTES_ESPACE.map(([p]) => [p, {...DEFAUT_POSTE, ...(p === 'prestataire' ? {factures: true} : {})}]));
 
 /** Droits d'un compte : union des droits de ses postes (Réglages, sinon défaut) puis ajouts / retraits individuels */
 export function droitsCompte(c, cfg = {}){
   const d = Object.fromEntries(DROITS.map(([k]) => [k, false]));
-  for (const p of c?.postes || []){ const x = cfg[p] || DROITS_ESPACE_DEFAUT[p] || {}; for (const [k] of DROITS) if (x[k]) d[k] = true; }
+  // poste inconnu de la liste : défaut prudent, comme la base (espace_droits_de, relecture)
+  for (const p of c?.postes || []){ const x = cfg[p] || DROITS_ESPACE_DEFAUT[p] || DEFAUT_POSTE; for (const [k] of DROITS) if (x[k]) d[k] = true; }
   for (const k of c?.droits?.ajouts || []) if (k in d) d[k] = true;
   for (const k of c?.droits?.retraits || []) if (k in d) d[k] = false;
   return d;

@@ -132,8 +132,10 @@
           [k, Array.isArray(l) ? l.map(v => v && typeof v === 'object' ? { ...v, ...(v.from === '@enregistrement' ? { from: now } : {}), ...(v.at === '@enregistrement' ? { at: now } : {}) } : v) : l])) }); }
       if (st.op === 'upsert') { const arr = Array.isArray(st.patch) ? st.patch : [st.patch];
         // (chantier v2) clé par adresse (utilisateur_profils) et identifiant posé par la base pour une ligne nouvelle ; .single() : la ligne
-        const out = arr.map(p => { const r = rows.find(x => (p.id && x.id === p.id) || (p.key && x.key === p.key) || (!p.id && !p.key && p.email && x.email === p.email));
-          if (r) return Object.assign(r, p); const n = { ...(p.id || p.key || p.email ? {} : { id: uid() }), ...p }; rows.push(n); return n; });
+        // (clé par adresse seulement pour utilisateur_profils, par membre pour tournee_regimes : les autres tables gardent id / key)
+        const cle = { utilisateur_profils: 'email', tournee_regimes: 'membre_id' }[table];
+        const out = arr.map(p => { const r = rows.find(x => (p.id && x.id === p.id) || (p.key && x.key === p.key) || (!p.id && !p.key && cle && p[cle] && x[cle] === p[cle]));
+          if (r) return Object.assign(r, p); const n = { ...(st.single && !p.id && !p.key && !cle ? { id: uid() } : {}), ...p }; rows.push(n); return n; });
         return { data: clone(st.single ? out[0] : out), error: null }; }
       // window.__DELETE_ERROR = { table: {code, message} } : suppression refusée par la base (ex. clé étrangère, v1.60.3)
       if (st.op === 'delete' && window.__DELETE_ERROR && window.__DELETE_ERROR[table]) return { data: null, error: window.__DELETE_ERROR[table] };
@@ -648,7 +650,7 @@
       return {
         from: table => builder(table, String(url)),
         // window.__RPC_ERROR = { nom: {code, message} } : la fonction de la base répond par cette erreur (fonction absente, refus…)
-        rpc: async (name, args) => { window.__calls.push({ rpc: name, args, url: String(url) }); const e = window.__RPC_ERROR && window.__RPC_ERROR[name];
+        rpc: async (name, args) => { window.__calls.push({ rpc: name, args, url: String(url), ...(name === 'mes_droits' ? { op: 'select' } : {}) });   /* mes_droits : lecture seule (chantier v2) */ const e = window.__RPC_ERROR && window.__RPC_ERROR[name];
           if (e) return { data: null, error: e };
           // (v1.66.5) refus d'une fonction (exception levée par sa garde) : rendu comme la base, en erreur avec son code
           const f = RPC[name]; try { return { data: f ? clone(f(args || {})) : null, error: null }; } catch (err) { if (!err?.code) throw err; return { data: null, error: { code: err.code, message: err.message } }; } },

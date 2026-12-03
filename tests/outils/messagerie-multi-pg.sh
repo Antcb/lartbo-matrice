@@ -45,6 +45,15 @@ insert into mail_rattachements (thread_id, prospect_id) values ('00000000-0000-0
 set request.jwt.claims = '{"email":"production@lartboristerie.com"}'; set role authenticated;
 select pg_temp.ok((select array_agg(subject order by subject) = '{Rattaché}' from mail_threads), 'autre membre : seulement les conversations rattachées (personnel privé, boîte anthony@ inchangée)');
 select pg_temp.ok((select count(*) = 0 from mail_comptes), 'compte d''un autre : invisible');
+-- (relecture B4) un non-titulaire ne rattache pas une conversation qu'il ne voit pas, et un rattachement ne donne que la lecture
+do $f$ begin insert into mail_rattachements (thread_id, prospect_id) values ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000a1'); raise exception 'ÉCHEC : rattachement d''une conversation privée' using errcode = 'Z9999';
+exception when insufficient_privilege then raise notice 'OK rattacher une conversation privée d''un autre : refusé'; end $f$;
+do $f$ begin insert into mail_rattachements (thread_id, prospect_id) values ('00000000-0000-0000-0000-0000000000f3', '00000000-0000-0000-0000-0000000000a1'); raise exception 'ÉCHEC : rattachement boîte anthony@' using errcode = 'Z9999';
+exception when insufficient_privilege then raise notice 'OK rattacher une conversation de la boîte anthony@ : refusé'; end $f$;
+delete from mail_threads where id = '00000000-0000-0000-0000-0000000000f2'; update mail_threads set subject = 'Modifié' where id = '00000000-0000-0000-0000-0000000000f2';
+delete from mail_rattachements;
+reset role; select pg_temp.ok((select subject = 'Rattaché' from mail_threads where id = '00000000-0000-0000-0000-0000000000f2') and (select count(*) = 1 from mail_rattachements), 'conversation rattachée : lecture seule (ni modifiée, ni supprimée, rattachement intact)');
+set request.jwt.claims = '{"email":"production@lartboristerie.com"}'; set role authenticated;
 reset role; update mail_comptes set partage_avec = '{production@lartboristerie.com}';
 set request.jwt.claims = '{"email":"production@lartboristerie.com"}'; set role authenticated;
 select pg_temp.ok((select count(*) = 2 from mail_threads), 'boîte partagée : toutes ses conversations');

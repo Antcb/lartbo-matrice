@@ -8,7 +8,7 @@
 //   { action: 'envoyer', compte_id, identite, to, cc, subject, html, in_reply_to, references } → SMTP, copie dans « Envoyés ».
 // ⚠ Non déployée, non essayée avec un vrai serveur (A26) : les ports 993 / 465 doivent être joignables depuis les fonctions Supabase.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { construireMessage, dossiers, fetchs, pointsSmtp, q } from './regles.ts';
+import { adresseSmtp, construireMessage, dossiers, fetchs, pointsSmtp, q } from './regles.ts';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const admin = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
       const ident = (compte.identites || []).find((i: any) => i.adresse === b.identite) || { adresse: compte.adresse, nom: compte.nom };
       const mid = `<${crypto.randomUUID()}@matrice.${String(compte.adresse).split('@')[1]}>`;
       const data = construireMessage({ from: { nom: ident.nom, adresse: ident.adresse }, to: b.to || [], cc: b.cc || [], subject: String(b.subject || ''), html: String(b.html || ''), in_reply_to: b.in_reply_to, references: b.references, message_id: mid });
-      await smtp(compte.smtp?.hote, Number(compte.smtp?.port || 465), compte.smtp?.utilisateur || user, String(pass), ident.adresse, [...(b.to || []), ...(b.cc || []), ...(b.bcc || [])], data);
+      await smtp(compte.smtp?.hote, Number(compte.smtp?.port || 465), compte.smtp?.utilisateur || user, String(pass), adresseSmtp(ident.adresse), [...(b.to || []), ...(b.cc || []), ...(b.bcc || [])].map(adresseSmtp), data);
       imap = new Imap(); await imap.ouvrir(compte.imap.hote, Number(compte.imap.port || 993)); await imap.cmd(`LOGIN ${q(user)} ${q(String(pass))}`);
       const envoyes = compte.dossiers?.sent || 'Sent';   // apparition immédiate dans « Envoyés » (copie IMAP, comme Apple Mail)
       await imap.append(envoyes, data);

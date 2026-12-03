@@ -85,6 +85,15 @@ do $f$ begin update tournee_liens set revoque_le = null; raise exception 'ÉCHEC
 exception when sqlstate 'P0001' then raise notice 'OK lien révoqué définitivement'; end $f$;
 reset role; set role anon;
 select pg_temp.ok((select public.route_get(token) ->> 'etat' = 'revoque' from tk), 'lien révoqué : plus aucune consultation');
+-- (relecture B8) lien d'une personne présente : jamais supprimé directement ; personne retirée de la tournée : retrait possible, lien disparu
+reset role; set request.jwt.claims = '{"email":"anthony@lartboristerie.com"}'; set role authenticated;
+do $f$ begin delete from tournee_liens; raise exception 'ÉCHEC : lien supprimé' using errcode = 'Z9999';
+exception when sqlstate 'P0001' then raise notice 'OK lien d''une personne présente : se révoque, ne se supprime pas'; end $f$;
+delete from tournee_membres where id = '00000000-0000-0000-0000-0000000000a1';
+select pg_temp.ok((select count(*) = 0 from tournee_membres where id = '00000000-0000-0000-0000-0000000000a1') and (select count(*) = 0 from tournee_liens where membre_id = '00000000-0000-0000-0000-0000000000a1'), 'personne retirée de la tournée : retrait accepté, ses liens partent avec elle');
+select pg_temp.ok((select count(*) = 0 from tournee_liens where membre_id is null), 'aucun lien devenu « vision générale »');
+reset role; set role anon;
+select pg_temp.ok((select public.route_get(token) ->> 'etat' = 'inconnu' from tk), 'lien de la personne retirée : plus aucune consultation');
 reset role;
 select 'BILAN v2_08 : tous les essais sont passés';
 SQL

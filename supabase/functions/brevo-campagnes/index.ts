@@ -10,6 +10,13 @@
 // ⚠ Non déployée (chantier v2). « liste_depuis_selection » ajoute des contacts à une liste Brevo : interdit tant qu'Anthony n'a pas levé
 // la règle « un contact déjà présent dans Brevo n'est jamais modifié, ni ses listes » (A27) — refus explicite sans le réglage brevo_listes_campagnes.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+// (relecture) droits du profil (v2_10) appliqués aussi par la fonction serveur, avec la même fonction que la base (droit) ; compte sans
+// profil : tous les droits ; base pas encore migrée (fonction absente) : comportement d'avant ; toute autre erreur : refus
+const peut = async (c: any, fn: 'droit' | 'droit_transversal', args: Record<string, string>) => {
+  const { data, error } = await c.rpc(fn, args);
+  if (error) return /PGRST202|42883|Could not find the function/.test(`${error.code} ${error.message}`);
+  return data !== false;
+};
 
 const URL_ = Deno.env.get('SUPABASE_URL')!, API = 'https://api.brevo.com/v3';
 const admin = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -33,6 +40,9 @@ Deno.serve(async (req) => {
     const champs = (p: any) => ({ name: p.nom, subject: p.objet, sender: p.expediteur, replyTo: p.reponse || undefined, previewText: p.apercu || undefined,
       recipients: { listIds: p.listes || [], exclusionListIds: p.exclusions || [], segmentIds: p.segments?.length ? p.segments : undefined },
       ...(p.modele_id ? { templateId: id(p.modele_id) } : { htmlContent: String(p.html || '') }), mirrorActive: p.miroir !== false, tag: 'MATRICE' });
+    const actionCamp: Record<string, string> = { creer: 'creation', dupliquer: 'creation', modifier: 'modification', annuler: 'modification', test: 'modification',
+      programmer: 'modification', envoyer: 'modification', liste_depuis_selection: 'modification' };
+    if (!(await peut(moi, 'droit', { p_module: 'communication', p_action: actionCamp[b.action] || 'consultation' }))) return json({ ok: false, error: 'Droit insuffisant (profil : communication)' }, 403);
     switch (b.action) {
       case 'campagnes': return json({ ok: true, ...(await appel(`/emailCampaigns?limit=50&offset=${Number(b.offset) || 0}&sort=desc&statistics=globalStats`)) });
       case 'campagne': return json({ ok: true, campagne: await appel(`/emailCampaigns/${id(b.id)}?statistics=linksStats`) });
@@ -48,9 +58,13 @@ Deno.serve(async (req) => {
         await appel(`/emailCampaigns/${id(b.id)}`, { method: 'PUT', body: JSON.stringify(champs(b)) }); return json({ ok: true }); }
       case 'dupliquer': { const c = await appel(`/emailCampaigns/${id(b.id)}`);
         return json({ ok: true, ...(await appel('/emailCampaigns', { method: 'POST', body: JSON.stringify({ name: 'Copie de ' + c.name, subject: c.subject, sender: { email: c.sender?.email, name: c.sender?.name }, replyTo: c.replyTo, htmlContent: c.htmlContent, recipients: { listIds: c.recipients?.lists || [] }, tag: 'MATRICE' }) })) }); }
-      case 'test': { const a = (b.adresses || []).map((x: string) => String(x).toLowerCase()); if (essai.length && a.some((x: string) => !essai.includes(x))) return json({ ok: false, error: 'Mode essai : test vers les adresses d’essai seulement' });
+      case 'test': { const a = (Array.isArray(b.adresses) ? b.adresses : []).map((x: string) => String(x).trim().toLowerCase()).filter(Boolean);
+        // (relecture) liste vide : Brevo enverrait le test à TOUTE la liste de test du compte — refusé ; 10 adresses au plus, toutes valides
+        if (!a.length || a.length > 10 || a.some((x: string) => !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(x))) return json({ ok: false, error: 'Indique 1 à 10 adresses de test valides' });
+        if (essai.length && a.some((x: string) => !essai.includes(x))) return json({ ok: false, error: 'Mode essai : test vers les adresses d’essai seulement' });
         await appel(`/emailCampaigns/${id(b.id)}/sendTest`, { method: 'POST', body: JSON.stringify({ emailTo: a }) }); return json({ ok: true }); }
       case 'programmer': if (essai.length) return json({ ok: false, error: 'Mode essai : aucune programmation réelle' });
+        if (b.confirmation !== 'ENVOYER') return json({ ok: false, error: 'Confirmation d’envoi manquante' });   // envoi réel différé : même confirmation
         if (!b.quand || Date.parse(b.quand) < Date.now() + 5 * 60e3) return json({ ok: false, error: 'Date d’envoi à au moins 5 minutes d’ici' });
         await appel(`/emailCampaigns/${id(b.id)}`, { method: 'PUT', body: JSON.stringify({ scheduledAt: new Date(b.quand).toISOString() }) }); return json({ ok: true });
       case 'annuler': await appel(`/emailCampaigns/${id(b.id)}/status`, { method: 'PUT', body: JSON.stringify({ status: 'suspended' }) }); return json({ ok: true });

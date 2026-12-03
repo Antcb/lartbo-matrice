@@ -15,4 +15,9 @@ eq([R.vueVisible(R.droitsEffectifs(P('technicien')), 'tournees'), R.vueVisible(R
 eq(R.peut(R.droitsEffectifs(P('consultation')), 'contacts', 'modification'), false, 'consultation seule');
 eq(R.changements({fee_ht: 3000, venue: 'Salle', updated_at: 1}, {fee_ht: 3200, venue: 'Salle', updated_at: 2}), [{champ: 'fee_ht', avant: 3000, apres: 3200}], 'historique : champs modifiés seulement');
 eq(R.changements({iban: 'FR76'}, {iban: 'FR77'}), [{champ: 'iban', avant: '•••', apres: '•••'}], 'valeur secrète masquée');
+// (relecture B9) fonctions serveur qui agissent avec la clé de service : droits du profil vérifiés (même fonction SQL droit)
+for (const [f, mod] of [['pennylane', 'finances'], ['brevo-campagnes', 'communication'], ['agenda-ecrire', 'projets'], ['espace-inviter', 'espaces'], ['lire-piece', 'production']]){
+  const src = readFileSync(new URL(`../../supabase/functions/${f}/index.ts`, import.meta.url), 'utf8');
+  eq([/const peut = async/.test(src), src.includes(`p_module: '${mod}'`)], [true, true], `${f} : droit « ${mod} » vérifié par la fonction serveur`);
+}
 console.log(`droits-regles : ${n}/${n} essais passés`);

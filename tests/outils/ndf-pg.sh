@@ -54,5 +54,15 @@ update ndf_notes set statut = 'remboursee', remboursements = '[{"date":"2026-03-
 select pg_temp.ok((select jsonb_array_length(historique) = 4 from ndf_notes), 'remboursée : historique complet (brouillon, soumise, validée, remboursée)');
 do $f$ begin delete from ndf_depenses; raise exception 'ÉCHEC : dépense supprimée' using errcode = 'Z9999';
 exception when sqlstate 'P0001' then raise notice 'OK dépense d''une note transmise : jamais supprimée'; end $f$;
+-- (relecture B7) note transmise : jamais supprimée (ni par un non-valideur, ni par un valideur) ; brouillon : supprimable
+reset role; set request.jwt.claims = '{"email":"equipe@exemple.invalid"}'; set role authenticated;
+do $f$ begin delete from ndf_notes; raise exception 'ÉCHEC : note remboursée supprimée' using errcode = 'Z9999';
+exception when sqlstate 'P0001' then raise notice 'OK note transmise : jamais supprimée (non-valideur)'; end $f$;
+reset role; set request.jwt.claims = '{"email":"anthony@lartboristerie.com"}'; set role authenticated;
+do $f$ begin delete from ndf_notes; raise exception 'ÉCHEC : note remboursée supprimée' using errcode = 'Z9999';
+exception when sqlstate 'P0001' then raise notice 'OK note transmise : jamais supprimée (valideur)'; end $f$;
+insert into ndf_notes (personne_email, libelle) values ('anthony@lartboristerie.com', 'Brouillon à jeter');
+delete from ndf_notes where statut = 'brouillon';
+select pg_temp.ok((select count(*) = 1 from ndf_notes), 'brouillon supprimable, note remboursée gardée');
 select 'BILAN v2_07 : tous les essais sont passés';
 SQL

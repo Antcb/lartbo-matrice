@@ -2,6 +2,13 @@
 // avec Gemini (clé Google AI Studio enregistrée dans Réglages › IA), et renvoie ses informations en JSON.
 // Appelée depuis l'app (utilisateur connecté) : POST { path, show_id?, project_id? }
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+// (relecture) droits du profil (v2_10) appliqués aussi par la fonction serveur, avec la même fonction que la base (droit) ; compte sans
+// profil : tous les droits ; base pas encore migrée (fonction absente) : comportement d'avant ; toute autre erreur : refus
+const peut = async (c: any, fn: 'droit' | 'droit_transversal', args: Record<string, string>) => {
+  const { data, error } = await c.rpc(fn, args);
+  if (error) return /PGRST202|42883|Could not find the function/.test(`${error.code} ${error.message}`);
+  return data !== false;
+};
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const admin = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -87,6 +94,8 @@ Deno.serve(async (req) => {
     // droits de l'équipe vérifiés en lisant avec le compte de l'utilisateur
     const { data: ok } = await user.rpc('is_team');
     if (!ok) return json({ error: 'Accès refusé' }, 403);
+    if (!(await peut(user, 'droit', { p_module: 'production', p_action: 'modification' })) || !(await peut(user, 'droit_transversal', { p_cle: 'financier' })))
+      return json({ error: 'Droit insuffisant (profil : production, accès financier)' }, 403);
     const { data: gkey } = await admin.rpc('import_secret', { k: 'gemini_key' });
     if (!gkey) return json({ error: "Aucune clé d'IA : Réglages › IA" }, 503);
     if (region() && !/^eu-/.test(region())) return json({ error: `Pièce non envoyée : la fonction ne tourne pas en Europe (${region()}).` }, 503);

@@ -12,7 +12,8 @@ import { LIEU_CONFIGS } from './constants.js';
 import { openModal } from './ui/modal.js';
 import { askText, confirmAsk } from './ui/dialog.js';
 import { tabsBar, curTab } from './ui/bits.js';
-import { esc, fmtDate, pct, safeHtml, toast } from './utils.js';
+import { TZ, esc, fmtDate, pct, safeHtml, toast } from './utils.js';
+import { instant } from './tournees-regles.js';
 import { render } from './app.js';
 import { frameDoc } from './views/mails.js';
 
@@ -124,9 +125,11 @@ export const CAMP_ACTIONS = {
     try { await brevo('test', {id: t.dataset.id, adresses: a.split(/[,\s]+/).filter(Boolean)}); toast('Test envoyé par Brevo'); } catch (e) { toast(e.message, true); } },
   campProgrammer: async t => { await openModal({title: 'Programmer l’envoi', fields: [{k: 'jour', label: 'Jour', type: 'date'}, {k: 'heure', label: 'Heure (HH:MM, heure de Paris)'}],
     onSave: async v => { if (!v.jour || !/^\d{1,2}:\d{2}$/.test(v.heure || '')) return toast('Jour et heure', true), false;
-      const quand = new Date(`${v.jour}T${v.heure.padStart(5, '0')}:00`).toISOString();
-      if (!(await confirmAsk('Programmer ?', `Brevo enverra la campagne le ${fmtDate(v.jour)} à ${v.heure}.`, 'Programmer'))) return false;
-      try { await brevo('programmer', {id: t.dataset.id, quand}); C.campagnes = null; render(); return true; } catch (e) { toast(e.message, true); return false; } }}); },
+      const [hh, mm] = v.heure.split(':').map(Number), ms = instant(v.jour, hh * 60 + mm, TZ);   // heure de Paris, quel que soit le fuseau de l'appareil
+      if (ms == null || hh > 23 || mm > 59) return toast('Heure invalide', true), false;
+      const mot = await askText({title: 'Programmer l’envoi', text: `Brevo enverra la campagne à ses listes le ${fmtDate(v.jour)} à ${v.heure} (heure de Paris). Pour confirmer, écris ENVOYER.`, label: 'Confirmation', check: x => x === 'ENVOYER' ? '' : 'Écris ENVOYER'});
+      if (mot !== 'ENVOYER') return false;
+      try { await brevo('programmer', {id: t.dataset.id, quand: new Date(ms).toISOString(), confirmation: 'ENVOYER'}); C.campagnes = null; render(); return true; } catch (e) { toast(e.message, true); return false; } }}); },
   campAnnuler: async t => { if (!(await confirmAsk('Annuler la programmation ?', 'La campagne repasse en suspens dans Brevo.', 'Annuler la programmation'))) return;
     try { await brevo('annuler', {id: t.dataset.id}); C.campagnes = null; render(); } catch (e) { toast(e.message, true); } },
   campDupliquer: async t => { try { await brevo('dupliquer', {id: t.dataset.id}); toast('Copie créée (brouillon)'); C.campagnes = null; render(); } catch (e) { toast(e.message, true); } },

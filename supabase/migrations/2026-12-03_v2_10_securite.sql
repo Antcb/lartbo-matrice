@@ -33,9 +33,12 @@ revoke all on public.organisations from anon;
 -- ───────── §16 : double authentification ─────────
 -- réglage securite_2fa = {"obligatoire": true} (tous) ou {"comptes": ["adresse", …]} ; session aal2 = code vérifié (Supabase Auth, TOTP)
 create or replace function public.aal_suffisant() returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  -- valeur mal formée (contrôlée à l'écriture, voir settings_securite_guard) : ignorée plutôt que de bloquer toute l'équipe
   select coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2' or not exists (
-    select 1 from public.settings where key = 'securite_2fa' and (coalesce((value ->> 'obligatoire')::boolean, false)
-      or lower(coalesce(auth.jwt() ->> 'email', '')) in (select lower(jsonb_array_elements_text(coalesce(value -> 'comptes', '[]'::jsonb))))))
+    select 1 from public.settings where key = 'securite_2fa' and jsonb_typeof(value) = 'object' and (
+      (jsonb_typeof(value -> 'obligatoire') = 'boolean' and (value ->> 'obligatoire')::boolean)
+      or (jsonb_typeof(value -> 'comptes') = 'array' and lower(coalesce(auth.jwt() ->> 'email', '')) in
+          (select lower(x) from jsonb_array_elements(value -> 'comptes') e(v), lateral (select case when jsonb_typeof(e.v) = 'string' then e.v #>> '{}' end x) y where x is not null))))
 $$;
 create or replace function public.is_team() returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from app_users where email = lower(auth.jwt() ->> 'email')) and public.aal_suffisant();
@@ -113,9 +116,78 @@ end $$;
 revoke all on function public.utilisateur_profils_guard() from public, anon, authenticated;
 drop trigger if exists utilisateur_profils_guard on public.utilisateur_profils;
 create trigger utilisateur_profils_guard before insert or update on public.utilisateur_profils for each row execute function public.utilisateur_profils_guard();
+-- (relecture) même verrou quelle que soit la voie : retraits individuels, modification ou suppression du profil lui-même, droits vidés.
+-- Avant chaque instruction sur profils / utilisateur_profils : le compte est-il administrateur ? Après : il doit l'être resté.
+create or replace function public.admin_avant() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin perform set_config('matrice.etait_admin', case when public.est_admin() then '1' else '0' end, true); return null; end $$;
+create or replace function public.admin_apres() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if current_setting('matrice.etait_admin', true) = '1' and not public.est_admin() then
+    raise exception 'Tu ne peux pas retirer tes propres droits d''administration' using errcode = 'P0001'; end if;
+  return null;
+end $$;
+revoke all on function public.admin_avant(), public.admin_apres() from public, anon, authenticated;
+do $$ declare t text; begin
+  foreach t in array array['profils', 'utilisateur_profils'] loop
+    execute format('drop trigger if exists admin_avant on public.%I', t); execute format('drop trigger if exists admin_apres on public.%I', t);
+    execute format('create trigger admin_avant before insert or update or delete on public.%I for each statement execute function public.admin_avant()', t);
+    execute format('create trigger admin_apres after insert or update or delete on public.%I for each statement execute function public.admin_apres()', t);
+  end loop;
+end $$;
+
+-- (relecture) Réglages : le droit « Réglages › modifier » est exigé par la base ; les réglages qui donnent des droits ou lèvent un verrou
+-- (double authentification, gestionnaires, valideurs, droits des espaces, listes et mode essai Brevo) sont réservés aux administrateurs.
+create or replace function public.reglage_sensible(p_key text) returns boolean language sql immutable as $$
+  select p_key in ('securite_2fa', 'tm_gestionnaires', 'tm_postes', 'ndf_valideurs', 'espace_droits', 'brevo_listes_campagnes', 'brevo_essai_emails', 'agenda_option_artiste')
+$$;
+do $$ declare o text; c text := '(select public.droit(''reglages'', ''modification'')) and (not public.reglage_sensible(key) or (select public.est_admin()))'; begin
+  foreach o in array array['insert', 'update', 'delete'] loop
+    execute format('drop policy if exists droits_%s on public.settings', o);
+    execute format('create policy droits_%s on public.settings as restrictive for %s to authenticated %s', o, o,
+      case o when 'insert' then 'with check (' || c || ')' when 'update' then 'using (' || c || ') with check (' || c || ')' else 'using (' || c || ')' end);
+  end loop;
+end $$;
+-- securite_2fa : forme contrôlée ; une obligation qui viserait le compte qui l'enregistre exige une session vérifiée par code (aal2)
+create or replace function public.settings_securite_guard() returns trigger language plpgsql set search_path = public, pg_temp as $$
+begin
+  if new.key <> 'securite_2fa' then return new; end if;
+  if jsonb_typeof(new.value) <> 'object' or (new.value ? 'obligatoire' and jsonb_typeof(new.value -> 'obligatoire') <> 'boolean')
+     or (new.value ? 'comptes' and (jsonb_typeof(new.value -> 'comptes') <> 'array'
+         or exists (select 1 from jsonb_array_elements(new.value -> 'comptes') e(v) where jsonb_typeof(e.v) <> 'string'))) then
+    raise exception 'Réglage securite_2fa mal formé : {"obligatoire": vrai/faux, "comptes": ["adresse", …]}' using errcode = '22023'; end if;
+  if auth.jwt() ->> 'email' is not null and coalesce(auth.jwt() ->> 'aal', 'aal1') <> 'aal2' and (coalesce((new.value ->> 'obligatoire')::boolean, false)
+     or lower(coalesce(auth.jwt() ->> 'email', '')) in (select lower(e.v #>> '{}') from jsonb_array_elements(coalesce(new.value -> 'comptes', '[]')) e(v))) then
+    raise exception 'Active d''abord ton code de connexion et connecte-toi avec lui : sinon cette obligation te couperait l''accès' using errcode = 'P0001'; end if;
+  return new;
+end $$;
+revoke all on function public.settings_securite_guard() from public, anon, authenticated;
+drop trigger if exists settings_securite_guard on public.settings;
+create trigger settings_securite_guard before insert or update on public.settings for each row execute function public.settings_securite_guard();
+
+-- (relecture) projets autorisés : appliqués aussi aux tables reliées par une date, un paiement, un suivi, une tournée ou une note.
+-- Règle : un élément rattaché à un projet non autorisé est refusé ; un élément rattaché à AUCUN projet (tâche générale, suivi sans
+-- artiste, modèle commun) reste visible (élément commun, à confirmer : A30). Fonctions plpgsql : rien n'est vérifié à la création.
+create or replace function public.projets_ok(p_projet uuid, p_projets uuid[] default null) returns boolean language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare m uuid[] := public.mes_projets(); l uuid[] := array_remove(coalesce(p_projets, '{}') || p_projet, null);
+begin return m is null or cardinality(l) = 0 or l && m; end $$;
+create or replace function public.show_ok(p_show uuid) returns boolean language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin return p_show is null or public.mes_projets() is null or exists (select 1 from public.shows s where s.id = p_show and public.projets_ok(s.project_id)); end $$;
+create or replace function public.paiement_ok(p_paiement uuid) returns boolean language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin return p_paiement is null or public.mes_projets() is null or exists (select 1 from public.show_payments p where p.id = p_paiement and public.show_ok(p.show_id)); end $$;
+create or replace function public.suivi_ok(p_suivi uuid) returns boolean language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin return p_suivi is null or public.mes_projets() is null or exists (select 1 from public.prospects p where p.id = p_suivi and public.projets_ok(p.project_id, p.project_ids)); end $$;
+create or replace function public.tournee_ok(p_tournee uuid) returns boolean language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin return p_tournee is null or public.mes_projets() is null or exists (select 1 from public.tournees t where t.id = p_tournee and public.projets_ok(t.project_id)); end $$;
+create or replace function public.note_ok(p_note uuid) returns boolean language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin return p_note is null or public.mes_projets() is null or exists (select 1 from public.ndf_notes n where n.id = p_note and public.projets_ok(n.project_id)); end $$;
+do $$ declare f text; begin
+  foreach f in array array['projets_ok(uuid, uuid[])', 'show_ok(uuid)', 'paiement_ok(uuid)', 'suivi_ok(uuid)', 'tournee_ok(uuid)', 'note_ok(uuid)'] loop
+    execute format('revoke all on function public.%s from public, anon', f); execute format('grant execute on function public.%s to authenticated', f);
+  end loop;
+end $$;
 
 -- règles RESTRICTIVES : s'ajoutent aux règles existantes (team_all…) et ne peuvent que restreindre ; table absente : ignorée
-do $$ declare r record; ops text[] := array['select', 'insert', 'update', 'delete']; acts text[] := array['consultation', 'creation', 'modification', 'suppression']; i int; cond text; projet boolean;
+do $$ declare r record; ops text[] := array['select', 'insert', 'update', 'delete']; acts text[] := array['consultation', 'creation', 'modification', 'suppression']; i int; cond text; portee text;
 begin
   for r in select * from (values
     ('shows', 'booking', null), ('prospects', 'booking', null), ('prospect_logs', 'booking', null), ('prospect_files', 'booking', null),
@@ -128,11 +200,19 @@ begin
     ('guest_demandes', 'tournees', null), ('ndf_notes', 'frais', 'financier'), ('ndf_depenses', 'frais', 'financier'), ('ndf_avances', 'frais', 'financier'),
     ('espace_comptes', 'espaces', null), ('espace_modifs', 'espaces', 'administratif'), ('prestataire_factures', 'espaces', 'financier')) v(t, module, transversal) loop
     if to_regclass('public.' || r.t) is null then continue; end if;
-    projet := exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = r.t and column_name = 'project_id');
+    -- portée projet de la table : TOUS ses liens (projet, date, paiement, suivi, tournée, note) doivent être autorisés
+    select string_agg(x, ' and ') into portee from (
+      select 'public.projets_ok(id)' x where r.t = 'projects'
+      union all select 'public.projets_ok(project_id' || case when exists (select 1 from information_schema.columns c2 where c2.table_schema = 'public' and c2.table_name = r.t and c2.column_name = 'project_ids') then ', project_ids' else '' end || ')'
+        from information_schema.columns c where c.table_schema = 'public' and c.table_name = r.t and c.column_name = 'project_id'
+      union all select case c.column_name when 'show_id' then 'public.show_ok(show_id)' when 'payment_id' then 'public.paiement_ok(payment_id)'
+          when 'prospect_id' then 'public.suivi_ok(prospect_id)' when 'tournee_id' then 'public.tournee_ok(tournee_id)' when 'note_id' then 'public.note_ok(note_id)' end
+        from information_schema.columns c where c.table_schema = 'public' and c.table_name = r.t and c.column_name in ('show_id', 'payment_id', 'prospect_id', 'tournee_id', 'note_id')
+          and not (r.t = 'shows' and c.column_name = 'prospect_id')) y;
     for i in 1..4 loop
       cond := format('(select public.droit(%L, %L))', r.module, acts[i])
         || case when r.transversal is not null then format(' and (select public.droit_transversal(%L))', r.transversal) else '' end
-        || case when projet then ' and ((select public.mes_projets()) is null or project_id is null or project_id = any(coalesce((select public.mes_projets()), ''{}''::uuid[])))' else '' end;
+        || case when portee is not null then ' and ((select public.mes_projets()) is null or ' || portee || ')' else '' end;
       execute format('drop policy if exists droits_%s on public.%I', ops[i], r.t);
       execute format('create policy droits_%s on public.%I as restrictive for %s to authenticated %s', ops[i], r.t, ops[i],
         case when ops[i] = 'insert' then 'with check (' || cond || ')' when ops[i] = 'update' then 'using (' || cond || ') with check (' || cond || ')' else 'using (' || cond || ')' end);

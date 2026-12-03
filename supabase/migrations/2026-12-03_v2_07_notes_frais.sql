@@ -64,6 +64,12 @@ create unique index if not exists budget_lines_ndf_show on public.budget_lines (
 create or replace function public.ndf_notes_guard() returns trigger language plpgsql set search_path = public, pg_temp as $$
 declare me text := coalesce(auth.jwt() ->> 'email', ''); ok boolean;
 begin
+  -- (relecture) une note transmise (soumise, validée, refusée, remboursée) ne se supprime plus, par personne : seule une note en
+  -- brouillon ou à corriger peut l'être (même règle que ses dépenses)
+  if tg_op = 'DELETE' then
+    if old.statut not in ('brouillon', 'a_corriger') then raise exception 'Note de frais transmise : elle ne se supprime plus' using errcode = 'P0001'; end if;
+    return old;
+  end if;
   if tg_op = 'INSERT' then
     if new.statut <> 'brouillon' then raise exception 'Une note commence en brouillon' using errcode = 'P0001'; end if;
     new.historique := jsonb_build_array(jsonb_build_object('at', now(), 'par', me, 'statut', 'brouillon')); new.created_by := me; return new;
@@ -87,7 +93,7 @@ begin
 end $$;
 revoke all on function public.ndf_notes_guard() from public, anon, authenticated;
 drop trigger if exists ndf_notes_guard on public.ndf_notes;
-create trigger ndf_notes_guard before insert or update on public.ndf_notes for each row execute function public.ndf_notes_guard();
+create trigger ndf_notes_guard before insert or update or delete on public.ndf_notes for each row execute function public.ndf_notes_guard();
 
 create or replace function public.ndf_depenses_guard() returns trigger language plpgsql set search_path = public, pg_temp as $$
 declare st text;

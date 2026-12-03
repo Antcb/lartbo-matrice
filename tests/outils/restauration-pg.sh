@@ -26,4 +26,6 @@ J
 python3 tools/restaurer_sauvegarde.py "$DIR" sudo -u postgres psql -d "$DB"
 test "$(sudo -u postgres psql -X -t -A -d "$DB" -c "select production->>'invitations' from shows where venue = 'Salle Exemple'")" = "4" && echo "OK contenu restauré à l'identique (JSON compris)"
 if python3 tools/restaurer_sauvegarde.py "$DIR" psql "postgresql://x@db.ypvvjoqhzddzbmerypdc.supabase.co/postgres" 2>/dev/null; then echo "ÉCHEC : production acceptée"; exit 1; else echo "OK adresse de production refusée"; fi
+if PGHOST=db.ypvvjoqhzddzbmerypdc.supabase.co python3 tools/restaurer_sauvegarde.py "$DIR" psql 2>/dev/null; then echo "ÉCHEC : production désignée par PGHOST acceptée"; exit 1; else echo "OK production désignée par l'environnement refusée"; fi
+if PGHOST=db.autre-projet.supabase.co python3 tools/restaurer_sauvegarde.py "$DIR" psql 2>/dev/null; then echo "ÉCHEC : base hébergée acceptée sans accord"; exit 1; else echo "OK base hébergée refusée sans accord explicite"; fi
 echo "BILAN restauration : tous les essais sont passés"

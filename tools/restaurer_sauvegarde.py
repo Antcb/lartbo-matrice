@@ -8,12 +8,17 @@ Usage : python3 tools/restaurer_sauvegarde.py <dossier donnees/> <commande psql�
 Effet : chaque fichier <table>.json est inséré dans la table du même nom (déclencheurs et contrôles de clés étrangères suspendus
 pendant le chargement, rétablis ensuite), puis le nombre de lignes de chaque table est comparé au fichier.
 """
-import json, pathlib, subprocess, sys
+import json, os, pathlib, subprocess, sys
 
 PROD = "ypvvjoqhzddzbmerypdc"
 if len(sys.argv) < 3: sys.exit(__doc__)
 dossier, psql = pathlib.Path(sys.argv[1]), sys.argv[2:]
-if any(PROD in a for a in psql): sys.exit("Refusé : restauration sur la production interdite (base isolée seulement).")
+# (relecture) la base peut aussi être désignée par l'environnement (PGHOST, PGSERVICE, DATABASE_URL…) : tout est examiné
+cibles = psql + [v for k, v in os.environ.items() if k.startswith("PG") or k.endswith("_URL") or k == "DATABASE_URL"]
+if any(PROD in a for a in cibles): sys.exit("Refusé : restauration sur la production interdite (base isolée seulement).")
+# base hébergée chez Supabase (production ou autre) : refusée sauf accord écrit pour une base de TEST (variable explicite)
+if any("supabase.co" in a or "supabase.com" in a for a in cibles) and os.environ.get("RESTAURATION_BASE_HEBERGEE_DE_TEST") != "oui":
+    sys.exit("Refusé : base hébergée. Restauration prévue sur une base locale isolée ; pour un projet Supabase de TEST, poser RESTAURATION_BASE_HEBERGEE_DE_TEST=oui.")
 fichiers = sorted(dossier.glob("*.json"))
 if not fichiers: sys.exit(f"Aucun fichier .json dans {dossier}")
 sql = ["begin;", "set session_replication_role = replica;"]   # déclencheurs (journal, gardes) et clés étrangères suspendus

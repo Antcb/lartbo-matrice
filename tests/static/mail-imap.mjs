@@ -14,4 +14,9 @@ const msg = R.construireMessage({from: {nom: 'Anthony', adresse: 'anthony@lartbo
 eq([/In-Reply-To: <m2@ovh>/.test(msg), /References: <m1@x> <m2@ovh>/.test(msg), /Subject: =\?UTF-8\?B\?/.test(msg)], [true, true, true], 'réponse depuis une autre adresse : fil conservé, objet encodé');
 assert.throws(() => R.construireMessage({from: {adresse: 'a@b.invalid'}, to: ['x@y.invalid\r\nBcc: z@w.invalid'], subject: 's', html: '', message_id: '<m>'})); n++;
 eq(R.pointsSmtp('a\r\n.b'), 'a\r\n..b', 'points SMTP');
+// (relecture B5) copie cachée : aucune commande SMTP ajoutée ; adresse simple acceptée
+assert.throws(() => R.adresseSmtp('x@y.invalid>\r\nRCPT TO:<z@w.invalid')); n++;
+assert.throws(() => R.adresseSmtp('x@y.invalid> NOTIFY=SUCCESS')); n++;
+assert.throws(() => R.adresseSmtp('')); n++;
+eq(R.adresseSmtp(' prog@festival.invalid '), 'prog@festival.invalid', 'adresse SMTP simple');
 console.log(`mail-imap : ${n}/${n} essais passés`);

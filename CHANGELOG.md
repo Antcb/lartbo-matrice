@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.95.1 — 03/12/2026
+- chantier v2 — corrections de la relecture : droits (administrateur, réglages, projets reliés, fonctions serveur), messagerie (rattachements en lecture seule, adresses SMTP contrôlées), Brevo (test et programmation), notes de frais, tournées, cache hors connexion
+
+
 ## 1.95.0 — 03/12/2026
 - chantier v2 — notifications des nouveaux modules (R82) : tournées et feuilles de route, disponibilités, invitations, notes de frais, validations et documents, échéances ATA ; mêmes préférences, canaux et fréquences
 

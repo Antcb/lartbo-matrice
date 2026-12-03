@@ -49,17 +49,23 @@ create or replace function public.mail_rattache_visible(p_thread uuid) returns b
       and case when r.prospect_id is not null or r.show_id is not null then public.droit('booking', 'consultation') and public.projet_autorise(coalesce(s.project_id, null))
                when r.structure_id is not null then public.droit('contacts', 'consultation') else public.droit('projets', 'consultation') and public.projet_autorise(r.project_id) end)
 $$;
-revoke all on function public.mail_compte_acces(text), public.mail_rattache_visible(uuid) from public, anon;
-grant execute on function public.mail_compte_acces(text), public.mail_rattache_visible(uuid) to authenticated;
-drop policy if exists mail_comptes_acces on public.mail_threads;
-create policy mail_comptes_acces on public.mail_threads for all to authenticated using (public.mail_compte_acces(mailbox) or public.mail_rattache_visible(id))
-  with check (public.mail_compte_acces(mailbox));
+-- (relecture) titulaire d'une conversation : boîte anthony@ (règle v1.60.4 inchangée) ou compte ajouté dont on est titulaire / partagé.
+-- Seul le titulaire rattache une conversation ; un rattachement donne la LECTURE, jamais la modification ni la suppression.
+create or replace function public.mail_thread_titulaire(p_thread uuid) returns boolean language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin return exists (select 1 from public.mail_threads t where t.id = p_thread and (public.is_mailbox_owner(t.mailbox) or public.mail_compte_acces(t.mailbox))); end $$;
+revoke all on function public.mail_compte_acces(text), public.mail_rattache_visible(uuid), public.mail_thread_titulaire(uuid) from public, anon;
+grant execute on function public.mail_compte_acces(text), public.mail_rattache_visible(uuid), public.mail_thread_titulaire(uuid) to authenticated;
+drop policy if exists mail_comptes_acces on public.mail_threads; drop policy if exists mail_rattache_lecture on public.mail_threads;
+create policy mail_comptes_acces on public.mail_threads for all to authenticated using (public.mail_compte_acces(mailbox)) with check (public.mail_compte_acces(mailbox));
+create policy mail_rattache_lecture on public.mail_threads for select to authenticated using (public.mail_rattache_visible(id));
 alter table public.mail_comptes enable row level security; alter table public.mail_rattachements enable row level security; alter table public.mail_brouillons enable row level security;
 drop policy if exists acces on public.mail_comptes; drop policy if exists ecriture on public.mail_comptes;
 create policy acces on public.mail_comptes for select to authenticated using (public.is_team() and (titulaire = lower(auth.jwt() ->> 'email') or lower(auth.jwt() ->> 'email') = any(partage_avec)));
 create policy ecriture on public.mail_comptes for all to authenticated using (public.is_team() and titulaire = lower(auth.jwt() ->> 'email')) with check (public.is_team() and titulaire = lower(auth.jwt() ->> 'email'));
-drop policy if exists team_all on public.mail_rattachements;
-create policy team_all on public.mail_rattachements for all to authenticated using (public.is_team()) with check (public.is_team());
+drop policy if exists team_all on public.mail_rattachements; drop policy if exists lecture on public.mail_rattachements; drop policy if exists titulaire on public.mail_rattachements;
+create policy lecture on public.mail_rattachements for select to authenticated using (public.is_team() and (public.mail_thread_titulaire(thread_id) or public.mail_rattache_visible(thread_id)));
+create policy titulaire on public.mail_rattachements for all to authenticated using (public.is_team() and public.mail_thread_titulaire(thread_id))
+  with check (public.is_team() and public.mail_thread_titulaire(thread_id));
 drop policy if exists proprietaire on public.mail_brouillons;
 create policy proprietaire on public.mail_brouillons for all to authenticated using (public.is_team() and proprietaire = lower(auth.jwt() ->> 'email')) with check (public.is_team() and proprietaire = lower(auth.jwt() ->> 'email'));
 revoke all on public.mail_comptes, public.mail_rattachements, public.mail_brouillons from anon;

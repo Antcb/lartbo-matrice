@@ -7,6 +7,13 @@
 // ⚠ Non déployée (chantier v2) ; APRÈS la migration v2_11 et l'installation du script d'écriture (apps-script/agenda-ecriture, A25).
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { plan } from './regles.ts';
+// (relecture) droits du profil (v2_10) appliqués aussi par la fonction serveur, avec la même fonction que la base (droit) ; compte sans
+// profil : tous les droits ; base pas encore migrée (fonction absente) : comportement d'avant ; toute autre erreur : refus
+const peut = async (c: any, fn: 'droit' | 'droit_transversal', args: Record<string, string>) => {
+  const { data, error } = await c.rpc(fn, args);
+  if (error) return /PGRST202|42883|Could not find the function/.test(`${error.code} ${error.message}`);
+  return data !== false;
+};
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const admin = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -43,8 +50,9 @@ Deno.serve(async (req) => {
     const hook = req.headers.get('x-hook-secret') || '';
     const { data: hs } = hook ? await admin.rpc('import_secret', { k: 'cal_sync_hook' }) : { data: null };
     let auto = !!hook && !!hs && same(hook, String(hs)), team = false;
-    if (!auto) { const u = createClient(URL_, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') || '' } }, auth: { persistSession: false } });
-      const { data } = await u.rpc('is_team'); team = data === true; }
+    let u2: any = null;
+    if (!auto) { u2 = createClient(URL_, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') || '' } }, auth: { persistSession: false } });
+      const { data } = await u2.rpc('is_team'); team = data === true; }
     if (!auto && !team) return json({ ok: false, error: 'Accès refusé' }, 403);
     const { data: sec } = await admin.rpc('import_secret', { k: 'agenda_ecriture_secret' });
     const { data: u } = await admin.schema('private').from('sync_urls').select('url').eq('key', 'agenda_ecriture').maybeSingle();
@@ -52,6 +60,7 @@ Deno.serve(async (req) => {
     const b = await req.json().catch(() => ({}));
     if (b?.mode === 'apercu' || b?.mode === 'appliquer') {
       if (!team) return json({ ok: false, error: 'Réservé à l’équipe' }, 403);
+      if (!(await peut(u2, 'droit', { p_module: 'projets', p_action: b.mode === 'appliquer' ? 'modification' : 'consultation' }))) return json({ ok: false, error: 'Droit insuffisant (profil : projets)' }, 403);
       const { data: cal } = await admin.from('artist_calendars').select('*').eq('project_id', String(b.project_id || '')).maybeSingle();
       if (!cal?.ecriture) return json({ ok: false, error: 'Écriture non activée pour cet agenda' });
       const out = await synchroniser(cal, b.mode === 'appliquer', u.url, String(sec));

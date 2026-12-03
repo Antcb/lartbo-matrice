@@ -180,7 +180,10 @@ function openPop(a){
 document.addEventListener('click', e => {
   if (e.target.closest?.('.rt-linkpop')) return;
   const a = e.target.closest?.(EDITABLE_A);
-  if (a && !(e.metaKey || e.ctrlKey)){ e.preventDefault(); openPop(a); return; }
+  if (a && !(e.metaKey || e.ctrlKey)){ e.preventDefault();
+    // image avec lien : l'image est sélectionnée (le clic n'y pose pas de curseur), la barre d'outils agit alors sur son lien
+    if (e.target.tagName === 'IMG'){ const r = document.createRange(); r.selectNode(e.target); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+    openPop(a); return; }
   closePop();
 });
 // clavier : curseur posé dans un lien → barre ouverte ; sorti du lien → barre fermée (sauf modification en cours)
