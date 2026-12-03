@@ -1,7 +1,7 @@
-# MATRICE — aperçu du prototype UX/UI (V15.2)
+# MATRICE — aperçu du prototype UX/UI (16)
 
 Aperçu statique, lisible sans JavaScript : captures Mac (1440 × 900) et iPhone (393 × 852) de chaque écran, puis le texte affiché.
-Données fictives. Branche `ux/refonte-uxui`, commit `0f04bd3`, généré le 03/12/2026 17:05:53.
+Données fictives. Branche `ux/refonte-uxui`, commit `babf2b7`, généré le 03/12/2026 20:20:30.
 Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code : https://github.com/Antcb/lartbo-matrice/tree/ux/refonte-uxui/prototype-ux
 
 ## Écrans
@@ -43,16 +43,53 @@ BOOKING
 Saison 2026-2027
 Options en cours
 8
-saison 2026-2027
 Dates confirmées
 4
-saison 2026-2027
 Suivis à relancer
 3
 relances ouvertes
 Cachets confirmés
 10 200€
-HT, saison 2026-2027
+HT
+01
+À traiter
+Tâches
+To Do
+2
+En retard
+2
+Aujourd’hui
+4
+À venir
+6
+Terminées · 30 j
+ces 30 derniers jours
+Relancer le contrat signé — Théâtre du Rempart
+Nadia Ferrant Trio · Production
+En retard · 3 j
+Envoyer la fiche technique à La Cale Sèche
+Frères Cobalt · Production
+En retard · 1 j
+Commande d’affiches A3 — Le Hangar Bleu
+Lune Ardente · Communication
+Aujourd’hui
+Valider la feuille de route — Le Hangar Bleu
+Lune Ardente · Production
+Aujourd’hui
+Relances prioritaires
+3
+Suivi
+Le Grand Kiosque
+Frères Cobalt · Rennes · Mail envoyé
+En retard · 4 j
+Le Café des Rives
+Orchestre de Minuit · Angers · Mail envoyé
+Jeu. 03/12
+Opéra de Limoges
+Orchestre de Minuit · Limoges · Intérêt
+Lun. 07/12
+02
+Ce qui arrive
 Prochaines dates
 8
 Booking
@@ -123,41 +160,43 @@ Frères Cobalt
 6 févr. · Lille
 Break : 240
 Manque 118
-Tâches
-To Do
-2
-En retard
-2
-Aujourd’hui
+03
+À reprendre
+Messagerie
+Mails
+8
+Non lus
 4
-À venir
-6
-Terminées · 30 j
-ces 30 derniers jours
-Relancer le contrat signé — Théâtre du Rempart
-Nadia Ferrant Trio · Production
-En retard · 3 j
-Envoyer la fiche technique à La Cale Sèche
-Frères Cobalt · Production
-En retard · 1 j
-Commande d’affiches A3 — Le Hangar Bleu
-Lune Ardente · Communication
-Aujourd’hui
-Valider la feuille de route — Le Hangar Bleu
-Lune Ardente · Production
-Aujourd’hui
-Relances prioritaires
+À répondre
 3
-Suivi
-Le Grand Kiosque
-Frères Cobalt · Rennes · Mail envoyé
-En retard · 4 j
-Le Café des Rives
-Orchestre de Minuit · Angers · Mail envoyé
-Jeu. 03/12
-Opéra de Limoges
-Orchestre de Minuit · Limoges · Intérêt
-Lun. 07/12
+À rattacher
+CR
+Camille Rouet · Le Grand Kiosque
+09:42
+Re : proposition de date en mars
+Frères Cobalt
+Non lu
+HM
+Hugo Ménard · Théâtre du Rempart
+08:15
+Fiche technique et plan de feu
+Nadia Ferrant Trio
+Non lu
+IC
+Inès Carrel · Festival des Marais
+Hier
+Dossier de candidature 2027
+Lune Ardente
+PT
+Paul Ternier · Le Hangar Bleu
+Hier
+Acompte réglé
+Lune Ardente
+LF
+Léa Fournel · La Fabrique Sonore
+mer.
+Boucle communication : visuels reçus
+Frères Cobalt
 Suivis actifs
 Suivi
 
@@ -202,41 +241,6 @@ Encaissé TTC
 8 240€
 5 factures
 , compris dans le montant à encaisser
-Messagerie
-Mails
-8
-Non lus
-4
-À répondre
-3
-À rattacher
-CR
-Camille Rouet · Le Grand Kiosque
-09:42
-Re : proposition de date en mars
-Frères Cobalt
-Non lu
-HM
-Hugo Ménard · Théâtre du Rempart
-08:15
-Fiche technique et plan de feu
-Nadia Ferrant Trio
-Non lu
-IC
-Inès Carrel · Festival des Marais
-Hier
-Dossier de candidature 2027
-Lune Ardente
-PT
-Paul Ternier · Le Hangar Bleu
-Hier
-Acompte réglé
-Lune Ardente
-LF
-Léa Fournel · La Fabrique Sonore
-mer.
-Boucle communication : visuels reçus
-Frères Cobalt
 ```
 </details>
 
