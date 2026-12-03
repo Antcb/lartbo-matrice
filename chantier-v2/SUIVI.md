@@ -28,7 +28,7 @@ Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mai
 | R07j | Rattachements des mails | À faire | | voir R38 |
 | R07k | Informations présentes sur les factures | À faire | | |
 | R07l | Correction et déverrouillage des factures | À faire | | |
-| R08 | Suivi › « Lieu du concert » : recherche élargie automatique (§8) | À faire | | |
+| R08 | Suivi › « Lieu du concert » : recherche élargie automatique (§8) | Réalisé mais non vérifié en conditions réelles | `js/ui/autocomplete.js` (source `lieuxSuivi`), `js/views/suivi.js` ; essais `tests/e2e/lieu-suivi-v2.spec.js` (4), `lieu-suivi-v177`, `lieux-v1602` | Safari / iPhone réels non essayés ; géocodage simulé |
 | R09 | Liens dans les éditeurs de mails et de modèles (§9) | À faire | | |
 | R10 | Cohérence factures / TVA / autoliquidation (§10) | À faire | | corrections historiques soumises à accord |
 | R11 | Véhicules dans les Réglages (§11) | À faire | | |
@@ -60,7 +60,7 @@ Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mai
 | R37 | Recherche et historique (§37) | À faire | | |
 | R38 | Rattachements multiples ; règle Kolybree / Montmartre (§38) | À faire | | |
 | R39 | Synchronisation messagerie (§39) | À faire | | |
-| R40 | Typologie des salles et festivals (§40) | À faire | | |
+| R40 | Typologie des salles et festivals (§40) | Partiellement réalisé | migration `2026-12-03_v2_01_lieux.sql` ; `configOfShow` ; fiches lieu et date ; filtre Structures ; import / transfert Excel ; export des dates ; essais `lieux-configuration-v2.spec.js`, `static/import-regles.mjs` | reste : sélections de campagnes Brevo (avec R44) |
 | R41 | Brevo : principe (§41) | À faire | | |
 | R42 | Module Campagnes (§42) | À faire | | |
 | R43 | Éditeur de newsletters (§43) | À faire | | |

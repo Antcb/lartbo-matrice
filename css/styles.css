@@ -248,6 +248,8 @@ td .ac-input:hover{border-color:var(--line)}
 .ac-item.on{background:var(--brand-tint)}
 .ac-item.create{color:var(--brand);font-weight:700}
 .ac-empty{padding:8px 10px;color:var(--muted)}
+.ac-group{padding:8px 10px 3px;color:var(--muted);font-size:12px;font-weight:700;border-top:1px solid var(--line)}
+.ac-group:first-child{border-top:0}
 /* Fichiers */
 .dropzone{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1.5px dashed var(--line);border-radius:var(--r);padding:10px 12px;margin-top:8px;background:var(--soft)}
 .dropzone.over{border-color:var(--brand-2);background:var(--brand-tint)}

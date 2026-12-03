@@ -79,9 +79,8 @@ test('v1.60.2 suivi : lieu choisi (adresse, CP), carte centrée sur le lieu, dat
   // (v1.77, point 12 : « Lieu à confirmer », la carte part provisoirement de la structure)
   await expect(page.locator('.ws-who')).toContainText('Lieu à confirmer');
   await expect.poll(() => page.evaluate(async () => (await import('./js/state.js')).S.mapData?.points?.find(p => p.ring)?.lat)).toBe(48.85);
-  // lieu d'une autre structure : recherche élargie, ouverte par « Rechercher un autre lieu ou une ville » (v1.77, point 12)
-  await page.locator('[data-act=suiviLieuLarge]').click();
-  await pick(page, '.ws-who .ac[data-ac=lieuxLarge]', 'Zz Salle', 'Zz Salle Réelle');
+  // lieu d'une autre structure : recherche élargie automatique dès la saisie (v2, §8 du cahier du 03/12/2026)
+  await pick(page, '.ws-who .ac[data-ac=lieuxSuivi]', 'Zz Salle', 'Zz Salle Réelle');
   await expect.poll(() => page.evaluate(() => window.__DB.prospects.find(p => p.id === 'pr-1').venue)).toBe('Zz Salle Réelle');
   expect(await page.evaluate(() => { const p = window.__DB.prospects.find(p => p.id === 'pr-1');
     return [p.address, p.postal_code, p.city, p.department, p.lat, p.lng, p.structure_id]; })).toEqual(['1 rue Fictive', '30200', 'Bourg-Réel', '30', 44.16, 4.62, 'st-1']);
@@ -105,17 +104,14 @@ test('v1.60.2 suivi : nom gardé seulement s’il est choisi (v1.77), « non loc
   const ctx = await openApp(page);
   await page.evaluate(async () => { const { save } = await import('./js/data.js'); await save('prospects', 'pr-1', { project_ids: ['art-a'] }, { rerender: false });
     await (await import('./js/actions.js')).ACTIONS.openSuivi({ dataset: { id: 'pr-1' } }); });
-  await page.locator('[data-act=suiviLieuLarge]').click();
-  const inp = page.locator('.ws-who .ac[data-ac=lieuxLarge] .ac-input');
+  const inp = page.locator('.ws-who .ac[data-ac=lieuxSuivi] .ac-input');
   await inp.fill('Zz Lieu Inconnu');
   // quitter sans choisir : rien n'est modifié (v1.77, point 12)
   await page.keyboard.press('Escape');
   await inp.blur();
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.__DB.prospects.find(p => p.id === 'pr-1').venue ?? null)).toBeNull();
-  // v1.79 (point 15, option A) : quitter sans choisir termine la recherche élargie ; on reclique pour chercher de nouveau
-  await expect(inp).toHaveCount(1); await inp.focus(); await expect(inp).toHaveCount(0);
-  await page.locator('[data-act=suiviLieuLarge]').click();
+  // v2 : on recommence simplement la saisie dans le même champ (plus de bouton à recliquer)
   await inp.fill('Zz Lieu Inconnu');
   await page.locator('.ac-item', { hasText: 'Garder « Zz Lieu Inconnu » comme nom du lieu' }).dispatchEvent('mousedown');
   await expect.poll(() => page.evaluate(() => window.__DB.prospects.find(p => p.id === 'pr-1').venue)).toBe('Zz Lieu Inconnu');

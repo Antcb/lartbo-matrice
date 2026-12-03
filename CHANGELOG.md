@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.83.0 — 03/12/2026
+- Chantier v2 (en cours, non publié) : « Lieu du concert » d'un suivi sans bouton (lieux de la structure au clic, recherche élargie automatique en groupes dès la saisie) ; salles et festivals avec code postal et configuration (intérieur, plein air, mixte) reprise par défaut sur les dates, filtre des structures, import/transfert Excel et export des dates
+
+
 ## 1.82.1 — 02/12/2026
 - Notifications personnalisables : réactiver une catégorie ne ramène pas ce qui est arrivé pendant la coupure (coupures gardées par le serveur) ; Suivi › Relances à vérifier, consultables et rétablissables par toute l'équipe même si la notification est coupée
 

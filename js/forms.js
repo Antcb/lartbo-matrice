@@ -10,10 +10,10 @@ import { propagateCommission } from './commission.js';
 import { allPaymentsOf, hasFinancialRecord, showRemovalState } from './calc.js';
 import { render } from './app.js';
 import { CFG } from './config.js';
-import { CONTACT_ROLES, STRUCT_TAGS, CONFIRMED_PROD, CONTRACTS, EVENT_KINDS, PRICING, PRIORITIES, PRIORITY_OPTS, PROSPECT, PROSPECT_LABEL, PROSPECT_OPTS, STATUSES, TASK_STATUS, TASK_STATUS_OPTS, TEAM_NAMES, TICKETING, isOff } from './constants.js';
+import { CONTACT_ROLES, STRUCT_TAGS, CONFIRMED_PROD, CONTRACTS, EVENT_KINDS, LIEU_CONFIGS, PRICING, PRIORITIES, lieuConfigLabel, PRIORITY_OPTS, PROSPECT, PROSPECT_LABEL, PROSPECT_OPTS, STATUSES, TASK_STATUS, TASK_STATUS_OPTS, TEAM_NAMES, TICKETING, isOff } from './constants.js';
 import { archiveShow, deleteShow, insert, reactivateReminders, purgeStored, refreshFor, remove, removeWhere, save, saveLinger, sb, showDeletionState, signedUrl, syncLinks, uploadFiles } from './data.js';
 import { fillCoords, geocode, geoFrance, searchPlaces } from './geo.js';
-import { contactMails, contactsWithMail, prospectionState, defaultCommission, settingAcompte, suiviClosed, attachmentsOf, byId, deptNames, isDone, eventsOfStructure, setting, lastExchange, linkRole, linksOfContact, linksOfStructure, logsOf, suiviCherche, placeOfSuivi, projIds, showPlaceNote, projName, projectOptions, prospectTitle, spectaclesOf, defaultSpectacleId } from './selectors.js';
+import { configOfShow, contactMails, contactsWithMail, prospectionState, defaultCommission, settingAcompte, suiviClosed, attachmentsOf, byId, deptNames, isDone, eventsOfStructure, setting, lastExchange, linkRole, linksOfContact, linksOfStructure, logsOf, suiviCherche, placeOfSuivi, projIds, showPlaceNote, projName, projectOptions, prospectTitle, spectaclesOf, defaultSpectacleId } from './selectors.js';
 import { S, touch } from './state.js';
 import { CREATORS } from './ui/autocomplete.js';
 import { fileRow, remindersSuspendedNote } from './ui/bits.js';
@@ -33,6 +33,12 @@ const team = () => CFG.TEAM.map(e=>[e, TEAM_NAMES[e]||e]);
 const activeProjects = keep => projectOptions(true, keep).map(x=>[x.id, x.name]);
 
 /* ------------------------------------------------------------------ Dates */
+/** Aide du champ « Configuration de la représentation » (chantier v2, §40) : ce qui s'applique quand le champ est vide */
+function configHint(s){
+  const c = configOfShow({...s, configuration: null});
+  return c.value ? `Vide : ${lieuConfigLabel(c.value)}, comme le lieu « ${s.venue} ».` : c.source === 'mixte' ? `Lieu mixte : précise la configuration de cette représentation.` : 'Vide : non renseigné.';
+}
+
 export function showFields(s){
   return [
     {k:'structure_id', label:'Structure (salle, festival, organisateur)', type:'ac', kind:'structures', create:true, full:true},
@@ -48,6 +54,8 @@ export function showFields(s){
     // décision d'Anthony du 07/11/2026 : l'adresse de la structure n'est le lieu de la date que sur ce choix explicite (sinon : à compléter)
     {k:'venue_is_structure', label:'Utiliser l’adresse de la structure comme lieu de représentation', type:'checkbox', full:true},
     {k:'_h_place', type:'html', full:true, html:`<p class="help m0" data-place-note>${esc(placeHelp(s))}</p>`},
+    // chantier v2 (§40) : vide = celle du lieu s'il est uniquement intérieur ou en plein air ; lieu mixte = à préciser ici
+    {k:'configuration', label:'Configuration de la représentation', type:'select', options:LIEU_CONFIGS, help: esc(configHint(s))},
     {k:'contract_type', label:'Type de contrat', type:'select', options:CONTRACTS},
     {k:'fee_ht', label:'Cachet HT (€)', type:'number'},
     {k:'ticketing_type', label:'Billetterie', type:'select', options:TICKETING},
@@ -585,6 +593,8 @@ function eventFields(pre=''){
     {k:pre+'date_start', label:'Début', type:'date'}, {k:pre+'date_end', label:'Fin', type:'date'},
     {k:pre+'period', label:'Période habituelle', placeholder:'ex. 2e week-end de juillet'},
     {k:pre+'city', label:'Ville', type:'city', fill:pre},
+    {k:pre+'postal_code', label:'Code postal'},
+    {k:pre+'configuration', label:'Configuration', type:'select', options:LIEU_CONFIGS},
     {k:pre+'capacity', label:'Jauge', type:'number'},
     {k:pre+'pricing', label:'Payant ou gratuit', type:'select', options:PRICING},
     {k:pre+'price_avg', label:'Prix moyen du billet (€)', type:'number'},
@@ -654,7 +664,7 @@ export function editProspect(id){
       if (c && !linksOfStructure(v.structure_id).some(x=>x.id===c.id)) await syncLinks('structure', v.structure_id, [...linksOfStructure(v.structure_id).map(x=>x.id), c.id]);
       if (note || c) await insert('prospect_logs', {prospect_id:row.id, date:v.last_contact||today(), kind, contact_name:c?.display_name||null, body:note||null, author:S.user.email});
       if (files.length) await uploadFiles({prospect_id: row.id}, files);
-      S.view='prospects'; S.suiviPage=row.id; S.wsTarget=undefined; S.wsFor=null; S.lieuLarge=null;
+      S.view='prospects'; S.suiviPage=row.id; S.wsTarget=undefined; S.wsFor=null;
     }
   });
 }

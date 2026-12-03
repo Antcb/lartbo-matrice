@@ -96,22 +96,23 @@ export const SOURCES = {
   lieux: { async: true, mixed: true, label: () => '', local: q => knownPlaces(q), search: async () => [] },
   lieuxAdr: { async: true, mixed: true, label: () => '', local: q => knownPlaces(q),
     search: async q => (await searchPlaces(q)).map(p => ({...p, id: p.label, venue: null, hint: 'adresse'})) },
-  // Lieu du concert d'un suivi (v1.77, point 12 — demande d'Anthony du 30/11/2026) : par défaut, SEULEMENT les salles et festivals
-  // enregistrés sur la fiche de la structure suivie (data-structure), avec leurs propres adresse et ville ; aucune suggestion
-  // extérieure. Champ ouvert sur le lieu déjà choisi : toute la liste. lieuxLarge : recherche élargie, ouverte seulement par
-  // « Rechercher un autre lieu ou une ville » (salles / festivals connus, villes, adresses : recherche existante) ; un nom tapé ne
-  // compte que s'il est choisi (« Garder … comme nom du lieu »). noTyped : quitter le champ sans choisir ne modifie rien.
-  lieuxStructure: { noTyped: true, label: () => '', empty: box => structurePlaces(box?.dataset.structure, ''),
-    // aucun lieu de la structure ne correspond (v1.79, point 15) : « Rechercher un autre lieu ou une ville » proposé dans la liste ; la
-    // recherche élargie ne démarre qu'à ce choix (act : events.js), le lieu enregistré ne change pas
-    search: (q, box) => { const items = structurePlaces(box?.dataset.structure, q === box?.querySelector('.ac-input')?.defaultValue.trim() ? '' : q);
-      return items.length ? items : [{act: 'lieuLarge', more: true, label: 'Rechercher un autre lieu ou une ville', hint: `aucune salle ni aucun festival de la structure ne correspond à « ${q} »`}]; } },
-  lieuxLarge: { async: true, mixed: true, noTyped: true, label: () => '', local: q => knownPlaces(q),
-    search: async q => { const [villes, adr] = await Promise.all([searchPlaces(q, {cities: true}), searchPlaces(q)]);
-      const vu = new Set();
+  // Lieu du concert d'un suivi (v2, §8 du cahier du 03/12/2026 — remplace la recherche élargie à ouvrir par un bouton, v1.77 / v1.79) :
+  // au clic, SEULEMENT les salles et festivals de la fiche de la structure suivie (data-structure), avec leurs propres adresse,
+  // code postal et ville ; dès la saisie, recherche élargie automatique, en groupes distincts : 1. lieux de la structure qui
+  // correspondent, 2. autres lieux connus (structures, salles, festivals), 3. villes et adresses, 4. « Garder … comme nom du lieu ».
+  // Sans doublon (même nom et même ville). noTyped : rien n'est écrit tant qu'une ligne n'est pas choisie ; quitter le champ remet le
+  // texte d'origine. La liste reste ouverte pendant la saisie (aucun réaffichage de la page).
+  lieuxSuivi: { async: true, mixed: true, noTyped: true, max: 30, label: () => '',
+    empty: box => { const own = structurePlaces(box?.dataset.structure, '');
+      return own.length ? [{group: true, label: `Salles et festivals de ${structName(box?.dataset.structure)}`}, ...own]
+        : [{group: true, label: 'Aucune salle ni aucun festival sur la fiche de la structure : tape un lieu, une ville ou une adresse'}]; },
+    local: (q, box) => lieuxSuiviLocaux(q, box),
+    search: async (q, box) => { const vus = lieuxSuiviCles(lieuxSuiviLocaux(q, box));
+      const [villes, adr] = await Promise.all([searchPlaces(q, {cities: true}), searchPlaces(q)]);
       const out = [...villes.map(p => ({...p, id: p.label, street: null, venue: null, hint: ['ville', p.hint].filter(Boolean).join(' · ')})),
-        ...adr.map(p => ({...p, id: p.label, venue: null, hint: 'adresse'}))].filter(p => { const k = norm(p.label); if (vu.has(k)) return false; vu.add(k); return true; });
-      return q.trim() ? out.concat([{id: q.trim(), label: `Garder « ${q.trim()} » comme nom du lieu`, venue: q.trim(), hint: 'nom seul, sans adresse'}]) : out; } },
+        ...adr.map(p => ({...p, id: p.label, venue: null, hint: 'adresse'}))].filter(p => { const k = cleLieu(p); if (vus.has(k)) return false; vus.add(k); return true; });
+      return (out.length ? [{group: true, label: 'Villes et adresses'}, ...out] : [])
+        .concat(q.trim() ? [{group: true, label: 'Nom libre'}, {id: q.trim(), label: `Garder « ${q.trim()} » comme nom du lieu`, venue: q.trim(), hint: 'nom seul, sans adresse'}] : []); } },
   // adresse complète enregistrée telle quelle (membres, livraison des affiches…)
   fulladdr: { async: true, label: () => '', search: async q => (await searchPlaces(q)).map(p => ({...p, id: p.label, label: p.label})) },
 };
@@ -139,6 +140,17 @@ function structurePlaces(id, q){
   const rows = eventsOfStructure(id).map(ev => ({ev}));
   return (q ? rank(rows, q, x => `${x.ev.name} — ${[x.ev.place, x.ev.city].filter(Boolean).join(' ')}`, 20) : rows).map(placeItem).filter(Boolean)
     .map(it => ({...it, hint: [it.address, it.city].filter(Boolean).join(', ') || 'adresse et ville à préciser'}));
+}
+
+/** Clé anti-doublon d'un lieu proposé : même nom (ou même libellé) et même ville */
+const cleLieu = it => norm(it.venue || it.label || '') + '|' + norm(it.city || '');
+const lieuxSuiviCles = items => new Set(items.filter(it => !it.group).map(cleLieu));
+/** Lieu d'un suivi, partie locale (immédiate) : lieux de la structure qui correspondent, puis autres lieux connus, sans doublon */
+function lieuxSuiviLocaux(q, box){
+  const own = structurePlaces(box?.dataset.structure, q), vus = lieuxSuiviCles(own);
+  const autres = knownPlaces(q).filter(it => { const k = cleLieu(it); if (vus.has(k)) return false; vus.add(k); return true; });
+  return [...(own.length ? [{group: true, label: `Salles et festivals de ${structName(box?.dataset.structure)}`}, ...own] : []),
+    ...(autres.length ? [{group: true, label: 'Autres lieux connus'}, ...autres] : [])];
 }
 
 /** Villes déjà connues (fiches structures localisées) : proposées tout de suite, avant la réponse de la Géoplateforme */
@@ -189,14 +201,20 @@ function place(list, input){
 
 function draw(){
   const {list, items, idx} = OPEN;
-  list.innerHTML = items.length ? items.map((it,i) => `<div class="ac-item ${i===idx?'on':''} ${it.create||it.more?'create':''}" data-i="${i}" role="option">
+  // titre de groupe (lieu d'un suivi, v2) : non sélectionnable, ignoré par ↑ ↓ et Entrée
+  list.innerHTML = items.length ? items.map((it,i) => it.group ? `<div class="ac-group" role="presentation">${esc(it.label)}</div>`
+    : `<div class="ac-item ${i===idx?'on':''} ${it.create||it.more?'create':''}" data-i="${i}" role="option">
       <span>${esc(it.label)}</span>${it.hint?`<small>${esc(it.hint)}</small>`:''}</div>`).join('')
     : `<div class="ac-empty">${OPEN.loading ? 'Recherche…' : 'Aucun résultat'}</div>`;
 }
 
+/** Première ligne sélectionnable à partir de i, dans le sens d (titres de groupe sautés) */
+const selectable = (items, i, d = 1) => { while (i >= 0 && i < items.length && items[i].group) i += d; return i >= 0 && i < items.length ? i : -1; };
+
 async function update(input){
   const box = input.closest('.ac'), kind = box.dataset.ac, src = SOURCES[kind];
-  const q = input.value.trim();
+  // champ ouvert sur la valeur déjà enregistrée (lieu d'un suivi) : liste de départ, pas une recherche sur ce texte
+  const q0 = input.value.trim(), q = src.empty && src.noTyped && q0 === input.defaultValue.trim() ? '' : q0;
   if (!OPEN || OPEN.input !== input){
     close();
     const list = document.createElement('div'); list.className = 'ac-list'; list.setAttribute('role','listbox');
@@ -209,13 +227,14 @@ async function update(input){
   const token = OPEN.token = Symbol();
   let items;
   if (src.async){
-    const local = src.local ? src.local(q) : [];
-    OPEN.items = local; OPEN.loading = !local.length; draw();
-    items = await src.search(q); if (!OPEN || OPEN.token !== token) return; OPEN.loading = false;
+    if (!q && src.empty){ OPEN.items = src.empty(box); OPEN.loading = false; OPEN.idx = Math.max(selectable(OPEN.items, 0), 0); draw(); return; }
+    const local = src.local ? src.local(q, box) : [];
+    OPEN.items = local; OPEN.idx = Math.max(selectable(local, 0), 0); OPEN.loading = !local.length; draw();
+    items = await src.search(q, box); if (!OPEN || OPEN.token !== token) return; OPEN.loading = false;
     // villes connues d'abord, puis les autres (sans doublon)
     // lieux (v1.60.2) : lieux connus puis adresses, sans dédoublonnage par ville (plusieurs lieux dans une même ville)
     const seen = src.mixed ? null : new Set(local.map(x => norm(x.city) + '|' + x.department_code));
-    items = local.concat(items.filter(x => !seen || !seen.has(norm(x.city || '') + '|' + (x.department_code || '')))).slice(0, src.mixed ? 12 : 10);
+    items = local.concat(items.filter(x => !seen || !seen.has(norm(x.city || '') + '|' + (x.department_code || '')))).slice(0, src.max || (src.mixed ? 12 : 10));
   }
   else items = q ? src.search(q, box) : src.empty(box);   // champ vide : propositions de départ (destinataires, v1.60.3)
   // nouvelle prospection (v1.56) : structures inactives masquées par défaut, montrées seulement sur demande explicite
@@ -229,12 +248,12 @@ async function update(input){
   }
   if (box.dataset.create) items = items.concat([{create:true, label:`+ Créer « ${q} »`, q}]);
   if (!q && !items.length) return close();   // rien à proposer sur un champ vide : pas de liste « Aucun résultat »
-  OPEN.items = items; OPEN.idx = 0; draw();
+  OPEN.items = items; OPEN.idx = Math.max(selectable(items, 0), 0); draw();
 }
 
 async function choose(i){
   if (!OPEN) return;
-  const {box, input, items} = OPEN; const it = items[i]; if (!it) return;
+  const {box, input, items} = OPEN; const it = items[i]; if (!it || it.group) return;
   // action proposée dans la liste (v1.79 : « Rechercher un autre lieu ou une ville ») : rien n'est choisi, le texte d'origine revient
   if (it.act){ close(); input.value = input.defaultValue; box.dispatchEvent(new CustomEvent('ac-action', {bubbles: true, detail: it})); return; }
   if (it.more){ box._showInactive = true; return update(input); }   // la liste reste ouverte, inactives comprises (signalées)
@@ -275,8 +294,8 @@ document.addEventListener('keydown', e => {
   // choisir une suggestion de la saisie précédente (relecture v1.60.4) ; sources locales seulement (calcul immédiat)
   if (e.key === 'Enter' && e.target._t && !SOURCES[e.target.closest('.ac').dataset.ac].async){ clearTimeout(e.target._t); e.target._t = null; update(e.target); }
   if (!OPEN || OPEN.input !== e.target){ if (e.key === 'ArrowDown'){ update(e.target); e.preventDefault(); } return; }
-  if (e.key === 'ArrowDown'){ OPEN.idx = Math.min(OPEN.idx+1, OPEN.items.length-1); draw(); e.preventDefault(); }
-  else if (e.key === 'ArrowUp'){ OPEN.idx = Math.max(OPEN.idx-1, 0); draw(); e.preventDefault(); }
+  if (e.key === 'ArrowDown'){ const j = selectable(OPEN.items, OPEN.idx + 1, 1); if (j >= 0) OPEN.idx = j; draw(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp'){ const j = selectable(OPEN.items, OPEN.idx - 1, -1); if (j >= 0) OPEN.idx = j; draw(); e.preventDefault(); }
   else if (e.key === 'Enter'){ e.preventDefault(); if (OPEN.items.length) choose(OPEN.idx); }
   else if (e.key === 'Escape'){ close(); }
 });

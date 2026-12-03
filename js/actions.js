@@ -41,7 +41,7 @@ async function newSuivi(structureId){
   // artiste(s) choisi(s) explicitement dans le suivi : jamais repris du filtre d'affichage (v1.56, comme la prospection v1.53)
   const row = await insert('prospects', {name:'Suivi', status:'Mailed', last_contact: today(), structure_id: structureId || null, project_ids: [], project_id: null});
   if (!row) return;
-  S.draftSuivi = row.id; S.view='prospects'; S.suiviPage=row.id; S.wsTarget=undefined; S.wsFor=null; S.wsProject=null; S.lieuLarge=null;
+  S.draftSuivi = row.id; S.view='prospects'; S.suiviPage=row.id; S.wsTarget=undefined; S.wsFor=null; S.wsProject=null;
   render(); window.scrollTo(0,0);
 }
 /** Un nouveau suivi laissé vide (sans structure ni échange) est supprimé quand on le quitte */
@@ -428,8 +428,8 @@ export const ACTIONS = {
     // structure inactive (v1.56) : nouveau suivi seulement sur choix explicite, comme la prospection
     if (st?.inactive_at && !(await confirmAsk('Structure inactive', `« ${st.name} » est marquée inactive (fermée). Créer quand même un nouveau suivi ?`, 'Continuer'))) return;
     newSuivi(t.dataset.id); },
-  openSuivi: async t => { await cleanupDraft(); S.view='prospects'; S.suiviPage=t.dataset.id; S.wsTarget=undefined; S.wsFor=null; S.wsProject=null; S.lieuLarge=null; render(); window.scrollTo(0,0); },
-  closeSuivi: async () => { await cleanupDraft(); S.suiviPage=null; S.lieuLarge=null; render(); },
+  openSuivi: async t => { await cleanupDraft(); S.view='prospects'; S.suiviPage=t.dataset.id; S.wsTarget=undefined; S.wsFor=null; S.wsProject=null; render(); window.scrollTo(0,0); },
+  closeSuivi: async () => { await cleanupDraft(); S.suiviPage=null; render(); },
   wsSetTarget: t => { S.wsTarget = t.dataset.d; render(); },
   toggleClosed: () => { S.showClosed = !S.showClosed; render(); },
   exportSuivis: t => exportSuivis(t.dataset.project),
@@ -440,13 +440,9 @@ export const ACTIONS = {
     editShow(null, S.wsProject && projIds(p).includes(S.wsProject) ? S.wsProject : projIds(p)[0], {...showPrefillFromSuivi(p, st), date:S.wsTarget||null, status: fest?'Option Festival':'Option Salle', prospect_id: p.id}); },
   suiviLieuClear: t => setSuiviPlace(t.dataset.id, null),
   // v1.77 (point 12) : recherche élargie ouverte seulement par ce clic (rien n'est modifié tant qu'aucune ligne n'est choisie)
-  suiviLieuLarge: t => { S.lieuLarge = t.dataset.id; render(); focusLieu(true); },
-  suiviLieuLocal: () => { S.lieuLarge = null; render(); },
   // « Lieu à confirmer » d'un suivi : l'adresse de la structure confirmée explicitement comme lieu du concert
   suiviLieuStructure: t => { const p = byId('prospects', t.dataset.id), st = byId('structures', p?.structure_id); if (st) return setSuiviPlace(p.id, placeOfStructure(st)); },
-  suiviLieuChoisir: t => { const p = byId('prospects', t.dataset.id);
-    if (!eventsOfStructure(p?.structure_id).length){ S.lieuLarge = t.dataset.id; render(); }
-    focusLieu(S.lieuLarge === t.dataset.id); },
+  suiviLieuChoisir: () => focusLieu(),
   lieuAConfirmer: t => lieuAConfirmer(t.dataset.id),
   detachShow: t => detachShowFromSuivi(t.dataset.id, t.dataset.p),   // lien date ↔ suivi retiré, rien supprimé (10/11/2026)
   wsTask: t => { const p = byId('prospects', t.dataset.id); editTask(null, {structure_id:p.structure_id, project_ids:projIds(p), department:'Booking', prospect_id:p.id}); },
@@ -708,29 +704,9 @@ ACTIONS['change:shows.fee_ht'] = async (t, v) => {
   render();
 };
 
-// « Rechercher un autre lieu ou une ville » choisi dans la liste des lieux de la structure (v1.79, point 15) : même effet que le bouton
-document.addEventListener('ac-action', e => { if (e.detail?.act !== 'lieuLarge') return;
-  const id = e.target.querySelector?.('.ac-val[data-suivi-lieu]')?.dataset.suiviLieu; if (id) ACTIONS.suiviLieuLarge({dataset: {id}}); });
-
-// Quitter la recherche élargie sans choisir la termine (v1.79, point 15 — option A d'Anthony du 01/12/2026) : rouvert dans le même suivi,
-// le champ ne montre que les lieux de la structure ; il faut recliquer « Rechercher un autre lieu ou une ville ». Aucune écriture (seul
-// l'état d'affichage change) et pas de réaffichage à la sortie, pour ne jamais perdre le clic qui l'a provoquée : le champ se remet en
-// « lieux de la structure » à son prochain focus. Fenêtre du navigateur quittée (autre onglet, autre application) : la recherche reste.
-const lieuLargeId = el => el.closest('.ac')?.querySelector('.ac-val[data-suivi-lieu]')?.dataset.suiviLieu;
-document.addEventListener('focusout', e => {
-  const inp = e.target.closest?.('.ws-who [data-lieu-large]'); if (!inp || !document.hasFocus()) return;
-  const id = lieuLargeId(inp); if (id && S.lieuLarge === id) S.lieuLarge = null;
-});
-document.addEventListener('focusin', e => {   // phase de capture : avant le moteur de suggestions (aucune recherche élargie ne part)
-  const inp = e.target.closest?.('.ws-who [data-lieu-large]'); if (!inp) return;
-  const id = lieuLargeId(inp); if (!id || S.lieuLarge === id) return;
-  e.stopPropagation(); inp.blur(); render(); focusLieu(false);
-}, true);
-
-/** Champ du lieu d'un suivi : focus (la liste des lieux de la structure, ou la recherche élargie, s'ouvre) */
-function focusLieu(large){
-  requestAnimationFrame(() => { const el = document.querySelector(large ? '.ws-who [data-lieu-large]' : '.ws-who .ac[data-ac=lieuxStructure] .ac-input');
-    if (el){ el.focus(); if (!large) el.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true})); } });
+/** Champ du lieu d'un suivi : focus, la liste des salles et festivals de la structure s'ouvre (v2 : un seul champ) */
+function focusLieu(){
+  requestAnimationFrame(() => { const el = document.querySelector('.ws-who .ac[data-ac=lieuxSuivi] .ac-input'); if (el) el.focus(); });
 }
 
 /**

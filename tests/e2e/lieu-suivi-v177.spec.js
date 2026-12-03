@@ -1,5 +1,5 @@
 // v1.77 — point 12 : lieu du concert dans un suivi (données FICTIVES ; géocodage simulé, aucun service réel appelé).
-// Suggestions locales (salles et festivals de la structure suivie seulement), recherche élargie sur clic explicite (ville seule),
+// Au clic : salles et festivals de la structure suivie ; recherche élargie automatique dès la saisie (v2, §8 du cahier du 03/12/2026),
 // « Lieu à confirmer » (suivi et dates liées) et ses deux sorties, conservation des lieux existants.
 import { test, expect } from '@playwright/test';
 import { openApp, expectClean } from './helpers.js';
@@ -32,26 +32,30 @@ const ecritures = page => page.evaluate(() => window.__calls.filter(c => c.op !=
 const lieuSuivi = page => page.evaluate(() => { const p = window.__DB.prospects.find(p => p.id === 'pr-1');
   return { venue: p.venue ?? null, address: p.address ?? null, city: p.city ?? null, postal_code: p.postal_code ?? null, lat: p.lat ?? null, lng: p.lng ?? null }; });
 
-test('Suggestions locales : seulement les salles et festivals de la structure suivie, aucune suggestion extérieure ; ouvrir ne modifie rien', async ({ page }) => {
+test('Au clic : seulement les salles et festivals de la structure suivie ; en tapant : recherche élargie automatique en groupes ; ouvrir ou quitter ne modifie rien', async ({ page }) => {
   const ctx = await openApp(page);
   const appels = await ouvrir(page);
   // ouverture du suivi : aucune écriture
   expect(await ecritures(page)).toEqual([]);
-  const inp = page.locator('.ws-who .ac[data-ac=lieuxStructure] .ac-input');
+  const inp = page.locator('.ws-who .ac[data-ac=lieuxSuivi] .ac-input');
   await inp.focus();
   const items = page.locator('.ac-list .ac-item');
   await expect(items).toHaveCount(2);
   await expect(items.nth(0)).toContainText('Zz Grande Salle');
   await expect(items.nth(0)).toContainText('3 rue du Lieu, Ailleurs-Ville');   // SES adresse et ville
   await expect(items.nth(1)).toContainText('Zz Fest d’Été');
-  // un lieu d'une autre structure (ou une ville) tapé : rien d'extérieur, aucune recherche en ligne
-  // v1.79 (point 15) : sans correspondance, la liste propose « Rechercher un autre lieu ou une ville » (au lieu de « Aucun résultat »)
+  // v2 (§8 du cahier) : en tapant, la recherche élargie part toute seule — lieux connus d'autres structures, puis villes et adresses,
+  // dans des groupes distincts (titres non sélectionnables) ; aucun bouton à cliquer, la liste reste ouverte, le texte reste
   await inp.fill('Zz Autre Festival');
-  await expect(items).toHaveCount(1); await expect(items.first()).toContainText('Rechercher un autre lieu ou une ville');
+  await expect(page.locator('.ac-list .ac-group', { hasText: 'Autres lieux connus' })).toBeVisible();
+  await expect(items.first()).toContainText('Zz Autre Festival');
   await inp.fill('Rennes');
-  await expect(items).toHaveCount(1); await expect(items.first()).toContainText('Rechercher un autre lieu ou une ville');
+  await expect(page.locator('.ac-list .ac-group', { hasText: 'Villes et adresses' })).toBeVisible();
+  await expect(page.locator('.ac-item', { hasText: 'Rennes' }).filter({ hasText: 'ville' })).toHaveCount(1);
+  await expect(inp).toHaveValue('Rennes');
+  await expect(page.locator('[data-act=suiviLieuLarge]'), 'plus de bouton de recherche élargie').toHaveCount(0);
   await page.keyboard.press('Escape'); await inp.blur(); await page.waitForTimeout(250);
-  expect(appels.geo, 'aucune suggestion extérieure').toBe(0);
+  expect(appels.geo, 'recherche élargie automatique dès la saisie').toBeGreaterThan(0);
   expect(await ecritures(page), 'quitter sans choisir : rien n’est modifié').toEqual([]);
   // festival dont seule la ville est connue : choix gardé, « Adresse du lieu à préciser », localisé par SA ville (jamais l'organisateur)
   await inp.focus();
@@ -63,15 +67,13 @@ test('Suggestions locales : seulement les salles et festivals de la structure su
   expectClean(ctx);
 });
 
-test('Structure sans lieu enregistré : message et recherche proposée ; recherche manuelle d’une ville seule', async ({ page }) => {
+test('Structure sans lieu enregistré : le champ explique, la saisie cherche tout de suite ; une ville seule se choisit', async ({ page }) => {
   const ctx = await openApp(page);
   const appels = await ouvrir(page, { evts: [EVTS[2]] });
-  await expect(page.locator('.ws-who')).toContainText('Aucune salle ni aucun festival n’est enregistré sur la fiche de Salle Exemple');
-  await expect(page.locator('.ws-who .ac[data-ac=lieuxStructure]')).toHaveCount(0);
-  // le clic sur « Rechercher un autre lieu ou une ville » ouvre la recherche élargie, sans rien modifier
-  await page.locator('[data-act=suiviLieuLarge]').click();
-  const inp = page.locator('.ws-who .ac[data-ac=lieuxLarge] .ac-input');
-  await expect(inp).toBeFocused();
+  const inp = page.locator('.ws-who .ac[data-ac=lieuxSuivi] .ac-input');
+  await inp.focus();
+  await expect(page.locator('.ac-list .ac-group')).toContainText('Aucune salle ni aucun festival sur la fiche de la structure');
+  await expect(page.locator('.ac-list .ac-item')).toHaveCount(0);
   expect(await ecritures(page)).toEqual([]);
   await inp.fill('Rennes');
   const ville = page.locator('.ac-item', { hasText: 'Rennes' }).filter({ hasText: 'ville' }).first();
@@ -79,8 +81,6 @@ test('Structure sans lieu enregistré : message et recherche proposée ; recherc
   expect(appels.geo).toBeGreaterThan(0);
   await ville.dispatchEvent('mousedown');
   await expect.poll(() => lieuSuivi(page)).toEqual({ venue: null, address: null, city: 'Rennes', postal_code: '35000', lat: 48.11, lng: -1.68 });
-  // retour à la liste de la structure après le choix
-  await expect(page.locator('.ws-who .ac[data-ac=lieuxLarge]')).toHaveCount(0);
   expectClean(ctx);
 });
 
@@ -104,7 +104,7 @@ test('« Lieu à confirmer » du suivi : « Choisir le lieu du concert » ouvre 
   const ctx = await openApp(page);
   await ouvrir(page);
   await page.locator('[data-act=suiviLieuChoisir]').click();
-  await expect(page.locator('.ws-who .ac[data-ac=lieuxStructure] .ac-input')).toBeFocused();
+  await expect(page.locator('.ws-who .ac[data-ac=lieuxSuivi] .ac-input')).toBeFocused();
   await expect(page.locator('.ac-list .ac-item')).toHaveCount(2);
   expect(await ecritures(page)).toEqual([]);
   await page.locator('.ac-item', { hasText: 'Zz Grande Salle' }).dispatchEvent('mousedown');
@@ -149,7 +149,7 @@ test('« Lieu à confirmer » d’une date liée : explication, puis les deux so
   expect(await page.evaluate(async () => { const { showPlace, byId } = await import('./js/selectors.js'); return showPlace(byId('shows', 'sh-2')).state; })).toBe('own');
   await expect(page.locator('.plan-row[data-id="sh-2"] [data-act=lieuAConfirmer]')).toHaveCount(0);
   // un lieu choisi pour le suivi ne touche pas la date qui a déjà son propre lieu
-  await page.locator('.ws-who .ac[data-ac=lieuxStructure] .ac-input').focus();
+  await page.locator('.ws-who .ac[data-ac=lieuxSuivi] .ac-input').focus();
   await page.locator('.ac-item', { hasText: 'Zz Grande Salle' }).dispatchEvent('mousedown');
   await expect.poll(() => lieuSuivi(page)).toMatchObject({ venue: 'Zz Grande Salle' });
   expect(await page.evaluate(() => { const s = window.__DB.shows.find(s => s.id === 'sh-propre'); return [s.venue, s.address, s.postal_code, s.city, s.lat, s.lng, s.venue_is_structure ?? null]; }))
