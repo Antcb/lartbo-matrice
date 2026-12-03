@@ -1,28 +1,59 @@
 # Chantier v2 — plan de mise en production et de retour arrière (cahier §95)
 
-**Rien de ce plan n'est fait.** Il s'applique seulement après le feu vert explicite d'Anthony sur la version finale (§96), avec les
-autorisations de création de tables (CLAUDE.md §3) : `trajets` (v2_04) et `ticket_releves` (v2_05).
+**Rien de ce plan n'est fait.** Il s'applique seulement après le feu vert explicite d'Anthony sur la version finale (§96), avec
+l'autorisation de création des **nouvelles tables** listées ci-dessous (CLAUDE.md §3). Aucune migration ne modifie ni ne supprime
+de donnée existante. Toutes ont été appliquées deux fois de suite sur une base PostgreSQL locale isolée (essais `tests/outils/*-pg.sh`).
+
+## Nouvelles tables à autoriser
+| Migration | Tables |
+|---|---|
+| v2_04 trajets | `trajets` |
+| v2_05 billetterie | `ticket_releves` |
+| v2_07 notes de frais | `ndf_notes`, `ndf_depenses`, `ndf_avances` |
+| v2_08 tournées | `tournees`, `tournee_membres`, `tournee_regimes`, `tournee_evenements`, `tournee_hebergements`, `tournee_repas`, `tournee_transports`, `materiel`, `ata_carnets`, `guest_demandes`, `tournee_publications`, `tournee_liens`, `tournee_annonces` |
+| v2_09 espaces | `espace_comptes`, `espace_dispos`, `dispo_demandes`, `dispo_reponses`, `espace_modifs`, `prestataire_factures` (+ espace de stockage `espace`) |
+| v2_10 sécurité | `organisations`, `profils`, `utilisateur_profils`, `journal_modifs`, `corbeille` |
+| v2_11 agendas | `agenda_liens`, `agenda_file` |
+| v2_12 messagerie | `mail_comptes`, `mail_rattachements`, `mail_brouillons` |
+| v2_13 campagnes | `campagnes_selections`, `campagnes_lettres` |
+
+v2_01, v2_02, v2_03, v2_06, v2_14, v2_15 : colonnes ajoutées (vides) et fonctions redéfinies seulement.
 
 ## Ordre
 1. Vérifier la sauvegarde de la nuit (dépôt `lartbo-matrice-backup`) : récente et complète (CONVENTIONS §7.6).
 2. Demande de fusion vers `main` (Rebase and merge) avec le commit relu ; contrôle `tests` et CodeQL au vert.
-3. Migrations, dans l'ordre, par le mécanisme de migrations Supabase (aucune ne modifie de donnée existante) :
-   `2026-12-03_v2_01_lieux.sql` → `v2_02_tva.sql` (gardes : versions v1.71 / v1.74 attendues) → `v2_03_rattachement_mails.sql`
-   (garde v1.61) → `v2_04_trajets.sql` (**nouvelle table**) → `v2_05_billetterie.sql` (**nouvelle table**) → `v2_06_notifications_canaux.sql`.
-   Après chacune : requête de contrôle (colonnes présentes, fonctions à jour, aucune ligne modifiée).
-4. Fonctions serveur : redéployer `pennylane` (relevé du TTC facturé, TVA des nouvelles factures) et `backup-export` (tables
-   `trajets`, `ticket_releves`) ; vérifier que la version en ligne est identique au dépôt.
-5. Fusion = publication GitHub Pages ; vérifier `APP_VERSION` en ligne et `main^{tree}` = arbre du commit relu.
-6. Script Google production@ : « Copier le code à jour », coller, nouvelle version de déploiement ; puis créer le déclencheur
-   horaire `recapJob` (fréquences des récapitulatifs). Tant que ce n'est pas fait : « non vérifié en production ».
-7. Première synchronisation Pennylane : contrôler que `invoiced_ttc` est rempli pour les factures émises et que l'exemple
-   F-AB-2025-11-31 affiche 570 € TTC (lecture seule).
-8. Seulement après accord séparé : corrections de données historiques (A1 : régime « autoliquidation » des 19 commissions,
-   via « Déverrouiller pour corriger », une par une ou en lot validé) ; règles de TVA du cahier (A2).
+3. Migrations, dans l'ordre, par le mécanisme de migrations Supabase, **d'abord sur le projet de test** :
+   `v2_01_lieux` → `v2_02_tva` (gardes v1.71 / v1.74) → `v2_03_rattachement_mails` (garde v1.61) → `v2_04_trajets` →
+   `v2_05_billetterie` → `v2_06_notifications_canaux` → `v2_07_notes_frais` → `v2_08_tournees` → `v2_09_espaces` →
+   `v2_10_securite` → `v2_11_agenda_ecriture` → `v2_12_messagerie_multicomptes` → `v2_13_campagnes` → `v2_14_paie` →
+   `v2_15_notifications_modules`. Après chacune : requête de contrôle (tables / colonnes présentes, fonctions à jour, aucune
+   ligne existante modifiée).
+   - **v2_10 (sécurité)** : sans réglage `securite_2fa`, `is_team()` reste identique ; un compte sans profil garde tous les droits
+     (aucune coupure). Contrôle immédiat : les deux comptes voient toujours toutes les données.
+4. Fonctions serveur (contenu complet du fichier, puis vérifier que la version en ligne = dépôt) :
+   - redéployer : `pennylane`, `backup-export` (nouvelles tables) ;
+   - nouvelles : `agenda-ecrire`, `brevo-campagnes`, `espace-inviter`, `mail-imap`, `sauvegarde-lancer`.
+5. Secrets du coffre (saisis par Anthony, jamais par Claude) : jeton GitHub de lancement de sauvegarde (`sauvegarde-lancer`) ;
+   mots de passe des boîtes mail ajoutés depuis Réglages › Messagerie (enregistrés côté serveur).
+6. Fusion = publication GitHub Pages ; vérifier `APP_VERSION` en ligne et `main^{tree}` = arbre du commit relu.
+7. Scripts Google :
+   - production@ (`Code.gs`) : « Copier le code à jour », coller, nouvelle version de déploiement ; créer le déclencheur horaire
+     `recapJob` ;
+   - **nouveau projet séparé** « Agenda — écriture » (`apps-script/agenda-ecriture/`), autorisation `calendar.events` ; à créer
+     seulement après accord, l'écriture dans les agendas réels restant désactivée tant que le réglage n'est pas activé.
+   Tant que ce n'est pas fait : « non vérifié en production ».
+8. Supabase Auth : ajouter `espace.html` aux adresses de redirection autorisées (connexion par code des espaces individuels).
+9. Première synchronisation Pennylane (lecture seule) : `invoiced_ttc` rempli ; l'exemple F-AB-2025-11-31 affiche 570 € TTC.
+10. Activation progressive, chacune sur accord séparé : double authentification (comptes puis obligation), profils, invitations
+    d'espaces, écriture d'agenda, comptes mail IMAP, listes Brevo depuis une sélection (A27).
+11. Seulement après accord séparé : corrections de données historiques (A1 : autoliquidation « L'ArtBo → Ricardo », une par une
+    ou en lot validé, jamais sur le nom ou le 0 % seul) ; règles de TVA du cahier (A2).
 
 ## Retour arrière
 - Application : nouvelle demande de fusion qui rétablit l'arbre précédent (jamais de push forcé).
 - Base : chaque migration indique son retour arrière en fin de fichier (fonctions d'avant recréées depuis leurs migrations ;
-  colonnes ajoutées laissées vides ; suppression de tables seulement après export et validation, CONVENTIONS §7.8).
-- Script Google : redéployer la version précédente (gestion des déploiements Apps Script) et supprimer le déclencheur `recapJob`.
-- Fonctions serveur : redéployer la version précédente depuis le dépôt (`main` d'avant la fusion).
+  colonnes ajoutées laissées vides ; règles RESTRICTIVES de v2_10 supprimables sans perte ; suppression de tables seulement
+  après export et validation, CONVENTIONS §7.8).
+- Scripts Google : redéployer la version précédente ; supprimer le déclencheur `recapJob` ; désactiver le projet d'écriture d'agenda.
+- Fonctions serveur : redéployer la version précédente depuis le dépôt (`main` d'avant la fusion) ; les nouvelles fonctions
+  peuvent être supprimées sans effet sur l'existant.

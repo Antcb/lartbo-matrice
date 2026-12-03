@@ -8,7 +8,7 @@ Reprise après une coupure de session : lire `chantier-v2/REPRISE.md`, puis ce f
 Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mais non vérifié en conditions réelles` · `Partiellement réalisé` · `Bloqué par une dépendance externe` · `En attente d'une décision métier` · `Reporté conformément aux instructions`.
 
 <!-- synthese:debut (tools/suivi_bilan.py) -->
-**Synthèse (96 demandes R01 à R96, sans les sous-lignes R07a–l ni les chantiers exclus)** : Réalisé mais non vérifié en conditions réelles : 56 · Partiellement réalisé : 26 · Réalisé et vérifié : 11 · En attente d'une décision métier : 1 · À faire : 1 · Reporté conformément aux instructions : 1 — total 96
+**Synthèse (96 demandes R01 à R96, sans les sous-lignes R07a–l ni les chantiers exclus)** : Réalisé mais non vérifié en conditions réelles : 58 · Partiellement réalisé : 24 · Réalisé et vérifié : 11 · En attente d'une décision métier : 1 · À faire : 1 · Reporté conformément aux instructions : 1 — total 96
 <!-- synthese:fin -->
 
 | Réf. | Demande (cahier §) | Statut | Preuve / fichiers | Limite |
@@ -113,12 +113,12 @@ Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mai
 | R86 | Cohérence financière générale (§86) | Partiellement réalisé | TVA / autoliquidation (R10), billetterie (vendu ≠ encaissé), trajets (prévu / réel sans double compte) | |
 | R87 | Validation humaine des opérations sensibles (§87) | Réalisé et vérifié | aucune correction historique appliquée ; propositions A1–A14 soumises | |
 | R88 | Vérifications et relecture (§88) | Réalisé et vérifié | relecture indépendante (agent distinct) sur 13bbfa2 : 1 bloquant (B1, taux réel) corrigé en v1.86.1 ; suite complète 583/583 ; CI au vert ; essais SQL locaux | relecture du correctif : voir compte rendu |
-| R89 | Version de démonstration (§89) | Partiellement réalisé | `tools/build_demo.mjs` : application + base simulée + données fictives (bandeau « démonstration ») ; archive `Matrice_demo.zip` ; vérifiée dans Chromium | hébergement à décider (A14) ; Safari Mac et iPhone non vérifiés |
-| R90 | Guide d'utilisation complet (PDF + Word) (§90) | Partiellement réalisé | `Matrice_guide_utilisation.docx` / `.pdf` (modules et nouveautés v2) | guide synthétique, sans captures d'écran ; modules du lot C absents (non développés) |
-| R91 | Livret des règles métier (PDF + Word) + rapport d'incohérences (§91) | Réalisé mais non vérifié en conditions réelles | `Matrice_livret_regles_metier.docx` / `.pdf` (89 règles, 38 incohérences) | relecture d'Anthony nécessaire |
-| R92 | Registre Excel des règles métier (§92) | Réalisé et vérifié | `Matrice_registre_regles_metier.xlsx` (Règles, Incohérences, Synthèse ; formules recalculées, 0 erreur) | — |
+| R89 | Version de démonstration (§89) | Réalisé mais non vérifié en conditions réelles | `tools/build_demo.mjs` : application complète (modules v2 compris) + base simulée + données fictives ; publiée en page claude.ai privée (sans serveur, gratuite, Mac et iPhone) ; archive `Matrice_demo.zip` ; contrôlée dans Chromium et dans la visionneuse des pages | Safari Mac et iPhone non vérifiés ; carte et police Google peuvent manquer dans la page publiée |
+| R90 | Guide d'utilisation complet (PDF + Word) (§90) | Réalisé mais non vérifié en conditions réelles | `Matrice_guide_utilisation.docx` / `.pdf` (v1.95.0 : tous les onglets, réglages, pages par lien, modules v2) ; contrôle de complétude `LIVRET_COMPLETUDE.md` | sans captures d'écran ; relecture d'Anthony nécessaire |
+| R91 | Livret des règles métier (PDF + Word) + rapport d'incohérences (§91) | Réalisé mais non vérifié en conditions réelles | `Matrice_livret_regles_metier.docx` / `.pdf` (113 règles dont 36 du chantier v2, 38 incohérences) ; complétude contrôlée contre toute MATRICE (`LIVRET_COMPLETUDE.md`) | modèles de mail et partenaires sans section dédiée (règles réparties) ; relecture d'Anthony nécessaire |
+| R92 | Registre Excel des règles métier (§92) | Réalisé et vérifié | `Matrice_registre_regles_metier.xlsx` (Règles, Incohérences, Synthèse ; formules recalculées : 113 / 36 / 38, 0 erreur) | — |
 | R93 | Qualité des documents (§93) | Partiellement réalisé | polices, en-têtes, pied de page numéroté, tableaux | sommaire automatique retiré (non rendu en PDF) |
 | R94 | Compte rendu unique (§94) | À faire | | |
-| R95 | Préparation de la mise en production (§95) | Réalisé mais non vérifié en conditions réelles | `PLAN_MISE_EN_PRODUCTION.md` (ordre, contrôles, retour arrière) | rien n’est appliqué avant feu vert |
+| R95 | Préparation de la mise en production (§95) | Réalisé mais non vérifié en conditions réelles | `PLAN_MISE_EN_PRODUCTION.md` (migrations v2_01 à v2_15, 36 nouvelles tables à autoriser, 7 fonctions serveur, 2 scripts Google, ordre, contrôles, retour arrière) | rien n’est appliqué avant feu vert |
 | R96 | Autorisation finale : aucune mise en production sans feu vert (§96) | Reporté conformément aux instructions | aucune mise en production sans feu vert explicite | |
 | X | Chantiers exclus (partie 17) : éditeur de documents, signature électronique, subventions, refonte graphique, SaaS complet, applications natives, messagerie de groupe | Reporté conformément aux instructions | | |
