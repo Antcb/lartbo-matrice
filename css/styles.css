@@ -1098,3 +1098,22 @@ tr.row-warn td{background:var(--danger-tint)}
 .tm-map-el{width:100%;height:100%}
 .espace-tete{margin-bottom:var(--sp-2)}
 .mfa-qr{width:180px;height:180px;display:block;margin:var(--sp-1) 0}
+
+/* Rédaction non bloquante (chantier v2, §36) : panneau ancré en bas à droite, réductible, agrandissable ; plein écran sur téléphone */
+dialog.mail.dock{position:fixed;z-index:900;box-shadow:var(--shadow-pop)}
+@media (min-width:701px){dialog.mail.dock:not(.reduit){inset:0;margin:auto}}
+dialog.mail.dock.plein{width:calc(100vw - 2*var(--sp-2));height:calc(100vh - 2*var(--sp-2))}
+dialog.mail.dock.reduit{inset:auto var(--sp-2) var(--sp-2) auto;margin:0;width:min(420px,calc(100vw - 2*var(--sp-2)));height:auto;max-height:none}
+dialog.mail.dock.reduit .modal-body,dialog.mail.dock.reduit .modal-foot{display:none}
+
+.mail-cite summary{cursor:pointer;color:var(--muted)}
+/* Messagerie en trois colonnes (chantier v2, §34) : comptes et dossiers, conversations, lecture ; colonnes redimensionnables et masquables */
+.mail-3col{display:grid;grid-template-columns:auto minmax(260px,1fr) minmax(0,1.6fr);gap:var(--sp-2);align-items:start}
+.mail-3col.sans-barre{grid-template-columns:minmax(260px,1fr) minmax(0,1.6fr)}
+.mail-3col.sans-lecture{grid-template-columns:auto 1fr}
+.mail-3col.sans-barre.sans-lecture{grid-template-columns:1fr}
+.mail-barre-wrap .mail-barre{resize:horizontal;overflow:auto;min-width:170px;max-width:340px;width:210px}
+.mail-colonne{resize:horizontal;overflow:auto;min-width:240px}
+.mail-barre .mail-cpt{display:flex;justify-content:space-between;width:100%;text-align:left;border:0;background:none;padding:4px 6px;border-radius:var(--r-sm);color:var(--ink);cursor:pointer}
+.mail-barre .mail-cpt[aria-current="true"]{background:var(--brand-tint);font-weight:600}
+@media (max-width:1000px){.mail-3col,.mail-3col.sans-barre,.mail-3col.sans-lecture{grid-template-columns:1fr}.mail-3col .mail-colonne.cache-mobile,.mail-3col .mail-barre.cache-mobile{display:none}.mail-barre{width:auto;max-width:none;resize:none}}

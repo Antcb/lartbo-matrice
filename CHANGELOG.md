@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.92.0 — 03/12/2026
+- chantier v2 — messagerie multicomptes (R30–R39) : comptes IMAP / SMTP (OVH…) et identités d'expédition, réponse depuis une autre adresse dans le même fil, boîte unifiée en trois colonnes, rédaction non bloquante, rattachements multiples, ordre des messages, confidentialité des boîtes personnelles
+
+
 ## 1.91.0 — 03/12/2026
 - chantier v2 — agendas Google des artistes (R20–R22) : dates Option et Confirmé écrites en journée entière (aperçu et validation de la première synchronisation, file de resynchronisation, aucun doublon, événements de l'artiste intacts)
 

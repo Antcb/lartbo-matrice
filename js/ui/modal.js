@@ -79,19 +79,23 @@ export let MODAL = null;
  * extraTop : contenu libre affiché avant les champs, extra : après.
  * onSave(valeurs) : renvoyer false pour garder la fenêtre ouverte.
  */
-export function openModal({title, fields, values={}, onSave, onDelete, deleteAsk, extra='', extraTop='', level=1, wide=false, mail=false, footExtra='', saveLabel='Enregistrer', cancelLabel='Annuler'}){
+export function openModal({title, fields, values={}, onSave, onDelete, deleteAsk, extra='', extraTop='', level: niveau=1, wide=false, mail=false, footExtra='', saveLabel='Enregistrer', cancelLabel='Annuler'}){
+  // une rédaction de mail ouverte (panneau non bloquant) n'est jamais remplacée : une autre fenêtre s'ouvre au second niveau
+  const level = niveau === 1 && !mail && $('#modal')?.open && $('#modal').classList.contains('dock') ? 2 : niveau, premier = niveau === 1;
   const dlg = $(level===2 ? '#modal2' : '#modal');
   MODALS[level] = {fields, onSave, onDelete, deleteAsk, dlg};
   if (level===1) MODAL = MODALS[1];
   // mail : fenêtre haute, seul le texte du mail défile (champs en haut, boutons toujours visibles en bas)
-  dlg.className = [wide || mail ? 'wide' : '', mail ? 'mail' : ''].filter(Boolean).join(' ');
+  // (chantier v2, §36) mail : panneau de rédaction NON BLOQUANT (le reste de MATRICE reste utilisable : lire l'historique, ouvrir une
+  // fiche, changer d'onglet), réductible et agrandissable ; le brouillon est gardé automatiquement (watchModal)
+  dlg.className = [wide || mail ? 'wide' : '', mail ? 'mail dock' : ''].filter(Boolean).join(' ');
   dlg.innerHTML = `<form method="dialog" class="mform" data-level="${level}" novalidate>
-    <div class="modal-head"><h2>${esc(title)}</h2><button type="button" class="btn icon ghost" data-act="closeModal" data-level="${level}" aria-label="Fermer">✕</button></div>
+    <div class="modal-head"><h2>${esc(title)}</h2>${mail ? `<button type="button" class="btn icon ghost" data-act="dockReduire" aria-label="Réduire ou rouvrir la rédaction">▁</button><button type="button" class="btn icon ghost" data-act="dockAgrandir" aria-label="Agrandir la rédaction">⤢</button>` : ''}<button type="button" class="btn icon ghost" data-act="closeModal" data-level="${level}" aria-label="Fermer">✕</button></div>
     <div class="modal-body">${extraTop}${fields.map(f=>field(f, values[f.k])).join('')}${extra}</div>
     <div class="modal-foot">${onDelete?`<button type="button" class="btn ghost danger left" data-act="modalDelete" data-level="${level}">Supprimer</button>`:''}
       <button type="button" class="btn" data-act="closeModal" data-level="${level}">${esc(cancelLabel)}</button>${footExtra}<button class="btn primary" type="submit">${esc(saveLabel)}</button></div></form>`;
   const wasOpen = dlg.open;
-  dlg.showModal();
+  if (mail){ if (wasOpen && dlg.matches(':modal')) dlg.close(); if (!dlg.open) dlg.show(); dlg.classList.remove('reduit'); } else { if (dlg.open && !dlg.matches(':modal')) dlg.close(); dlg.showModal(); }
   if (!wasOpen) trackModal(dlg);
   fitMailToKeyboard();   // fenêtre de mail ouverte clavier déjà sorti (v1.78.4)
   // brouillon de la fenêtre : la saisie non enregistrée est gardée et revient à la réouverture
@@ -121,7 +125,7 @@ export function openModal({title, fields, values={}, onSave, onDelete, deleteAsk
       dlg._busy = true; btns.forEach(b => b.disabled = true);
       let ok;
       try { ok = await onSave(out); } finally { dlg._busy = false; btns.forEach(b => b.disabled = false); }
-      if (ok!==false){ modalSaved(dlg); dlg.close(); if (level===1) render(); resolve(ok); }
+      if (ok!==false){ modalSaved(dlg); dlg.close(); if (premier) render(); resolve(ok); }
     };
     // fermeture sans enregistrer : null. Un « close » en retard de la fenêtre précédente (fenêtres enchaînées) est ignoré.
     const token = dlg._mtoken = {};

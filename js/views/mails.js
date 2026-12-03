@@ -8,6 +8,8 @@ import { S } from '../state.js';
 import { viewHead } from '../ui/bits.js';
 import { FONTS } from '../ui/richtext.js';
 import { esc, fmtDate } from '../utils.js';
+import { barreMessagerie, comptesVisibles, prefsMessagerie, rattachementsHTML } from '../messagerie-comptes.js';
+import { ordonner } from '../messagerie-multi.js';
 
 const when = iso => { if (!iso) return ''; const d = new Date(iso);
   return d.toLocaleString('fr-FR', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris'}).replace(' ', ' à '); };
@@ -90,7 +92,7 @@ function reader(){
   const body = M.loading ? '<div class="empty panel">Lecture de la conversation dans Gmail…</div>'
     : M.error && !th ? `<div class="empty panel mail-err" role="alert">${esc(M.error)}</div>`
     : (M.focus && th && !(th.messages || []).some(m => m.id === M.focus) ? '<div class="panel pad mail-err" role="alert">Le message ouvert depuis le journal n’est plus dans cette conversation Gmail (supprimé ou déplacé) : voici la conversation telle qu’elle est aujourd’hui.</div>' : '')
-    + (th?.messages || []).map(m => `<article class="panel pad mail-msg${m.id === M.focus ? ' focus' : ''}" data-msg="${esc(m.id)}">
+    + ordonner(th?.messages || [], prefsMessagerie().ordre !== 'ancien').map(m => `<article class="panel pad mail-msg${m.id === M.focus ? ' focus' : ''}" data-msg="${esc(m.id)}">
         <header class="mail-msg-head"><b>${esc(m.from?.name || m.from?.email || '')}</b> <span class="muted">&lt;${esc(m.from?.email || '')}&gt;</span>
           ${m.auto === 'ndr' ? '<span class="badge mail-auto-tag">Avis de non-remise</span>' : m.auto === 'auto' ? '<span class="badge mail-auto-tag">Réponse automatique · relances maintenues</span>' : ''}
           <span class="spacer"></span><span class="muted">${esc(when(m.date))}</span></header>
@@ -103,14 +105,15 @@ function reader(){
           <button class="btn sm ghost" data-act="mailAttKeep" data-msg="${esc(m.id)}" data-i="${i}">Conserver…</button></span>`).join('')}</div>` : ''}
         <div class="mail-actions"><button class="btn sm ghost" data-act="mailCompose" data-mode="reply" data-msg="${esc(m.id)}">Répondre à ce message</button></div>
       </article>`).join('');
-  return `${bar}<h2 class="mail-title">${esc(row.subject || '(sans objet)')}</h2>${link}${body}`;
+  const ordre = `<button class="btn sm ghost" data-act="mailOrdre">${prefsMessagerie().ordre === 'ancien' ? 'Plus récents en haut' : 'Plus anciens en haut'}</button>`;
+  return `${bar}<h2 class="mail-title">${esc(row.subject || '(sans objet)')} ${ordre}</h2>${link}${rattachementsHTML(row)}${body}`;
 }
 
 export function viewMails(){
   // boîte réservée au compte d'Anthony (contrôle réel : serveur) ; les autres comptes voient pourquoi la liste est vide
   if (M.owner === undefined){ checkOwner().then(() => { if (S.view === 'mails') import('../app.js').then(a => a.render()); });
     return viewHead('Mails', {sub: esc(MAILBOX_ADDR())}) + '<div class="empty panel">Vérification de l’accès à la boîte…</div>'; }
-  if (!M.owner) return viewHead('Mails', {sub: esc(MAILBOX_ADDR())})
+  if (!M.owner && !comptesVisibles().length) return viewHead('Mails', {sub: esc(MAILBOX_ADDR())})
     + '<div class="empty panel">La boîte anthony@ est réservée au compte d’Anthony. Les mails rattachés à un suivi restent dans le journal de ce suivi.</div>';
   if (M.labels == null) loadLabels().then(() => { if (S.view === 'mails') import('../app.js').then(a => a.render()); });
   const n = k => k === 'inbox' ? S.db.mail_threads.filter(t => (t.labels || []).includes('INBOX')).length
@@ -126,5 +129,12 @@ export function viewMails(){
   // mode essai (projet de test) : périmètre rappelé, appliqué par le script et le serveur
   const essai = String(setting('mail_essai_libelle') || '').trim();
   return viewHead('Mails', {sub: `${esc(MAILBOX_ADDR())} · ${syncLine()}${essai ? ` · <b>Mode essai</b> : seules les conversations portant le libellé « ${esc(essai)} »` : ''}`, actions: '<button class="btn" data-act="mailRefresh">Actualiser</button> <button class="btn" data-act="mailTexts" title="Texte intégral des mails dans le journal des suivis (reprise des entrées existantes)">Compléter les textes du journal</button> <button class="btn" data-act="mailLinks" title="Rend cliquables les liens des textes déjà enregistrés (essai à blanc d’abord)">Liens des textes</button> <button class="btn primary" data-act="mailCompose" data-mode="new">Nouveau mail</button>', filters})
-    + (M.open ? reader() : list());
+    + trois(M.owner);
+}
+/** Trois colonnes (comptes et dossiers, conversations, lecture), masquables ; sur téléphone : une colonne à la fois (§34) */
+function trois(owner){
+  const sansBarre = prefsMessagerie().barre === 'masquee';
+  return `<div class="mail-3col${sansBarre ? ' sans-barre' : ''}${M.open ? '' : ' sans-lecture'}">${sansBarre ? '' : `<div class="mail-barre-wrap${M.open ? ' cache-mobile' : ''}">${barreMessagerie(owner)}</div>`}
+    <div class="mail-colonne${M.open ? ' cache-mobile' : ''}"><p class="m0"><button class="btn sm ghost" data-act="mailBarre">${sansBarre ? 'Afficher les comptes' : 'Masquer les comptes'}</button></p>${list()}</div>
+    ${M.open ? `<div class="mail-lecture">${reader()}</div>` : ''}</div>`;
 }

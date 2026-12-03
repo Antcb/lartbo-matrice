@@ -54,7 +54,7 @@
         body: '**Confirmation envoyée** · Salle Exemple\n**Objet :** Confirmation Artiste Alpha\n\nBonjour Camille',
         body_html: '<div>Bonjour <b>Camille</b>,</div><table width="400" align="center"><tr><td colspan="2">Cachet : 4 000 € HT</td></tr></table><div><a href="https://example.com/fiche">Fiche de renseignements</a></div>' },
     ],
-    prospect_files: [], budget_lines: [], trajets: [], ticket_releves: [], ndf_notes: [], ndf_depenses: [], ndf_avances: [], tournees: [], tournee_membres: [], tournee_evenements: [], tournee_hebergements: [], tournee_repas: [], tournee_transports: [], materiel: [], ata_carnets: [], guest_demandes: [], tournee_publications: [], tournee_liens: [], tournee_annonces: [], tournee_regimes: [], espace_comptes: [], espace_dispos: [], dispo_demandes: [], dispo_reponses: [], espace_modifs: [], prestataire_factures: [], profils: [], utilisateur_profils: [], spectacles: [], structure_events: [], project_logs: [], project_members: [], attachments: [],
+    prospect_files: [], budget_lines: [], trajets: [], ticket_releves: [], ndf_notes: [], ndf_depenses: [], ndf_avances: [], tournees: [], tournee_membres: [], tournee_evenements: [], tournee_hebergements: [], tournee_repas: [], tournee_transports: [], materiel: [], ata_carnets: [], guest_demandes: [], tournee_publications: [], tournee_liens: [], tournee_annonces: [], tournee_regimes: [], espace_comptes: [], espace_dispos: [], dispo_demandes: [], dispo_reponses: [], espace_modifs: [], prestataire_factures: [], profils: [], utilisateur_profils: [], mail_comptes: [], mail_rattachements: [], spectacles: [], structure_events: [], project_logs: [], project_members: [], attachments: [],
     notifications: [{ id: 'nt-1', title: 'Notification de test', body: 'Artiste Alpha', created_at: new Date().toISOString(), read_by: [], show_id: 'sh-1' }],
     employees: [{ id: 'em-1', last_name: 'EXEMPLE', first_name: 'Dominique', email: 'dominique@example.com', active: true, info: {}, docs: [], form_token: 'jeton-rh-test-00000001' }],
     mail_templates: [{ id: 'mt-1', project_id: ART, kind: 'confirmation', name: 'Confirmation (test)', subject: 'Confirmation {{artiste}}', html: '<div>Bonjour {{contact}}</div>', attachments: [] }],
@@ -86,7 +86,7 @@
         const OK = ['contrats_confirmer', 'contrats_envoyer', 'contrats_signer', 'relances_prospection', 'reponses_mails', 'echeances_fin', 'rappels_production', 'formulaires'];
         const bad = Object.keys(p.notif_off || {}).find(k => !OK.includes(k)); if (bad) return { data: null, error: { code: 'P0001', message: 'Catégorie de notifications inconnue ou impossible à désactiver : ' + bad } };
         let r = rows.find(x => x.email === email); const avant = r?.notif_off || {}, now = window.__SERVER_NOW || new Date().toISOString();
-        const off = Object.fromEntries(Object.keys(p.notif_off || {}).map(k => [k, avant[k] || now]));
+        const off = !('notif_off' in p) ? avant : Object.fromEntries(Object.keys(p.notif_off || {}).map(k => [k, avant[k] || now]));   // colonne absente de l'envoi : inchangée (comme la base)
         // coupure terminée (catégorie réactivée) : gardée par le serveur seul [début, fin] (valeur du client ignorée)
         const coup = structuredClone(r?.notif_coupures || {});
         for (const k of Object.keys(avant)) if (!(k in off)) (coup[k] ||= []).push([avant[k], now]);
@@ -94,7 +94,7 @@
         const canaux = p.notif_canaux ?? r?.notif_canaux ?? {}, recap = 'notif_recap' in p ? p.notif_recap : r?.notif_recap ?? null;
         if (Object.values(canaux).some(v => !['les_deux', 'matrice', 'mail'].includes(v))) return { data: null, error: { code: 'P0001', message: 'Canal inconnu' } };
         if (recap && !['quotidien', 'hebdo', 'immediat'].includes(recap.frequence)) return { data: null, error: { code: 'P0001', message: 'Récapitulatif illisible' } };
-        if (!r) { r = { email, created_at: now }; rows.push(r); } Object.assign(r, { notif_off: off, notif_coupures: coup, notif_canaux: canaux, notif_recap: recap, updated_at: now });
+        if (!r) { r = { email, created_at: now }; rows.push(r); } Object.assign(r, { notif_off: off, notif_coupures: coup, notif_canaux: canaux, notif_recap: recap, ...('messagerie' in p ? { messagerie: p.messagerie } : {}), updated_at: now });
         return { data: clone(st.single ? r : [r]), error: null }; }
       if (st.op === 'select') { let d = rows.filter(match); if (st.range) d = d.slice(st.range[0], st.range[1] + 1); return { data: clone(st.single ? d[0] : d), error: null }; }
       if (st.op === 'update') {

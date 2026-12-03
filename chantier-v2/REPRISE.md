@@ -33,3 +33,11 @@
   guest list, partage) → espaces individuels → agenda Google → messagerie multicomptes (OVH) → Brevo campagnes → Movinmotion →
   notifications des nouveaux modules → documentation finale → démonstration publiée → relecture → compte rendu.
 - Avancement détaillé : `SUIVI.md` ; décisions : `JOURNAL.md`.
+
+## État au 03/12/2026, suite (après le bilan intermédiaire)
+- Faits et poussés : v1.87.0 notes de frais (R69–R75) · v1.88.0 Tour Management (R48–R63) · v1.89.0 espaces individuels (R64–R68) ·
+  v1.90.0 sécurité (R15–R19) · v1.91.0 agendas en écriture (R20–R22). Migrations v2_07 à v2_11 : environnement isolé seulement.
+- Restant, dans cet ordre : messagerie multicompte / OVH (R30–R39) → Brevo campagnes (R41–R47) → Movinmotion (R76–R79, R81) →
+  notifications des nouveaux modules (R82) → points partiels (R12, R24, R26–R28, R07…) → total du SUIVI (96) → documentation finale
+  (guide, livret + exhaustivité, registre) → démonstration publiée (A14) → suite complète → relecture indépendante → compte rendu final.
+- Essais SQL : `tests/outils/{ndf,tournees,espaces,securite,agenda,restauration}-pg.sh` (PostgreSQL local : `pg_ctlcluster 16 main start`).

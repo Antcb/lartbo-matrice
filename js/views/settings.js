@@ -24,6 +24,7 @@ import { vehiculesPanel } from '../trajets.js';
 import { ndfReglagesPanel } from '../ndf.js';
 import { tmReglagesPanel } from '../tournees.js';
 import { securitePanel } from '../securite.js';
+import { messageriePanel } from '../messagerie-comptes.js';
 
 /** Réglages › Brevo : mode essai (listeEssaiBrevo, même règle que brevo-sync) — adresses réellement retenues, ou tout bloqué */
 function essaiBrevoNote(){
@@ -54,6 +55,7 @@ export function viewSettings(){
     ${ndfReglagesPanel()}
     ${tmReglagesPanel()}
     ${securitePanel()}
+    ${messageriePanel()}
     <div class="panel pad"><h3 class="panel-title">Budget type</h3>
       <p class="help mb">Le budget prévisionnel posé sur chaque nouvelle date confirmée en production.</p>
       ${templateForm('settings')}</div>

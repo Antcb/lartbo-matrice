@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Chantier v2 — 12 (§30 à §39) : migrations v2_04…v2_12 DEUX fois sur une base LOCALE JETABLE ; confidentialité des boîtes ajoutées,
+# rattachements multiples, brouillons jamais écrasés par une version plus ancienne.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+DB=essaiv2mm_$$; PSQL="psql -X -q -v ON_ERROR_STOP=1 -d $DB"
+sudo -u postgres createdb "$DB"
+trap 'sudo -u postgres dropdb --if-exists "$DB" >/dev/null 2>&1 || true' EXIT
+sudo -u postgres $PSQL <<'SQL'
+do $$ begin if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if; end $$;
+create schema if not exists auth;
+create or replace function auth.jwt() returns jsonb language sql stable as $f$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $f$;
+create or replace function auth.uid() returns uuid language sql stable as $f$ select null::uuid $f$;
+create schema if not exists storage; create table storage.buckets (id text primary key, name text, public boolean); create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+create or replace function storage.foldername(name text) returns text[] language sql immutable as $f$ select string_to_array(name, '/') $f$;
+create table public.app_users (email text primary key); insert into public.app_users values ('anthony@lartboristerie.com'), ('production@lartboristerie.com');
+create or replace function public.is_team() returns boolean language sql stable security definer set search_path = public as $f$ select exists (select 1 from app_users where email = lower(auth.jwt() ->> 'email')) $f$;
+create or replace function public.is_mailbox_owner(m text) returns boolean language sql stable as $f$ select m = 'anthony' and lower(auth.jwt() ->> 'email') = 'anthony@lartboristerie.com' $f$;
+create table public.settings (key text primary key, value jsonb not null);
+create table public.projects (id uuid primary key default gen_random_uuid(), name text);
+create table public.shows (id uuid primary key default gen_random_uuid(), project_id uuid, date date, venue text, city text, status text, archived_at timestamptz, fee_ht numeric, guest_list jsonb);
+create table public.structures (id uuid primary key default gen_random_uuid());
+create table public.prospects (id uuid primary key default gen_random_uuid());
+create table public.employees (id uuid primary key default gen_random_uuid(), first_name text, last_name text, email text, phone text, info jsonb, docs jsonb, form_token text, updated_at timestamptz);
+create table public.contacts (id uuid primary key default gen_random_uuid()); create table public.project_members (id uuid primary key default gen_random_uuid());
+create table public.budget_lines (id uuid primary key default gen_random_uuid(), show_id uuid, amount numeric, label text);
+create table public.user_preferences (email text primary key);
+create table public.mail_threads (id uuid primary key default gen_random_uuid(), mailbox text not null default 'anthony', subject text, prospect_id uuid);
+alter table public.mail_threads enable row level security;
+create policy mailbox_owner on public.mail_threads for all to authenticated using (public.is_mailbox_owner(mailbox)) with check (public.is_mailbox_owner(mailbox));
+grant usage on schema public, auth to authenticated; alter default privileges in schema public grant all on tables to authenticated; grant all on all tables in schema public to authenticated;
+SQL
+for f in v2_04_trajets v2_05_billetterie v2_07_notes_frais v2_08_tournees v2_09_espaces v2_10_securite; do sudo -u postgres $PSQL -f supabase/migrations/2026-12-03_$f.sql >/dev/null 2>&1 || true; done
+sudo -u postgres $PSQL -f supabase/migrations/2026-12-03_v2_12_messagerie_multicomptes.sql 2>&1 | grep -v NOTICE || true
+sudo -u postgres $PSQL -f supabase/migrations/2026-12-03_v2_12_messagerie_multicomptes.sql 2>&1 | grep -v "NOTICE\|already exists\|does not exist" || true
+sudo -u postgres $PSQL -t -A <<'SQL' 2>&1 | sed 's/^psql:[^:]*:[0-9]*: NOTICE:  /  /' | grep -v '^$'
+create or replace function pg_temp.ok(c boolean, m text) returns void language plpgsql as $f$ begin if c is not true then raise exception 'ÉCHEC : %', m; end if; raise notice 'OK %', m; end $f$;
+grant all on all tables in schema public to authenticated;
+insert into mail_comptes (id, titulaire, fournisseur, adresse) values ('00000000-0000-0000-0000-0000000000e1', 'anthony@lartboristerie.com', 'imap', 'contact@pyrprod-fictif.invalid');
+insert into mail_threads (id, mailbox, subject) values ('00000000-0000-0000-0000-0000000000f1', 'compte:00000000-0000-0000-0000-0000000000e1', 'Personnel'),
+  ('00000000-0000-0000-0000-0000000000f2', 'compte:00000000-0000-0000-0000-0000000000e1', 'Rattaché'), ('00000000-0000-0000-0000-0000000000f3', 'anthony', 'Boîte anthony@');
+insert into prospects (id) values ('00000000-0000-0000-0000-0000000000a1');
+insert into mail_rattachements (thread_id, prospect_id) values ('00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000a1');
+set request.jwt.claims = '{"email":"production@lartboristerie.com"}'; set role authenticated;
+select pg_temp.ok((select array_agg(subject order by subject) = '{Rattaché}' from mail_threads), 'autre membre : seulement les conversations rattachées (personnel privé, boîte anthony@ inchangée)');
+select pg_temp.ok((select count(*) = 0 from mail_comptes), 'compte d''un autre : invisible');
+reset role; update mail_comptes set partage_avec = '{production@lartboristerie.com}';
+set request.jwt.claims = '{"email":"production@lartboristerie.com"}'; set role authenticated;
+select pg_temp.ok((select count(*) = 2 from mail_threads), 'boîte partagée : toutes ses conversations');
+set request.jwt.claims = '{"email":"anthony@lartboristerie.com"}';
+select pg_temp.ok((select count(*) = 3 from mail_threads), 'titulaire : tout');
+insert into mail_rattachements (thread_id, structure_id) select '00000000-0000-0000-0000-0000000000f2', gen_random_uuid() where false;
+do $f$ begin insert into mail_rattachements (thread_id, prospect_id) values ('00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000a1'); raise exception 'ÉCHEC : rattachement en double' using errcode = 'Z9999';
+exception when unique_violation then raise notice 'OK un seul rattachement par fiche (référence unique du message)'; end $f$;
+insert into mail_brouillons (cle, contenu) values ('mail:new', '{"to":"a@b.invalid"}');
+update mail_brouillons set contenu = '{"to":"c@d.invalid"}', version = 2;
+do $f$ begin update mail_brouillons set contenu = '{"to":"ancien"}', version = 2; raise exception 'ÉCHEC : brouillon écrasé' using errcode = 'Z9999';
+exception when sqlstate '40001' then raise notice 'OK brouillon jamais écrasé par une version plus ancienne'; end $f$;
+select 'BILAN v2_12 : tous les essais sont passés';
+SQL

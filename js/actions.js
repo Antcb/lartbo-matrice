@@ -13,6 +13,7 @@ import { NDF_ACTIONS } from './ndf.js';
 import { TM_ACTIONS } from './tournees.js';
 import { ESP_ACTIONS } from './espaces.js';
 import { SEC_ACTIONS } from './securite.js';
+import { MESS_ACTIONS } from './messagerie-comptes.js';
 import { afterFeeChange, askConfirmation, becameConfirmed, sendConfirmation, validateTerms } from './confirm-flow.js';
 import { go, render } from './app.js';
 import { BILL_KINDS, payeeParMouvements, billLockReason, billPct, changeBlocked, insertBlocked, commissionState, emittedLinesOf, isProdCommission, freezeOnEmit, isInvoiced, payAmount, paymentsOf, payVat, soldeInvoiced } from './calc.js';
@@ -98,11 +99,14 @@ export const ACTIONS = {
   ...TM_ACTIONS,
   ...ESP_ACTIONS,
   ...SEC_ACTIONS,
+  ...MESS_ACTIONS,
   fuelPrice: t => majPrixCarburant(t.dataset.fuel, t.value),   // chantier v2, §12 : prix de référence du carburant
   ...BUDGET_ACTIONS,
   ...ANNUL_ACTIONS,
   ...REPORT_ACTIONS,
   employeeCard: t => editEmployee(t.dataset.id),
+  dockReduire: t => t.closest('dialog')?.classList.toggle('reduit'),   // rédaction non bloquante (chantier v2, §36)
+  dockAgrandir: t => { const d = t.closest('dialog'); d?.classList.remove('reduit'); d?.classList.toggle('plein'); },
   closeModal: t => (t.dataset.level==='2' ? $('#modal2') : $('#modal')).close(),
   // suppression depuis une fenêtre : fenêtre de dialogue de l'application (Q20) — Annuler, Échap ou clic dehors ne suppriment jamais rien
   modalDelete: async t => { const lvl = Number(t.dataset.level||1), m = MODALS[lvl];

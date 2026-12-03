@@ -7,6 +7,8 @@
  *   - réponse / réponse à tous / transfert / nouveau : brouillon ou envoi dans le fil ; journal du suivi écrit par la synchronisation,
  *     seulement une fois l'envoi confirmé par Gmail (aucun doublon : identifiant Gmail du message).
  */
+import { mailParts as listeAdresses } from './utils.js';
+import { identiteParDefaut, identitesDisponibles, enTetesReponse } from './messagerie-multi.js';
 import { go, render } from './app.js';
 import { insert, openStored, sb, uploadFiles } from './data.js';
 import { attOk, attSizeHTML, fill, mailVars, todoOk, tplLabel } from './mail.js';
@@ -41,7 +43,7 @@ export const linkState = t => t.link_status === 'manuel' && !t.structure_id && !
 export const fwdListed = a => !(a?.inline && /^image\//i.test(a.mime || ''));
 
 /** État de l'espace Mails (mémoire de la page) */
-export const M = {owner: undefined, filter: 'inbox', label: '', labels: null, search: null, open: null, thread: null, loading: false, error: '', images: new Set(), focus: null};
+export const M = {compte: null, owner: undefined, filter: 'inbox', label: '', labels: null, search: null, open: null, thread: null, loading: false, error: '', images: new Set(), focus: null};
 
 export const fmtSize = n => !n ? '' : n > 1e6 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko';
 export const labelName = id => SYSTEM_LABELS[id] || (M.labels || []).find(l => l.id === id)?.name || id;
@@ -86,9 +88,11 @@ export function threadsShown(){
   if (M.filter === 'search' && M.search) list = list.filter(t => M.search.includes(t.gmail_thread_id));
   else if (M.filter === 'inbox') list = list.filter(t => (t.labels || []).includes('INBOX'));
   else if (M.filter === 'unread') list = list.filter(t => t.unread);
+  else if (M.filter === 'starred') list = list.filter(t => (t.labels || []).includes('STARRED'));
   else if (M.filter === 'link') list = list.filter(t => t.link_status === 'a_rattacher' && !(t.labels || []).includes('SPAM'));
   else if (M.filter === 'label' && M.label === ARCHIVED) list = list.filter(isArchived);
   else if (M.filter === 'label' && M.label) list = list.filter(t => (t.labels || []).includes(M.label));
+  if (M.compte) list = list.filter(t => (t.mailbox || 'anthony') === M.compte);   // un compte ; sinon boîte de réception unifiée (chantier v2, §31)
   if (q) list = list.filter(t => [t.subject, t.snippet, ...(t.participants || []), structName(t.structure_id)].some(x => String(x || '').toLowerCase().includes(q)));
   return list.sort((a, b) => String(b.last_message_at || '').localeCompare(String(a.last_message_at || '')));
 }
@@ -297,7 +301,12 @@ export async function compose(mode, row = null, msg = null){
   let files = saved.files || (mode === 'forward' ? [] : []), draftId = saved.draft_id || null, wantDraft = false;
   // transfert : seules les vraies pièces jointes d'origine (les images intégrées au texte ne sont ni listées ni jointes)
   const keepFwd = mode === 'forward' ? (base?.attachments || []).filter(fwdListed) : [];
-  const sig = setting('prospect_signature') || '';
+  // (chantier v2, §31–§32) identités d'expédition : boîte anthony@ (script Gmail) + comptes ajoutés (IMAP / SMTP) de la personne ;
+  // proposée par défaut : l'adresse qui a reçu le message ; la signature suit l'identité choisie
+  const idents = [{adresse: MAILBOX_ADDR(), nom: '', transport: 'gmail', signature_html: setting('prospect_signature') || '', defaut: true},
+    ...identitesDisponibles(S.db.mail_comptes || [], S.user?.email).filter(x => x.adresse !== MAILBOX_ADDR())];
+  const identDefaut = (base && identiteParDefaut(base, idents)) || idents[0];
+  const sig = identDefaut.signature_html || '';
   const subjectDefault = !base ? '' : mode === 'forward' ? (/^(tr|fwd?)\s*:/i.test(base.subject) ? base.subject : 'Tr : ' + base.subject) : (/^re\s*:/i.test(base.subject) ? base.subject : 'Re: ' + base.subject);
   const tpls = S.db.mail_templates.slice().sort((a, b) => (a.kind || '').localeCompare(b.kind || '') || (a.name || '').localeCompare(b.name || ''));
   // même ordre que tous les choix d'artiste (v1.66.3) : activité des 30 derniers jours, score historique, puis par nom
@@ -308,6 +317,8 @@ export async function compose(mode, row = null, msg = null){
     <div class="mail-grid">
       <label for="mc-contact" class="rcpt-who">Interlocuteur</label><span class="mail-to rcpt-who"><select id="mc-contact"><option value="">— aucun —</option>${contacts.map(c => `<option value="${c.id}" ${c.id === ctx.contact_id ? 'selected' : ''}>${esc(c.display_name)}${contactMails(c) ? ` · ${esc(contactMails(c))}` : ' (pas de mail)'}</option>`).join('')}</select>
         <small class="muted">prénom et balises des modèles ; ne change pas les destinataires</small><span class="rcpt-propose"></span></span>
+      ${idents.length > 1 ? `<label for="mc-from">De</label><span class="mail-to"><select id="mc-from">${idents.map((x, i) => `<option value="${i}" ${x === identDefaut ? 'selected' : ''}>${esc(x.nom ? x.nom + ' <' + x.adresse + '>' : x.adresse)}</option>`).join('')}</select>
+        <small class="muted">répondre depuis une autre adresse garde le fil de la conversation</small></span>` : ''}
       <label for="mc-to-q">À</label>${recipientsField('mc-to', ctx.structure_id || null, {value: saved.to ?? targets.to, label: 'Destinataires', interlocutor: 'mc-contact'})}
       <label for="mc-cc-q">Copie</label>${recipientsField('mc-cc', ctx.structure_id || null, {value: saved.cc ?? targets.cc, label: 'Copies'})}
       <label for="mc-bcc-q">Copie cachée</label>${recipientsField('mc-bcc', ctx.structure_id || null, {value: saved.bcc || '', label: 'Copies cachées'})}
@@ -340,7 +351,7 @@ export async function compose(mode, row = null, msg = null){
       if (files.some(f => f.on && !f.size)) { toast('Une pièce jointe a une taille inconnue : retire-la ou ajoute le fichier lui-même', true); return false; }
       if (totalMb() * 1048576 > GMAIL_MAX_BYTES) { toast(`Message trop lourd : environ ${totalMb().toFixed(1).replace('.', ',')} Mo une fois encodé, pièces jointes comprises (Gmail : 25 Mo au plus). Rien n’est parti.`, true); return false; }
       if (!(await attOk(files))) return false;
-      if (send && !(await confirmAsk('Envoyer le mail ?', `Le mail part maintenant à ${m.to}${m.cc ? ` (copie : ${m.cc})` : ''}${m.bcc ? ` (copie cachée : ${m.bcc})` : ''}, depuis ${MAILBOX_ADDR()}.`, 'Envoyer le mail'))) return false;
+      if (send && !(await confirmAsk('Envoyer le mail ?', `Le mail part maintenant à ${m.to}${m.cc ? ` (copie : ${m.cc})` : ''}${m.bcc ? ` (copie cachée : ${m.bcc})` : ''}, depuis ${(idents[Number($('#mc-from')?.value ?? idents.indexOf(identDefaut))] || idents[0]).adresse}.`, 'Envoyer le mail'))) return false;
       try {
         // pièces jointes : lien temporaire DÉDIÉ de 10 min (lu une seule fois par le script), stockage « artiste » ou « suivi » —
         // jamais le lien de 6 h mis en cache pour l'affichage (signedUrl)
@@ -348,6 +359,16 @@ export async function compose(mode, row = null, msg = null){
           ? {url: (await sb.storage.from(f.bucket || 'suivi').createSignedUrl(f.path, MAIL_LINK_SECONDS)).data?.signedUrl, name: f.name}
           : {id: f.file_id, name: f.name}));
         if (attachments.some(a => !a.url && !a.id)) throw new Error('Une pièce jointe est illisible : rien n’est parti.');
+        const ident = idents[Number($('#mc-from')?.value || idents.indexOf(identDefaut))] || idents[0];
+        if (ident.transport === 'smtp'){   // compte IMAP / SMTP (OVH…) : envoi par la fonction mail-imap, dans le fil (In-Reply-To, References)
+          if (!send){ keep(); toast('Brouillon gardé dans MATRICE (les brouillons d’un compte IMAP ne sont pas encore envoyés au serveur)'); return false; }
+          const enTetes = base && mode !== 'new' && mode !== 'forward' ? enTetesReponse(base) : {};
+          const {data: r, error: e} = await sb.functions.invoke('mail-imap', {body: {action: 'envoyer', compte_id: ident.compte_id, identite: ident.adresse, to: listeAdresses(m.to), cc: listeAdresses(m.cc), bcc: listeAdresses(m.bcc),
+            subject: m.subject || enTetes.subject || '', html: wrapMail(m.html), in_reply_to: enTetes.in_reply_to || null, references: enTetes.references || null}});
+          if (e || !r?.ok) throw new Error(r?.error || 'Envoi impossible : fonction mail-imap indisponible (non déployée)');
+          clearDraft(key); toast(`Mail envoyé depuis ${ident.adresse}`); render(); return true;
+        }
+        if (ident.adresse !== MAILBOX_ADDR()) throw new Error('Cette adresse ne peut pas encore envoyer par la boîte Gmail');
         const out = await callProspect('compose', {mode, thread_id: row?.gmail_thread_id || null, message_id: base?.id || null, to: m.to, cc: m.cc, bcc: m.bcc,
           subject: mode === 'reply' || mode === 'reply_all' ? '' : m.subject, html: wrapMail(m.html), attachments, keep_attachments: !!$('#mc-keep')?.checked, send, draft_id: draftId});
         if (send){
