@@ -12,6 +12,7 @@ import { BILLETTERIE_ACTIONS } from './billetterie.js';
 import { NDF_ACTIONS } from './ndf.js';
 import { TM_ACTIONS } from './tournees.js';
 import { ESP_ACTIONS } from './espaces.js';
+import { SEC_ACTIONS } from './securite.js';
 import { afterFeeChange, askConfirmation, becameConfirmed, sendConfirmation, validateTerms } from './confirm-flow.js';
 import { go, render } from './app.js';
 import { BILL_KINDS, payeeParMouvements, billLockReason, billPct, changeBlocked, insertBlocked, commissionState, emittedLinesOf, isProdCommission, freezeOnEmit, isInvoiced, payAmount, paymentsOf, payVat, soldeInvoiced } from './calc.js';
@@ -96,6 +97,7 @@ export const ACTIONS = {
   ...NDF_ACTIONS,
   ...TM_ACTIONS,
   ...ESP_ACTIONS,
+  ...SEC_ACTIONS,
   fuelPrice: t => majPrixCarburant(t.dataset.fuel, t.value),   // chantier v2, §12 : prix de référence du carburant
   ...BUDGET_ACTIONS,
   ...ANNUL_ACTIONS,

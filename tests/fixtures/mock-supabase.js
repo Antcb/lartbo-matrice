@@ -54,7 +54,7 @@
         body: '**Confirmation envoyée** · Salle Exemple\n**Objet :** Confirmation Artiste Alpha\n\nBonjour Camille',
         body_html: '<div>Bonjour <b>Camille</b>,</div><table width="400" align="center"><tr><td colspan="2">Cachet : 4 000 € HT</td></tr></table><div><a href="https://example.com/fiche">Fiche de renseignements</a></div>' },
     ],
-    prospect_files: [], budget_lines: [], trajets: [], ticket_releves: [], ndf_notes: [], ndf_depenses: [], ndf_avances: [], tournees: [], tournee_membres: [], tournee_evenements: [], tournee_hebergements: [], tournee_repas: [], tournee_transports: [], materiel: [], ata_carnets: [], guest_demandes: [], tournee_publications: [], tournee_liens: [], tournee_annonces: [], tournee_regimes: [], espace_comptes: [], espace_dispos: [], dispo_demandes: [], dispo_reponses: [], espace_modifs: [], prestataire_factures: [], spectacles: [], structure_events: [], project_logs: [], project_members: [], attachments: [],
+    prospect_files: [], budget_lines: [], trajets: [], ticket_releves: [], ndf_notes: [], ndf_depenses: [], ndf_avances: [], tournees: [], tournee_membres: [], tournee_evenements: [], tournee_hebergements: [], tournee_repas: [], tournee_transports: [], materiel: [], ata_carnets: [], guest_demandes: [], tournee_publications: [], tournee_liens: [], tournee_annonces: [], tournee_regimes: [], espace_comptes: [], espace_dispos: [], dispo_demandes: [], dispo_reponses: [], espace_modifs: [], prestataire_factures: [], profils: [], utilisateur_profils: [], spectacles: [], structure_events: [], project_logs: [], project_members: [], attachments: [],
     notifications: [{ id: 'nt-1', title: 'Notification de test', body: 'Artiste Alpha', created_at: new Date().toISOString(), read_by: [], show_id: 'sh-1' }],
     employees: [{ id: 'em-1', last_name: 'EXEMPLE', first_name: 'Dominique', email: 'dominique@example.com', active: true, info: {}, docs: [], form_token: 'jeton-rh-test-00000001' }],
     mail_templates: [{ id: 'mt-1', project_id: ART, kind: 'confirmation', name: 'Confirmation (test)', subject: 'Confirmation {{artiste}}', html: '<div>Bonjour {{contact}}</div>', attachments: [] }],
@@ -130,7 +130,11 @@
       if (st.op === 'upsert' && table === 'settings') { const now = window.__SERVER_NOW || new Date().toISOString(), arr = Array.isArray(st.patch) ? st.patch : [st.patch];
         st.patch = arr.map(p => p.key !== 'delais' || !p.value || typeof p.value !== 'object' ? p : { ...p, value: Object.fromEntries(Object.entries(p.value).map(([k, l]) =>
           [k, Array.isArray(l) ? l.map(v => v && typeof v === 'object' ? { ...v, ...(v.from === '@enregistrement' ? { from: now } : {}), ...(v.at === '@enregistrement' ? { at: now } : {}) } : v) : l])) }); }
-      if (st.op === 'upsert') { const arr = Array.isArray(st.patch) ? st.patch : [st.patch]; arr.forEach(p => { const r = rows.find(x => (p.id && x.id === p.id) || (p.key && x.key === p.key)); r ? Object.assign(r, p) : rows.push({ ...p }); }); return { data: clone(arr), error: null }; }
+      if (st.op === 'upsert') { const arr = Array.isArray(st.patch) ? st.patch : [st.patch];
+        // (chantier v2) clé par adresse (utilisateur_profils) et identifiant posé par la base pour une ligne nouvelle ; .single() : la ligne
+        const out = arr.map(p => { const r = rows.find(x => (p.id && x.id === p.id) || (p.key && x.key === p.key) || (!p.id && !p.key && p.email && x.email === p.email));
+          if (r) return Object.assign(r, p); const n = { ...(p.id || p.key || p.email ? {} : { id: uid() }), ...p }; rows.push(n); return n; });
+        return { data: clone(st.single ? out[0] : out), error: null }; }
       // window.__DELETE_ERROR = { table: {code, message} } : suppression refusée par la base (ex. clé étrangère, v1.60.3)
       if (st.op === 'delete' && window.__DELETE_ERROR && window.__DELETE_ERROR[table]) return { data: null, error: window.__DELETE_ERROR[table] };
       if (st.op === 'delete') { const keep = rows.filter(r => !match(r)); rows.length = 0; rows.push(...keep); return { data: null, error: null }; }
@@ -167,6 +171,7 @@
   const RPC = {
     // chantier v2 §64–§68 (imitation simplifiée des fonctions espace_*, migration v2_09) : window.__ESPACE = réponse d'espace_donnees
     espace_donnees: () => window.__ESPACE || { etat: 'sans_acces' },
+    mes_droits: () => window.__DROITS ?? null,   // chantier v2 §16 : droits du compte (null = tous)
     espace_dispo: () => true, espace_dispo_repondre: () => true, espace_annonce_lue: () => true, espace_invitation: () => 'id-invitation',
     espace_modif: ({ p_champ }) => ['email', 'iban', 'bic', 'ssn', 'first_name', 'last_name', 'id_no', 'passport_no'].includes(p_champ) ? 'a_valider' : 'appliquee',
     espace_depense: () => 'id-depense', espace_facture: () => 'id-facture',

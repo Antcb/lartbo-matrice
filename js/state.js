@@ -25,7 +25,8 @@ export const TABLES = ['structures','contacts','contact_structures','projects','
   'ndf_notes', 'ndf_depenses', 'ndf_avances',   // notes de frais (chantier v2, §69–§75 ; migration v2_07)
   'tournees', 'tournee_membres', 'tournee_evenements', 'tournee_hebergements', 'tournee_repas', 'tournee_transports', 'materiel', 'ata_carnets',
   'guest_demandes', 'tournee_publications', 'tournee_liens', 'tournee_annonces',
-  'espace_comptes', 'espace_dispos', 'dispo_demandes', 'dispo_reponses', 'espace_modifs', 'prestataire_factures'];   // espaces individuels (chantier v2, §64–§68 ; migration v2_09)   // Tour Management (chantier v2, §48–§63 ; migration v2_08) ; tournee_regimes lue à la demande (gestionnaires)
+  'espace_comptes', 'espace_dispos', 'dispo_demandes', 'dispo_reponses', 'espace_modifs', 'prestataire_factures',
+  'profils', 'utilisateur_profils'];   // profils et droits (chantier v2, §16 ; migration v2_10) ; historique et corbeille lus à la demande   // espaces individuels (chantier v2, §64–§68 ; migration v2_09)   // Tour Management (chantier v2, §48–§63 ; migration v2_08) ; tournee_regimes lue à la demande (gestionnaires)
   // tables du chantier v2 : absentes tant que leur migration n'est pas appliquée
 
 export const S = {

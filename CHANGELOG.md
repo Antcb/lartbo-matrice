@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.90.0 — 03/12/2026
+- chantier v2 — sécurité (R15–R19) : double authentification (obligation par entreprise ou par compte), profils et droits appliqués par la base, historique des modifications et corbeille, entreprise propriétaire des données
+
+
 ## 1.89.0 — 03/12/2026
 - chantier v2 — espaces individuels (R64–R68) : comptes sur invitation, droits par type de poste réglés par Anthony, disponibilités et demandes, dossier administratif (modifications sensibles validées), notes de frais et factures des prestataires depuis l'espace
 

@@ -18,6 +18,7 @@ export async function loadAll(){
   // espace de test : l'équipe = les comptes de la table app_users du projet de test
   if (!CFG.TEAM){ const {data} = await sb.from('app_users').select('*'); CFG.TEAM = (data || []).map(u => u.email); (data || []).forEach(u => { if (u.display_name) TEAM_NAMES[u.email] = u.display_name; }); }
   // résumés IA restés en attente (IA saturée) : réessayés une fois les suivis chargés
+  try { const {chargerDroits} = await import('./securite.js'); await chargerDroits(); } catch { /* migration v2_10 absente : tous les droits */ }
   S.dataLoaded = true; planRetries();
 }
 

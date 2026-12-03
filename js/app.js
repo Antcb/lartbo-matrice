@@ -16,7 +16,7 @@ import { loadAll, save, sb } from './data.js';
 import { S, localSet, setProjects } from './state.js';
 import { $, esc, fmtDate, MAIL_MSG, fieldError, mailOk, toast } from './utils.js';
 import { autosizeAll } from './ui/modal.js';
-import { loginHTML } from './views/auth.js';
+import { afficherCode, loginHTML } from './views/auth.js';
 import { attachMap, viewBooking } from './views/booking.js';
 import { viewCommunication } from './views/communication.js';
 import { viewContacts } from './views/contacts.js';
@@ -38,6 +38,7 @@ import { viewMails } from './views/mails.js';
 import { viewFrais } from './ndf.js';
 import { attachTourMap, viewTournees } from './tournees.js';
 import { viewEspaces } from './espaces.js';
+import { codeNecessaire, vueAutorisee } from './securite.js';
 import { startRealtime } from './realtime.js';
 import { bootTrace, startDiag } from './diag.js';
 
@@ -49,7 +50,7 @@ function header(){
   return `${ENV === 'test' ? `<div class="test-banner">${TEST_APP_NOTICE} <a href="?prod">Revenir à la vraie Matrice</a></div>` : ''}<header class="top"><div class="top-row">
     <a class="brand" href="#" data-view="todo" aria-label="L'ArtBoristerie Productions — accueil">
       <img class="brand-logo" src="assets/logo.png" alt="L'ArtBoristerie Productions" width="104" height="39"><img class="brand-picto" src="assets/picto.png" alt="L'ArtBoristerie Productions" width="27" height="32"></a>
-    <nav class="tabs" role="tablist">${VIEWS.map(([k,l])=>`<button class="tab" role="tab" data-view="${k}" aria-selected="${S.view===k}">${l}</button>`).join('')}</nav>
+    <nav class="tabs" role="tablist">${VIEWS.filter(([k]) => vueAutorisee(k)).map(([k,l])=>`<button class="tab" role="tab" data-view="${k}" aria-selected="${S.view===k}">${l}</button>`).join('')}</nav>
     <div class="top-right">
       <button class="btn icon ghost bell ${unread.length?'has':''}" data-act="toggleNotifs" aria-label="Notifications${unread.length?` (${unread.length} non lues)`:''}" aria-expanded="${!!S.notifOpen}">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg>
@@ -115,6 +116,7 @@ export function render(){
   const fk = focusKey(document.activeElement);
   const scroll = saveScroll($('#main'));
   if (!(S.view in VIEW_FN)) S.view = 'booking';
+  if (!vueAutorisee(S.view)) S.view = VIEWS.map(v => v[0]).find(vueAutorisee) || 'settings';   // onglet non autorisé (profil, §16)
   app.innerHTML = header() + `<main id="main" class="view-${S.view}"></main>`;
   const main = $('#main');
   main.innerHTML = VIEW_FN[S.view]();
@@ -200,13 +202,15 @@ export async function boot(){
   startDiag(sb);
   const {data:{session}} = await sb.auth.getSession();
   S.user = session?.user || null;
+  // session ouverte mais pas encore vérifiée par code (double authentification, chantier v2 §16) : code demandé avant toute donnée
+  if (S.user && await codeNecessaire()){ const u = S.user; S.user = null; render(); afficherCode(u); }
   if (S.user){ $('#app').innerHTML = '<div class="loading"><img src="assets/picto.png" alt="" width="54" height="64"><span>Chargement…</span></div>'; await loadAll(); }
   render();
   if (S.user){ startRealtime(render); bootTrace(); openDeepLink(); }
   sb.auth.onAuthStateChange(async (ev, session) => {
     // (v1.66, relecture B5) autre compte connecté dans un autre onglet : page rechargée (aucune donnée du compte précédent gardée)
     if (ev==='SIGNED_IN' && S.user && session?.user?.id && session.user.id !== S.user.id){ location.reload(); return; }
-    if (ev==='SIGNED_IN' && !S.user){ S.user=session.user; await loadAll(); render(); startRealtime(render); openDeepLink(); }
+    if (ev==='SIGNED_IN' && !S.user && !(await codeNecessaire())){ S.user=session.user; await loadAll(); render(); startRealtime(render); openDeepLink(); }
     if (ev==='SIGNED_OUT' && S.user){ S.user=null; location.reload(); }
   });
 }
