@@ -63,9 +63,10 @@ as $$
 declare emise boolean := public.payment_is_emitted(p); ht numeric; s public.shows; r jsonb; t numeric;
 begin
   if p.kind = 'artbo' and exists (select 1 from public.shows x where x.id = p.show_id and coalesce(x.prod_mode, 'production') <> 'booking') then return 0; end if;
-  ht := public.payment_amount_now(p);
+  -- taux réel : TTC ÷ HT relevés dans Pennylane (HT de la Matrice si le HT relevé manque), arrondi au dixième (relecture B1)
+  ht := case when coalesce(p.invoiced_ht, 0) > 0 then p.invoiced_ht else public.payment_amount_now(p) end;
   if emise and p.invoiced_ttc is not null and coalesce(ht, 0) <> 0 then
-    t := round((p.invoiced_ttc / ht - 1) * 100, 2); return case when abs(t) < 0.005 then 0 else t end;
+    t := round((p.invoiced_ttc / ht - 1) * 100, 1); return case when abs(t) < 0.05 then 0 else t end;
   end if;
   if p.vat_regime in ('autoliquidation', 'non_soumise') then return 0; end if;
   if p.vat_rate is not null then return p.vat_rate; end if;
@@ -84,7 +85,7 @@ grant execute on function public.payment_vat(public.show_payments) to authentica
 create or replace function public.payment_ttc_facture(p public.show_payments) returns numeric
  language sql stable security definer set search_path = public, pg_temp
 as $$
-  select case when public.payment_is_emitted(p) and p.invoiced_ttc is not null and coalesce(public.payment_amount_now(p), 0) <> 0 then p.invoiced_ttc
+  select case when public.payment_is_emitted(p) and p.invoiced_ttc is not null and (coalesce(p.invoiced_ht, 0) > 0 or coalesce(public.payment_amount_now(p), 0) <> 0) then p.invoiced_ttc
               else round(coalesce(public.payment_amount_now(p), 0) * (1 + public.payment_vat(p) / 100), 2) end
 $$;
 revoke all on function public.payment_ttc_facture(public.show_payments) from public, anon;

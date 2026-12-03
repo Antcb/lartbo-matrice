@@ -44,6 +44,7 @@ alter table public.trajets enable row level security;
 drop policy if exists team_all on public.trajets;
 create policy team_all on public.trajets for all to authenticated using (public.is_team()) with check (public.is_team());
 revoke all on public.trajets from anon;
+revoke truncate on public.trajets from authenticated;   -- relecture : jamais de vidage global depuis l'application
 do $$ begin
   if exists (select 1 from pg_proc where proname = 'touch_updated_at' and pronamespace = 'public'::regnamespace) then
     drop trigger if exists trajets_touch on public.trajets;

@@ -71,9 +71,11 @@ export function tvaLigne({p, show, project, regles = [], emise = false, ht = nul
   const regimeLigne = ['autoliquidation', 'non_soumise'].includes(p?.vat_regime) ? p.vat_regime : null;
   const tauxLigne = num(p?.vat_rate);
   let out;
-  const ttcF = num(p?.invoiced_ttc), htN = num(ht);
+  // taux réel : TTC ÷ HT RELEVÉS dans Pennylane (le HT de la Matrice seulement si le HT relevé manque) ; arrondi au dixième
+  // (des montants arrondis au centime donneraient 5,49 % au lieu de 5,5 %) — relecture B1 du 03/12/2026
+  const ttcF = num(p?.invoiced_ttc), htF = num(p?.invoiced_ht), htN = htF > 0 ? htF : num(ht);
   if (emise && ttcF != null && htN){
-    const taux = Math.round((ttcF / htN - 1) * 10000) / 100;
+    const taux = Math.round((ttcF / htN - 1) * 1000) / 10;
     out = {taux: Math.abs(taux) < 0.005 ? 0 : taux, regime: regimeLigne || 'taux', source: 'facture', ttcFacture: ttcF};
   }
   else if (regimeLigne) out = {taux: 0, regime: regimeLigne, source: 'ligne'};

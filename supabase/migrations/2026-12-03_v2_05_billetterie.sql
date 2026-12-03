@@ -62,7 +62,7 @@ create policy team_read on public.ticket_releves for select to authenticated usi
 create policy team_insert on public.ticket_releves for insert to authenticated with check (public.is_team());
 create policy team_update on public.ticket_releves for update to authenticated using (public.is_team()) with check (public.is_team());
 revoke all on public.ticket_releves from anon;
-revoke delete on public.ticket_releves from authenticated;   -- un relevé s'annule (motif), il ne s'efface pas
+revoke delete, truncate on public.ticket_releves from authenticated;   -- un relevé s'annule (motif), il ne s'efface pas
 do $$ begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
      and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'ticket_releves') then

@@ -61,6 +61,11 @@ select pg_temp.ok(pg_temp.tva('00000000-0000-0000-0000-0000000000d2') = 0, 'fact
 do $$ begin update public.show_payments set vat_regime = 'exoneree' where id = '00000000-0000-0000-0000-0000000000d2';
   raise exception 'ÉCHEC : régime inconnu accepté' using errcode = 'Z9999';
 exception when check_violation then raise notice 'OK régime inconnu refusé'; end $$;
+-- 4 bis. relecture B1 : taux réel sur le HT RELEVÉ (1 266 € TTC pour 1 200 € HT relevés, ligne Matrice à 1 000 €) → 5,5 %
+reset role; set request.jwt.claims = '{"role":"service_role"}'; set role service_role;
+insert into public.show_payments (id, show_id, kind, amount, invoice_number, invoiced_ttc, invoiced_ht) values
+  ('00000000-0000-0000-0000-0000000000d6', '00000000-0000-0000-0000-0000000000c3', 'autre', 1000, 'F-FICTIF-3', 1266, 1200);
+select pg_temp.ok(pg_temp.tva('00000000-0000-0000-0000-0000000000d6') = 5.5 and pg_temp.ttcf('00000000-0000-0000-0000-0000000000d6') = 1266, 'taux réel sur le HT relevé : 5,5 % (et non 26,6 %), TTC 1 266 €');
 -- 5. annulation d'une date en booking : encaissé HT de la commission en autoliquidation (570 TTC = 570 HT, et non 475)
 reset role; reset request.jwt.claims;
 insert into public.reglements (payment_id, sens, etat, montant_ttc, date) values ('00000000-0000-0000-0000-0000000000d1', 'encaissement', 'fait', 570, '2025-12-20');

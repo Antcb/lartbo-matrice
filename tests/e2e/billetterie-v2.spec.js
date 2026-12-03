@@ -13,7 +13,8 @@ async function seed(page) {
     const app = await import('./js/app.js'); app.go('ticketing'); S.tab['fold:bil-bt-1'] = true; app.render(); }, SHOW);
 }
 const db = (page, t) => page.evaluate(t => structuredClone(window.__DB[t] || []), t);
-const jour = async (m, v) => { const t = m.locator('.dt:has(input.dt-val[name=releve_le]) input.dt-txt'); await t.fill(v); await t.blur(); };
+const jour = async (m, v) => { const t = m.locator('.dt:has(input.dt-val[name=releve_le]) input.dt-txt'); await t.fill(v); await t.blur();
+  await expect(m.locator('input.dt-val[name=releve_le]')).toHaveValue(v.split('/').reverse().join('-')); };   // date prise avant l'enregistrement (essai stable sous charge)
 const bloc = page => page.locator('[data-billetterie="bt-1"]');
 
 test('Relevé global (recette estimée) puis ventilé : évolution, indicateurs, reprise dans le budget de production', async ({ page }) => {
@@ -25,6 +26,7 @@ test('Relevé global (recette estimée) puis ventilé : évolution, indicateurs,
   await jour(m, `01/12/${Y}`);
   await m.locator('[name=total_vendus]').fill('120');
   await m.locator('button[type=submit]').click();
+  await expect(m).not.toBeVisible();
   await expect.poll(async () => (await db(page, 'ticket_releves')).length).toBe(1);
   await expect(bloc(page)).toContainText('Recette brute estimée');
   await expect(bloc(page)).toContainText('2 600,40');   // 120 × prix moyen prévisionnel 21,67 €

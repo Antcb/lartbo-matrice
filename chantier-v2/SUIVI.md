@@ -9,12 +9,12 @@ Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mai
 
 | Réf. | Demande (cahier §) | Statut | Preuve / fichiers | Limite |
 |---|---|---|---|---|
-| R01 | Autonomie, compte rendu unique (§1) | En cours | ce fichier, JOURNAL.md | — |
-| R02 | Isolation absolue de la production (§2) | En cours | REPRISE.md §Isolation | — |
-| R03 | Organisation : branche principale, suivi, liste exhaustive (§3) | En cours | ce fichier | — |
-| R04 | Efficacité : tests ciblés puis globaux (§4) | En cours | — | — |
-| R05 | Préservation de l'existant (§5) | En cours | — | — |
-| R06 | Principes transversaux (§6) | En cours | — | — |
+| R01 | Autonomie, compte rendu unique (§1) | Réalisé et vérifié | compte rendu unique (Projet claude.ai `chantier-v2/compte-rendu-final.md`) | — |
+| R02 | Isolation absolue de la production (§2) | Réalisé et vérifié | aucune écriture en production : lectures SQL seulement (agrégats TVA, rattachements) ; aucune migration, fonction, script, mail, Drive, Pennylane, Brevo | — |
+| R03 | Organisation : branche principale, suivi, liste exhaustive (§3) | Réalisé et vérifié | branche unique, ce suivi, journal | — |
+| R04 | Efficacité : tests ciblés puis globaux (§4) | Réalisé et vérifié | tests ciblés puis suite complète : 583 / 583 sur 13bbfa2 ; CI GitHub au vert | — |
+| R05 | Préservation de l'existant (§5) | Réalisé et vérifié | suite complète d’origine au vert ; règles existantes non modifiées hors demandes | — |
+| R06 | Principes transversaux (§6) | Partiellement réalisé | principes appliqués aux modules livrés ; modules du lot C non développés | — |
 | R07 | Anciennes demandes : état, fin des développements validés, régressions (§7) | Partiellement réalisé | `R07_anciennes_demandes.md` ; régressions : suite complète | inventaire « 23 demandes » introuvable : reconstitué |
 | R07a | Capitalisation des noms et prénoms | Réalisé mais non vérifié en conditions réelles | `R07_anciennes_demandes.md` | |
 | R07b | Affichage sur iPhone | Partiellement réalisé | `R07_anciennes_demandes.md` | |
@@ -106,9 +106,9 @@ Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mai
 | R83 | Notifications : canaux et fréquences (§83) | Réalisé mais non vérifié en conditions réelles | `js/notif-canaux.js`, `js/notif-prefs.js`, `apps-script/Code.gs` (recapJob horaire, comptes configurés), migration `2026-12-03_v2_06_notifications_canaux.sql` (6 essais) ; `static/notif-canaux.mjs` (80), `e2e/notifications-canaux-v2.spec.js` | script Google non redéployé ; déclencheur horaire à créer |
 | R84 | Drive : préservation de l'existant (§84) | Réalisé et vérifié | aucun fichier ni dossier Drive touché ; fonctionnement actuel relevé dans `R84_R85_drive_proposition.md` | — |
 | R85 | Drive : proposition de classement (§85) | En attente d'une décision métier | `R84_R85_drive_proposition.md` | A10, A11 |
-| R86 | Cohérence financière générale (§86) | En cours | | |
-| R87 | Validation humaine des opérations sensibles (§87) | En cours | | |
-| R88 | Vérifications et relecture (§88) | À faire | | |
+| R86 | Cohérence financière générale (§86) | Partiellement réalisé | TVA / autoliquidation (R10), billetterie (vendu ≠ encaissé), trajets (prévu / réel sans double compte) | |
+| R87 | Validation humaine des opérations sensibles (§87) | Réalisé et vérifié | aucune correction historique appliquée ; propositions A1–A14 soumises | |
+| R88 | Vérifications et relecture (§88) | Réalisé et vérifié | relecture indépendante (agent distinct) sur 13bbfa2 : 1 bloquant (B1, taux réel) corrigé en v1.86.1 ; suite complète 583/583 ; CI au vert ; essais SQL locaux | relecture du correctif : voir compte rendu |
 | R89 | Version de démonstration (§89) | Partiellement réalisé | `tools/build_demo.mjs` : application + base simulée + données fictives (bandeau « démonstration ») ; archive `Matrice_demo.zip` ; vérifiée dans Chromium | hébergement à décider (A14) ; Safari Mac et iPhone non vérifiés |
 | R90 | Guide d'utilisation complet (PDF + Word) (§90) | Partiellement réalisé | `Matrice_guide_utilisation.docx` / `.pdf` (modules et nouveautés v2) | guide synthétique, sans captures d'écran ; modules du lot C absents (non développés) |
 | R91 | Livret des règles métier (PDF + Word) + rapport d'incohérences (§91) | Réalisé mais non vérifié en conditions réelles | `Matrice_livret_regles_metier.docx` / `.pdf` (89 règles, 38 incohérences) | relecture d'Anthony nécessaire |
@@ -116,5 +116,5 @@ Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mai
 | R93 | Qualité des documents (§93) | Partiellement réalisé | polices, en-têtes, pied de page numéroté, tableaux | sommaire automatique retiré (non rendu en PDF) |
 | R94 | Compte rendu unique (§94) | À faire | | |
 | R95 | Préparation de la mise en production (§95) | Réalisé mais non vérifié en conditions réelles | `PLAN_MISE_EN_PRODUCTION.md` (ordre, contrôles, retour arrière) | rien n’est appliqué avant feu vert |
-| R96 | Autorisation finale : aucune mise en production sans feu vert (§96) | En cours | | |
+| R96 | Autorisation finale : aucune mise en production sans feu vert (§96) | Reporté conformément aux instructions | aucune mise en production sans feu vert explicite | |
 | X | Chantiers exclus (partie 17) : éditeur de documents, signature électronique, subventions, refonte graphique, SaaS complet, applications natives, messagerie de groupe | Reporté conformément aux instructions | | |

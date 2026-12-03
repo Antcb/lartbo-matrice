@@ -31,6 +31,10 @@ const releve = t({kind: 'artbo', invoiced_ttc: 570}, {emise: true, ht: 570});
 eq([releve.taux, releve.source, releve.ttcFacture], [0, 'facture', 570], 'référence Pennylane : 570 € TTC → 0 %');
 eq(t({kind: 'artbo', invoiced_ttc: 684}, {emise: true, ht: 570}).taux, 20, 'référence Pennylane à 684 € : 20 %');
 eq(t({kind: 'artbo', invoiced_ttc: 570}, {emise: false, ht: 570}).source, 'regle', 'TTC relevé ignoré tant que la facture n’est pas émise');
+// relecture B1 : le taux réel se calcule sur le HT RELEVÉ, pas sur le HT de la Matrice ; arrondi au dixième
+eq(t({kind: 'solde', invoiced_ttc: 1266, invoiced_ht: 1200}, {emise: true, ht: 1000}).taux, 5.5, 'HT Pennylane 1 200 ≠ HT Matrice 1 000 : 5,5 % (et non 26,6 %)');
+eq(t({kind: 'solde', invoiced_ttc: 1055, invoiced_ht: 1000.13}, {emise: true, ht: 1000}).taux, 5.5, 'arrondis au centime : 5,5 % (et non 5,49 %)');
+eq(t({kind: 'solde', invoiced_ttc: 1266, invoiced_ht: 1200}, {emise: true, ht: 1000}).ttcFacture, 1266, 'TTC de référence : celui de Pennylane');
 // régime noté sur la ligne, distinct d'un taux à 0 %
 eq([t({kind: 'artbo', vat_regime: 'autoliquidation'}, {emise: true, ht: 570}).regime, t({kind: 'artbo', vat_regime: 'autoliquidation'}, {emise: true, ht: 570}).suggestion], ['autoliquidation', null], 'autoliquidation notée : conforme à la règle');
 const zero = t({kind: 'artbo', vat_rate: 0}, {emise: true, ht: 570});
