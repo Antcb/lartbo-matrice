@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.89.0 — 03/12/2026
+- chantier v2 — espaces individuels (R64–R68) : comptes sur invitation, droits par type de poste réglés par Anthony, disponibilités et demandes, dossier administratif (modifications sensibles validées), notes de frais et factures des prestataires depuis l'espace
+
+
 ## 1.88.0 — 03/12/2026
 - chantier v2 — Tour Management (R48–R63) : tournées et dates isolées, équipe, planning dynamique (relatif, après minuit, fuseaux, conflits), hébergements et chambres, repas / per diem, transports, carte, matériel et carnets ATA (préparatoires), invitations, feuilles de route publiées, liens privés révocables, annonces ciblées, consultation mobile hors connexion
 

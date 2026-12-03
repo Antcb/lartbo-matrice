@@ -68,7 +68,7 @@ CSP = ("default-src 'self'; script-src 'self' 'sha256-{importmap}'; style-src 's
        "https://dthfocplfzzmkgaxhmwk.supabase.co wss://dthfocplfzzmkgaxhmwk.supabase.co https://data.geopf.fr https://photon.komoot.io "
        "https://nominatim.openstreetmap.org https://router.project-osrm.org; "
        "frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'")
-for page in (index, root / "fiche.html", root / "rh.html", root / "artiste.html", root / "route.html"):   # pages publiques : fiche de renseignements, fiche salarié, fiche artiste
+for page in (index, root / "fiche.html", root / "rh.html", root / "artiste.html", root / "route.html", root / "espace.html"):   # pages publiques : fiche de renseignements, fiche salarié, fiche artiste
     if not page.exists(): continue
     s = page.read_text(encoding="utf-8")
     s = re.sub(r"<!-- import-map:début.*?import-map:fin -->", block, s, flags=re.S)
@@ -78,6 +78,6 @@ for page in (index, root / "fiche.html", root / "rh.html", root / "artiste.html"
     meta = f'<meta http-equiv="Content-Security-Policy" content="{CSP.format(importmap=digest)}">'
     if "Content-Security-Policy" in s: s = re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>', meta, s)
     else: s = s.replace('<meta name="viewport"', meta + '\n  <meta name="viewport"', 1)
-    s = re.sub(r'(css/styles\.css|css/fiche\.css|js/app\.js|js/fiche\.js|js/rh\.js|js/artiste\.js|js/route-page\.js)\?v=[\w.-]+', lambda m: f"{m.group(1)}?v={version}", s)
+    s = re.sub(r'(css/styles\.css|css/fiche\.css|js/app\.js|js/fiche\.js|js/rh\.js|js/artiste\.js|js/route-page\.js|js/espace-page\.js)\?v=[\w.-]+', lambda m: f"{m.group(1)}?v={version}", s)
     page.write_text(s, encoding="utf-8")
 print(f"version {version} — {len(mods)} modules")

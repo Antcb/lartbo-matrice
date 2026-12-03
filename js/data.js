@@ -640,7 +640,9 @@ async function mailToJournal(pid, m, importKey = null, gmailId = null, quiet = f
 /** Ouvre un fichier du stockage privé (lien temporaire) */
 export async function openStored(path){
   const w = window.open('', '_blank');
-  const {data, error} = await sb.storage.from('suivi').createSignedUrl(path, 3600);
+  // « espace:<chemin> » : fichier déposé par une personne dans son espace individuel (stockage « espace », chantier v2 §67–§68)
+  const [bucket, p] = /^espace:/.test(path) ? ['espace', path.slice(7)] : ['suivi', path];
+  const {data, error} = await sb.storage.from(bucket).createSignedUrl(p, 3600);
   if (error){ if (w) w.close(); return toast('Ouverture impossible : '+error.message, true); }
   if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
 }

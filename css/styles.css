@@ -1096,3 +1096,4 @@ tr.row-warn td{background:var(--danger-tint)}
 .route-annonce.importante{border-left-color:var(--danger)}
 .route-etat{color:var(--muted);font-size:13px}
 .tm-map-el{width:100%;height:100%}
+.espace-tete{margin-bottom:var(--sp-2)}

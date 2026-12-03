@@ -54,7 +54,7 @@
         body: '**Confirmation envoyée** · Salle Exemple\n**Objet :** Confirmation Artiste Alpha\n\nBonjour Camille',
         body_html: '<div>Bonjour <b>Camille</b>,</div><table width="400" align="center"><tr><td colspan="2">Cachet : 4 000 € HT</td></tr></table><div><a href="https://example.com/fiche">Fiche de renseignements</a></div>' },
     ],
-    prospect_files: [], budget_lines: [], trajets: [], ticket_releves: [], ndf_notes: [], ndf_depenses: [], ndf_avances: [], tournees: [], tournee_membres: [], tournee_evenements: [], tournee_hebergements: [], tournee_repas: [], tournee_transports: [], materiel: [], ata_carnets: [], guest_demandes: [], tournee_publications: [], tournee_liens: [], tournee_annonces: [], tournee_regimes: [], spectacles: [], structure_events: [], project_logs: [], project_members: [], attachments: [],
+    prospect_files: [], budget_lines: [], trajets: [], ticket_releves: [], ndf_notes: [], ndf_depenses: [], ndf_avances: [], tournees: [], tournee_membres: [], tournee_evenements: [], tournee_hebergements: [], tournee_repas: [], tournee_transports: [], materiel: [], ata_carnets: [], guest_demandes: [], tournee_publications: [], tournee_liens: [], tournee_annonces: [], tournee_regimes: [], espace_comptes: [], espace_dispos: [], dispo_demandes: [], dispo_reponses: [], espace_modifs: [], prestataire_factures: [], spectacles: [], structure_events: [], project_logs: [], project_members: [], attachments: [],
     notifications: [{ id: 'nt-1', title: 'Notification de test', body: 'Artiste Alpha', created_at: new Date().toISOString(), read_by: [], show_id: 'sh-1' }],
     employees: [{ id: 'em-1', last_name: 'EXEMPLE', first_name: 'Dominique', email: 'dominique@example.com', active: true, info: {}, docs: [], form_token: 'jeton-rh-test-00000001' }],
     mail_templates: [{ id: 'mt-1', project_id: ART, kind: 'confirmation', name: 'Confirmation (test)', subject: 'Confirmation {{artiste}}', html: '<div>Bonjour {{contact}}</div>', attachments: [] }],
@@ -165,6 +165,12 @@
       payments: DB.show_payments.filter(r => r.show_id === id).length, budget_lines: DB.budget_lines.filter(r => r.show_id === id).length,
       tasks: DB.tasks.filter(r => r.show_id === id).length, closures: DB.result_closures.filter(r => r.show_id === id).length }; };
   const RPC = {
+    // chantier v2 §64–§68 (imitation simplifiée des fonctions espace_*, migration v2_09) : window.__ESPACE = réponse d'espace_donnees
+    espace_donnees: () => window.__ESPACE || { etat: 'sans_acces' },
+    espace_dispo: () => true, espace_dispo_repondre: () => true, espace_annonce_lue: () => true, espace_invitation: () => 'id-invitation',
+    espace_modif: ({ p_champ }) => ['email', 'iban', 'bic', 'ssn', 'first_name', 'last_name', 'id_no', 'passport_no'].includes(p_champ) ? 'a_valider' : 'appliquee',
+    espace_depense: () => 'id-depense', espace_facture: () => 'id-facture',
+    espace_modif_traiter: ({ p_id, p_valider }) => { const m = DB.espace_modifs.find(x => x.id === p_id); if (m) m.statut = p_valider ? 'appliquee' : 'refusee'; return p_valider ? 'appliquee' : 'refusee'; },
     // chantier v2 §61 (imitation de route_get / route_lu, migration v2_08) : dernière version publiée pour le destinataire du lien
     route_get: ({ p_token }) => { const l = DB.tournee_liens.find(x => x.token === p_token); if (!l) return { etat: 'inconnu' }; if (l.revoque_le) return { etat: 'revoque' };
       const t = DB.tournees.find(x => x.id === l.tournee_id), p = DB.tournee_publications.filter(x => x.tournee_id === l.tournee_id).sort((a, b) => b.version - a.version)[0];
@@ -668,7 +674,7 @@
         auth: {
           getSession: async () => ({ data: { session: window.__NO_SESSION ? null : { user: { email: USER } } } }),
           onAuthStateChange: cb => { window.__AUTH_CB = cb; return { data: { subscription: { unsubscribe() {} } } }; },   // window.__AUTH_CB(ev, session) : événement simulé
-          signOut: async () => ({ error: null }), signInWithPassword: async () => ({ data: {}, error: null }), signInWithOtp: async () => ({ error: null }),
+          signOut: async () => ({ error: null }), signInWithPassword: async () => ({ data: {}, error: null }), signInWithOtp: async () => ({ error: null }), verifyOtp: async () => ({ data: {}, error: null }),
         },
       };
     },

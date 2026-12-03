@@ -37,11 +37,12 @@ import { viewTodo } from './views/todo.js';
 import { viewMails } from './views/mails.js';
 import { viewFrais } from './ndf.js';
 import { attachTourMap, viewTournees } from './tournees.js';
+import { viewEspaces } from './espaces.js';
 import { startRealtime } from './realtime.js';
 import { bootTrace, startDiag } from './diag.js';
 
 const VIEW_FN = {booking:viewBooking, production:viewProduction, ticketing:viewTicketing, communication:viewCommunication,
-  projects:viewProjects, todo:viewTodo, prospects:viewProspects, mails:viewMails, contacts:viewContacts, structures:viewStructures, settings:viewSettings, employees:viewEmployees, frais:viewFrais, tournees:viewTournees};
+  projects:viewProjects, todo:viewTodo, prospects:viewProspects, mails:viewMails, contacts:viewContacts, structures:viewStructures, settings:viewSettings, employees:viewEmployees, frais:viewFrais, tournees:viewTournees, espaces:viewEspaces};
 
 function header(){
   const unread = unreadNotifs();

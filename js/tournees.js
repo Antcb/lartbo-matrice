@@ -14,13 +14,14 @@ import { prixCarburant, vehicules } from './trajets.js';
 import { geocode, route } from './geo.js';
 import { CHAMBRES, ETATS_MATERIEL, MOMENTS, POSTES, PRISES, PROVENANCES, RUBRIQUES, TRANSPORTS, TYPES_EVT, ataEcheances, ataListe, capaciteChambre, conflits, controleChambres,
   controleTransport, decaler, destinataires, droitsMembre, DROITS_DEFAUT, dupliquer, feuilleDeRoute, guestControle, guestEtat, hm, instant, labelDe, liensCarte, lignesBudgetRepas,
-  listeChargement, num, parseHm, posteLabel, prochainsDeparts, resoudre, routeCompatible, totauxRepas, typeLabel } from './tournees-regles.js';
+  listeChargement, num, parseHm, posteLabel, present, prochainsDeparts, resoudre, routeCompatible, totauxRepas, typeLabel } from './tournees-regles.js';
 import { openModal } from './ui/modal.js';
 import { askText, confirmAsk, copyText } from './ui/dialog.js';
 import { tabsBar, curTab, viewHead } from './ui/bits.js';
 import { downloadCSV, esc, eur2, fmtDate, fmtShort, today, toast } from './utils.js';
 import { render } from './app.js';
 import { feuilleHTML } from './feuille-rendu.js';
+import { conflitsMembre } from './espaces.js';
 export { feuilleHTML };
 
 const GEST_DEFAUT = ['anthony@lartboristerie.com', 'production@lartboristerie.com'];
@@ -116,10 +117,10 @@ function planningHTML(t, ctx){
 function equipeHTML(t, ctx){
   const gest = estGestionnaire();
   return `<div class="vh-actions mb-sm"><button class="btn sm primary" data-act="tmMembre" data-t="${t.id}">Ajouter une personne</button><button class="btn sm" data-act="tmEquipeProjet" data-t="${t.id}">Reprendre l’équipe habituelle du projet</button></div>
-    ${ctx.membres.length ? `<div class="tbl-wrap"><table data-equipe><thead><tr><th>Personne</th><th>Fonctions</th><th>Présence</th><th>Coordonnées</th><th>Droits</th><th></th></tr></thead><tbody>${ctx.membres.map(m => { const d = droitsMembre(m, ctx.cfgPostes);
+    ${ctx.membres.length ? `<div class="tbl-wrap"><table data-equipe><thead><tr><th>Personne</th><th>Fonctions</th><th>Présence</th><th>Coordonnées</th><th>Droits</th><th></th></tr></thead><tbody>${ctx.membres.map(m => { const d = droitsMembre(m, ctx.cfgPostes), ko = m.mail ? conflitsMembre(m.mail, ctx.jours.map(j => j.date).filter(x => present(m, x))) : [];
       return `<tr data-membre="${m.id}"><td><b>${esc(m.nom)}</b>${m.remplace_id ? ` <span class="small">remplace ${esc(nomM(m.remplace_id))}</span>` : ''}${m.employee_id ? ' <span class="badge tag">salarié</span>' : ''}</td>
         <td>${(m.postes || []).map(posteLabel).map(esc).join(', ') || '<span class="warn-txt small">fonction à indiquer</span>'}</td>
-        <td class="small">${(m.periodes || []).length ? m.periodes.map(p => `${p.du ? fmtDate(p.du) : '…'} → ${p.au ? fmtDate(p.au) : '…'}`).join(', ') : 'toute la tournée'}${(m.absences || []).length ? ` · absent ${m.absences.map(fmtDate).join(', ')}` : ''}</td>
+        <td class="small">${(m.periodes || []).length ? m.periodes.map(p => `${p.du ? fmtDate(p.du) : '…'} → ${p.au ? fmtDate(p.au) : '…'}`).join(', ') : 'toute la tournée'}${(m.absences || []).length ? ` · absent ${m.absences.map(fmtDate).join(', ')}` : ''}${ko.length ? `<br><span class="warn-badge" data-indispo>indisponible le ${ko.map(k => fmtDate(k.date)).join(', ')}${ko[0].note ? ' (' + esc(ko[0].note) + ')' : ''}</span>` : ''}</td>
         <td class="small">${esc(m.telephone || '')} ${esc(m.mail || '')}</td><td class="small">${d.general ? 'vision générale' : 'sa feuille'}${d.rubriques.has('finances') ? ' · finances' : ''}</td>
         <td class="nowrap"><button class="btn sm" data-act="tmMembre" data-t="${t.id}" data-id="${m.id}">Modifier</button>${gest ? `<button class="btn sm ghost" data-act="tmRegime" data-id="${m.id}">Régime / allergies</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted">Aucune personne dans l’équipe.</p>'}
     <p class="help">Régimes et allergies : visibles des seuls gestionnaires de tournée (Réglages) et saisis seulement avec l’accord de la personne.</p>`;
