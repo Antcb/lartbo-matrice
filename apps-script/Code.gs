@@ -412,7 +412,13 @@ var NOTIF_CATS_ = {
   echeances_fin: ['facture_acompte', 'solde_envoi', 'facture_envoi', 'booking_commission', 'acompte_paye', 'solde_paye', 'autre_payee',
     'booking_commission_payee', 'commission', 'commission_partenaire', 'annulation_facture', 'annulation_avoir', 'annulation_remboursement'],
   rappels_production: ['boucle_accueil', 'boucle_com'],
-  formulaires: ['fiche', 'artiste', 'rh']
+  formulaires: ['fiche', 'artiste', 'rh'],
+  echeances_admin: ['ata_echeance'],
+  tournees: ['tournee_publication', 'tournee_annonce', 'tournee_depart'],
+  disponibilites: ['dispo_reponse', 'dispo_indispo'],
+  invitations: ['guest_demande'],
+  notes_frais: ['ndf_soumise', 'ndf_a_corriger', 'ndf_validee', 'ndf_refusee', 'ndf_remboursee', 'ndf_partiellement_remboursee'],
+  validations: ['espace_modif', 'prestataire_facture']
 };
 
 /** Catégorie DÉSACTIVABLE d'une notification ({kind, dedupe_key}), ou '' (indispensable, inconnue : toujours envoyée) */

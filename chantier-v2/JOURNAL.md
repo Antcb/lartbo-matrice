@@ -59,3 +59,4 @@
 - 03/12 — **R30 à R39** : v1.92.0. Messagerie multicomptes (comptes IMAP / SMTP, identités, réponse depuis une autre adresse, trois colonnes, rédaction non bloquante, rattachements multiples, ordre). Migration v2_12 (6 essais), 22 essais statiques, 3 essais navigateur ; essais mails existants (35) repassés.
 - 03/12 — **R41 à R47** : v1.93.0. Campagnes Brevo (fonction brevo-campagnes, onglet Communication › Campagnes Brevo, lettres par blocs, sélections). 13 essais statiques, 2 essais navigateur.
 - 03/12 — **R76 à R81** : v1.94.0. Embauches et paie (Salariés › Embauches et paie), étude Movinmotion (R77_movinmotion.md). Migration v2_14, 10 essais statiques, 1 essai navigateur.
+- 03/12 — **R82** : v1.95.0. Notifications des nouveaux modules (catégories, émission par la base, rappels datés). Migration v2_15 (4 essais), 81 essais de catégories, essais navigateur des notifications (8) repassés.

@@ -83,7 +83,7 @@
       // seulement, instant de la désactivation posé par le serveur (gardé tant que la catégorie reste désactivée)
       if (table === 'user_preferences' && st.op === 'upsert') { const p = st.patch, email = String(p.email || '').trim().toLowerCase();
         if (email !== USER) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy for table "user_preferences"' } };
-        const OK = ['contrats_confirmer', 'contrats_envoyer', 'contrats_signer', 'relances_prospection', 'reponses_mails', 'echeances_fin', 'rappels_production', 'formulaires'];
+        const OK = ['contrats_confirmer', 'contrats_envoyer', 'contrats_signer', 'relances_prospection', 'reponses_mails', 'echeances_admin', 'echeances_fin', 'rappels_production', 'formulaires', 'tournees', 'disponibilites', 'invitations', 'notes_frais', 'validations'];
         const bad = Object.keys(p.notif_off || {}).find(k => !OK.includes(k)); if (bad) return { data: null, error: { code: 'P0001', message: 'Catégorie de notifications inconnue ou impossible à désactiver : ' + bad } };
         let r = rows.find(x => x.email === email); const avant = r?.notif_off || {}, now = window.__SERVER_NOW || new Date().toISOString();
         const off = !('notif_off' in p) ? avant : Object.fromEntries(Object.keys(p.notif_off || {}).map(k => [k, avant[k] || now]));   // colonne absente de l'envoi : inchangée (comme la base)

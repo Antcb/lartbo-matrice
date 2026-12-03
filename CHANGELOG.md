@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.95.0 — 03/12/2026
+- chantier v2 — notifications des nouveaux modules (R82) : tournées et feuilles de route, disponibilités, invitations, notes de frais, validations et documents, échéances ATA ; mêmes préférences, canaux et fréquences
+
+
 ## 1.94.0 — 03/12/2026
 - chantier v2 — embauches et paie (R76–R81) : récapitulatif des embauches, informations manquantes, types de rémunération, suivi, export pour Movinmotion, import des coûts employeurs définitifs ; étude de faisabilité
 
