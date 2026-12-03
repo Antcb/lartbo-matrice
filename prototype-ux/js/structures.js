@@ -203,9 +203,9 @@
       <div class="stc-hero-id">${mono(s, true)}<div class="stc-hero-t"><p class="stc-kind">${esc(s.tags.join(' · ') || 'Type non renseigné')}${isInactive(s) ? ' · <span class="stc-offt">inactive</span>' : ''}</p>
         <h1>${esc(s.name)}</h1>
         <p class="stc-loc">${icon('map-pin', 'sm')}<span><b>${esc(s.city || 'Ville non renseignée')}</b>${placeLine(s) ? ` · ${esc(placeLine(s))}` : ''}</span></p>
-        <ul class="stc-rel" aria-label="Relation avec ${esc(s.name)}">${relItems.map(x => `<li>${x}</li>`).join('')}</ul>
         <p class="stc-addr">${site}<span class="chip">Données fictives</span></p>
         <div class="stc-hero-a">${acts}</div></div></div>
+      <div class="stc-relz"><ul class="stc-rel" aria-label="Relation avec ${esc(s.name)}">${relItems.map(x => `<li>${x}</li>`).join('')}</ul>${relLine(s)}</div>
       <aside class="stc-pcard" aria-labelledby="stc-pc-h"><p class="stc-pc-l" id="stc-pc-h">${pc && (pc.roles || []).includes('★') ? 'Contact principal' : 'Contact'}</p>${pc ? `<p class="stc-pc-n"><b>${esc(pc.display_name)}</b>${(pc.roles || []).includes('★') ? ' <span class="star" aria-label="contact principal">★</span>' : ''}</p>
         <p class="stc-pc-r">${esc(role || 'Fonction non renseignée')}</p><p class="stc-pc-x">${contactLinks(pc)}</p>${(pc.roles || []).includes('★') ? '' : '<p class="hint">Aucun contact marqué ★ (principal) : premier contact rattaché.</p>'}${cs.length > 1 ? `<p class="hint">+ ${cs.length - 1} autre${cs.length > 2 ? 's' : ''} contact${cs.length > 2 ? 's' : ''} : ${esc(cs.filter(c => c !== pc).map(c => c.display_name).join(', '))}</p>` : ''}`
         : '<p class="muted">Aucun contact lié. Rattache-le dans l’accueil de la fiche.</p>'}</aside>
@@ -236,11 +236,28 @@
     return `<div class="stc-home"><div class="stc-main">${history(s)}<div class="stc-side">${tasks}</div></div><div class="stc-side">${contacts}${place}</div></div>`;
   }
   // V9.1 : historique de la relation — dates (Booking) et échanges (journal des suivis), du plus récent au plus ancien
-  function history(s){
-    const { esc, icon } = X();
-    const ev = [...showsOf(s.id).map(x => ({ d: x.date, k: 'date', sg: BK().stage(x.status), t: `${BK().projName(x.project_id)} — ${x.status}`, h: [x.venue !== s.name ? x.venue : '', x.fee_ht ? X().eur(x.fee_ht) : '', x.archived_at ? 'date archivée' : ''].filter(Boolean).join(' · '), act: `data-act="stcShow" data-id="${x.id}"` })),
+  // V15 : événements de la relation (dates Booking + échanges des suivis), partagés par l'historique et la ligne de relation
+  function relEvents(s){
+    return [...showsOf(s.id).map(x => ({ d: x.date, k: 'date', sg: BK().stage(x.status), t: `${BK().projName(x.project_id)} — ${x.status}`, h: [x.venue !== s.name ? x.venue : '', x.fee_ht ? X().eur(x.fee_ht) : '', x.archived_at ? 'date archivée' : ''].filter(Boolean).join(' · '), act: `data-act="stcShow" data-id="${x.id}"` })),
       ...prospectsOf(s.id).flatMap(p => SVM().logsOf(p.id).filter(l => l.date).map(l => ({ d: l.date, k: 'log', t: `${l.kind}${l.contact_name ? ` · ${l.contact_name}` : ''}`, h: String(l.body || '').replace(/\*\*/g, '').split('\n')[0].slice(0, 110), act: `data-act="stcSuiviOpen" data-id="${p.id}"` })))]
       .sort((a, b) => b.d.localeCompare(a.d));
+  }
+  // V15 : ligne de relation — six mois avant / six mois après aujourd'hui ; échanges sous la ligne, dates au-dessus (forme = statut)
+  function relLine(s){
+    const { esc } = X(), ev = relEvents(s), t0 = new Date(TODAY), DAY = 864e5, span = 183;
+    const pos = d => Math.round(((new Date(d) - t0) / DAY + span) / (2 * span) * 1000) / 10;
+    const inR = e => { const x = pos(e.d); return x >= 0 && x <= 100; };
+    const M = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    const ticks = []; for (let k = -6; k <= 6; k++){ const d = new Date(t0.getFullYear(), t0.getMonth() + k, 1); const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; const x = pos(iso); if (x >= 0 && x <= 100) ticks.push([x, k % 3 === 0 ? M[d.getMonth()] : '']); }
+    const marks = ev.filter(inR).map(e => `<span class="rl-m ${e.k === 'date' ? 'is-date sg-' + (e.sg || 'int') : 'is-log'}" style="left:${pos(e.d)}%" title="${esc(BK().fmtMed(e.d) + ' ' + e.d.slice(0, 4) + ' — ' + e.t)}"></span>`).join('');
+    const past = ev.filter(e => e.d <= TODAY).length, fut = ev.filter(e => e.d > TODAY).length;
+    return `<figure class="rl" aria-label="Relation dans le temps : ${past} élément${past > 1 ? 's' : ''} passé${past > 1 ? 's' : ''}, ${fut} à venir">
+      <div class="rl-track" aria-hidden="true">${ticks.map(([x, l]) => `<span class="rl-t ${l ? 'has-l' : ''}" style="left:${x}%">${l ? `<span>${esc(l)}</span>` : ''}</span>`).join('')}<span class="rl-now" style="left:50%"><span>aujourd’hui</span></span>${marks}</div>
+      <figcaption class="rl-leg" aria-hidden="true"><span><i class="rl-k is-log"></i>échange</span><span><i class="rl-k is-date sg-conf"></i>date confirmée</span><span><i class="rl-k is-date sg-opt"></i>option</span><span><i class="rl-k is-date sg-int"></i>intérêt</span></figcaption></figure>`;
+  }
+  function history(s){
+    const { esc, icon } = X();
+    const ev = relEvents(s);
     const shown = ST.histAll ? ev : ev.slice(0, 8);
     return `<section class="stc-hist" aria-labelledby="stc-h-h"><div class="stc-ps-h"><h2 id="stc-h-h">Historique de la relation <span class="count">${ev.length}</span></h2><span class="hint">Dates et échanges, du plus récent au plus ancien</span></div>
       ${ev.length ? '' : '<p class="muted">Aucune date ni aucun échange avec cette structure pour l’instant.</p>'}

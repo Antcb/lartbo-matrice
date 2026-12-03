@@ -3065,3 +3065,207 @@ input.input[type=date]::-webkit-datetime-edit{padding:0}
 .page-structures .stc-tl-b{display:block}
 .page-projets .pj-fold>summary{font-size:var(--fs-list)}
 .page-structures .stc-card-a,.page-structures .stc-card h3{font-size:calc(1.25rem * var(--ts))}
+
+/* ═════════════════ V15 — Répertoire « instrument » ═════════════════
+   Famille : surfaces plates à filets, noms en Space Grotesk, chiffres et étiquettes courtes en chasse fixe (IBM Plex Mono),
+   sections numérotées 01, 02…, une seule couleur active (l'accent existant). Signatures sans photo :
+   Projets = frise de la saison ; Structures = ligne de relation dans le temps ; Contacts = index alphabétique et touches de contact. */
+#main .page-projets,#main .page-structures,#main .page-contacts{--v-lab:calc(.8125rem * var(--ts));--v-name:calc(2.1rem * var(--ts));--v-line:var(--hair-strong);--v-ink3:color-mix(in srgb, var(--c-ink-2) 55%, transparent)}
+#main .v-lab,#main .page-projets .pj-meta,#main .page-projets .pj-feat-l,#main .page-projets .pj-sub,#main .page-structures .stc-hero .stc-kind,#main .page-structures .stc-pc-l,#main .page-contacts .rep-kind,#main .page-contacts .ct-tile-l,#main .page-structures .stc-card .stc-kind{font-family:var(--font-mono);font-size:var(--v-lab);font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--c-ink-2)}
+/* sections numérotées */
+#main .page-projets .pj-body,#main .page-structures .stc-home,#main .page-contacts .ct-cols{counter-reset:vsec}
+#main .page-projets .pj-body .pj-h,#main .page-structures .stc-home h2,#main .page-contacts .ct-cols .ct-h{counter-increment:vsec;display:flex;align-items:baseline;gap:10px;font-family:var(--font-display);font-size:calc(1.05rem * var(--ts));font-weight:600;letter-spacing:-.01em}
+#main .page-projets .pj-body .pj-h::before,#main .page-structures .stc-home h2::before,#main .page-contacts .ct-cols .ct-h::before{content:counter(vsec, decimal-leading-zero);font-family:var(--font-mono);font-size:var(--v-lab);font-weight:500;color:var(--c-ink-2);letter-spacing:.04em}
+#main .page-projets .count,#main .page-structures .count,#main .page-contacts .count{font-family:var(--font-mono);font-weight:500}
+
+/* ───────── PROJETS · liste : nom, frise de la saison, prochaines dates ───────── */
+#main .page-projets .pj-card{grid-template-columns:minmax(13rem,17rem) minmax(16rem,1.25fr) minmax(15rem,1fr);gap:10px 28px;padding:18px var(--rp-pad,20px);align-items:center}
+#main .page-projets .pj-card-a{font-family:var(--font-display);font-size:calc(1.4rem * var(--ts));font-weight:600;letter-spacing:-.02em;line-height:1.1}
+#main .page-projets .pj-id{gap:6px}
+#main .page-projets .pj-stats{display:flex;gap:4px 14px;margin:2px 0 0}
+#main .page-projets .pj-stats dd{font-family:var(--font-mono);font-weight:600;font-size:var(--fs-list)}
+#main .page-projets .pj-tix{gap:3px}
+#main .page-projets .pj-tix li{grid-template-columns:6.6rem minmax(0,1fr)}
+#main .page-projets .pj-tix .pj-pd b,#main .page-projets .pj-tix .pj-pd span{font-family:var(--font-mono);font-size:var(--fs-list);font-weight:500}
+#main .page-projets .pj-tix .pj-pd b{font-weight:600}
+/* frise de saison */
+.ss{margin:0;min-width:0}
+.ss-g{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));border:1px solid var(--v-line,var(--hair-strong));border-radius:6px;overflow:hidden}
+.ss-c{position:relative;height:30px;border-left:1px solid var(--hair)}
+.ss-c:first-child{border-left:0}
+.ss-c.is-past{background:repeating-linear-gradient(135deg, transparent 0 4px, var(--hair) 4px 5px)}
+.ss-m{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:1.5px;background:var(--c-ink)}
+.ss-m.sg-opt{background:var(--c-surface);box-shadow:inset 0 0 0 1.5px var(--c-ink)}
+.ss-m.sg-int{width:2px;height:12px;margin:-6px 0 0 -1px;border-radius:1px;background:var(--c-ink-2)}
+.ss-now{position:absolute;top:0;bottom:0;width:0;border-left:1.5px solid var(--accent)}
+.ss-l{position:absolute;left:4px;bottom:1px;font-family:var(--font-mono);font-size:11px;line-height:1;color:var(--c-ink-2);pointer-events:none}
+.ss:not(.is-big) .ss-c{height:26px}
+.ss:not(.is-big) .ss-l{display:none}
+.ss.is-big .ss-c{height:54px}
+.ss.is-big .ss-l{font-size:var(--v-lab,13px);left:6px;bottom:5px}
+.ss.is-big .ss-m{top:40%;width:10px;height:10px;margin:-5px 0 0 -5px}
+.ss.is-big .ss-m.sg-int{width:2px;height:16px;margin:-8px 0 0 -1px}
+.ss-cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;margin:0 0 8px;font-family:var(--font-mono);font-size:var(--v-lab,13px);letter-spacing:.06em;text-transform:uppercase;color:var(--c-ink-2)}
+.ss-leg{display:flex;flex-wrap:wrap;gap:4px 16px;text-transform:none;letter-spacing:0;font-family:var(--font-ui);font-size:var(--fs-list);color:var(--c-ink)}
+.ss-leg>span{display:inline-flex;align-items:center;gap:7px}
+.ss-k{display:inline-block;width:9px;height:9px;border-radius:1.5px;background:var(--c-ink)}
+.ss-k.sg-opt{background:none;box-shadow:inset 0 0 0 1.5px var(--c-ink)}
+.ss-k.sg-int{width:2px;height:12px;background:var(--c-ink-2)}
+
+/* ───────── PROJETS · fiche ───────── */
+#main .page-projets .pj-stage{grid-template-columns:minmax(0,1fr) minmax(13rem,16rem);grid-template-areas:"t f" "s s";gap:18px 28px;padding:22px 24px 20px}
+#main .page-projets .pj-stage-t{grid-area:t}
+#main .page-projets .pj-feat{grid-area:f}
+#main .page-projets .pj-stage .ss{grid-area:s;padding-top:16px;border-top:1px solid var(--hair)}
+#main .page-projets .pj-stage h1{font-family:var(--font-display);font-size:var(--v-name);font-weight:600;letter-spacing:-.03em;line-height:1.05}
+#main .page-projets .pj-stage .pj-meta .chip{text-transform:none}
+#main .page-projets .pj-feat-d b{font-family:var(--font-display);font-size:calc(2.2rem * var(--ts));font-weight:600;letter-spacing:-.03em;line-height:1}
+#main .page-projets .pj-feat-d span{font-family:var(--font-mono);font-size:var(--fs-list);font-weight:500;color:var(--c-ink-2)}
+#main .page-projets .pj-feat-v{font-family:var(--font-display);font-size:calc(1.1rem * var(--ts));font-weight:600}
+#main .page-projets .pj-prog .pj-pd{display:flex;flex-direction:column}
+#main .page-projets .pj-prog .pj-pd b{font-family:var(--font-display);font-size:calc(1.4rem * var(--ts));font-weight:600}
+#main .page-projets .pj-prog .pj-pd span{font-family:var(--font-mono);font-size:var(--v-lab);color:var(--c-ink-2)}
+#main .page-projets .pj-pv b{font-family:var(--font-display);font-size:calc(1.02rem * var(--ts));font-weight:600}
+#main .page-projets .pj-ps{font-family:var(--font-mono);font-size:var(--v-lab);letter-spacing:.02em}
+#main .page-projets .pj-ld{font-family:var(--font-mono);font-size:var(--v-lab);font-weight:500;letter-spacing:.02em;color:var(--c-ink-2)}
+@container page (max-width: 980px){
+  #main .page-projets .pj-card{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-areas:"id ss" "tx tx"}
+  #main .page-projets .pj-card .pj-id{grid-area:id}#main .page-projets .pj-card .ss{grid-area:ss}#main .page-projets .pj-card .pj-tix,#main .page-projets .pj-card .pj-none{grid-area:tx}
+}
+@container page (max-width: 640px){
+  #main .page-projets .pj-card{grid-template-columns:minmax(0,1fr);grid-template-areas:"id" "ss" "tx";padding:16px}
+  #main .page-projets .pj-stage{grid-template-columns:minmax(0,1fr);grid-template-areas:"t" "f" "s";padding:16px}
+  #main .page-projets .pj-feat{padding:14px 0 0;border-left:0;border-top:1px solid var(--hair)}
+  #main .page-projets .pj-stage h1{font-size:calc(1.7rem * var(--ts))}
+  .ss.is-big .ss-c{height:44px}
+  .ss.is-big .ss-l{font-size:11px;left:3px}
+  .ss.is-big .ss-c:not(:nth-child(3n+1)) .ss-l{display:none}
+}
+
+/* ───────── STRUCTURES · liste : un tableau des départs — ville, lieu, contact, date ───────── */
+#main .page-structures .stc-card{grid-template-columns:minmax(8rem,10rem) minmax(0,1.3fr) minmax(0,1fr) minmax(10rem,12rem);grid-template-areas:"city kind rel date" "tag name rel date" "via via via via";gap:2px 24px;padding:14px 20px;align-items:center}
+#main .page-structures .stc-card-h,#main .page-structures .stc-card-t{display:contents}
+#main .page-structures .stc-card .stc-kind{grid-area:kind;align-self:end}
+#main .page-structures .stc-card h3{grid-area:name;align-self:start;margin:0;font-family:var(--font-display);font-size:calc(1.25rem * var(--ts));font-weight:600;letter-spacing:-.015em}
+#main .page-structures .stc-card .stc-card-a{font-family:inherit;font-size:inherit;font-weight:inherit}
+#main .page-structures .stc-card-loc{grid-area:city;align-self:end;margin:0;font-family:var(--font-mono);font-size:var(--fs-list);font-weight:600;letter-spacing:.04em;text-transform:uppercase;line-height:1.3}
+#main .page-structures .stc-card-loc .muted{display:none}
+#main .page-structures .stc-card .stc-off,#main .page-structures .stc-card .stc-km{grid-area:tag;justify-self:start;align-self:start}
+#main .page-structures .stc-card .stc-km{font-family:var(--font-mono);font-size:var(--v-lab)}
+#main .page-structures .stc-card-f{grid-area:date;font-family:var(--font-mono);font-size:var(--v-lab);letter-spacing:.02em;color:var(--c-ink-2)}
+@container page (max-width: 760px){
+  #main .page-structures .stc-card{grid-template-columns:minmax(0,1fr);grid-template-areas:"city" "kind" "name" "tag" "rel" "date" "via";gap:4px;padding:14px 16px}
+  #main .page-structures .stc-card .stc-kind{align-self:start}
+}
+/* ───────── STRUCTURES · fiche : fiche technique du lieu + ligne de relation ───────── */
+#main .page-structures .stc-hero.rep-folio{grid-template-columns:minmax(0,1fr) minmax(14rem,18rem);grid-template-areas:"id pc" "rl rl";gap:18px 28px;padding:22px 24px 18px}
+#main .page-structures .stc-hero h1{font-family:var(--font-display);font-size:var(--v-name);font-weight:600;letter-spacing:-.03em;line-height:1.05}
+#main .page-structures .stc-loc{font-family:var(--font-mono);font-size:var(--fs-list);letter-spacing:.03em;text-transform:uppercase;color:var(--c-ink)}
+#main .page-structures .stc-loc b{font-weight:600}
+#main .page-structures .stc-relz{grid-area:rl;display:grid;gap:10px;padding-top:16px;border-top:1px solid var(--hair)}
+#main .page-structures .stc-relz .stc-rel{margin:0;padding:0;border:0;font-size:var(--fs-list);color:var(--c-ink-2)}
+#main .page-structures .stc-relz .stc-rel li{display:inline}
+#main .page-structures .stc-relz .stc-rel li+li::before{content:none}
+#main .page-structures .stc-relz .stc-rel li:not(:last-child)::after{content:"  ·  ";white-space:pre}
+#main .page-structures .stc-pcard{grid-area:pc}
+.rl{margin:0;display:grid;gap:8px}
+.rl-track{position:relative;height:58px;border-radius:6px;background:linear-gradient(var(--v-line,var(--hair-strong)),var(--v-line,var(--hair-strong))) center/100% 1px no-repeat}
+.rl-t{position:absolute;top:22px;bottom:22px;width:0;border-left:1px solid var(--hair-strong)}
+.rl-t.has-l{top:14px;bottom:14px}
+.rl-t>span{position:absolute;bottom:-17px;left:3px;font-family:var(--font-mono);font-size:11px;color:var(--c-ink-2);white-space:nowrap}
+.rl-now{position:absolute;top:0;bottom:0;width:0;border-left:1.5px solid var(--accent)}
+.rl-now>span{position:absolute;top:-1px;left:5px;font-family:var(--font-mono);font-size:11px;color:var(--accent-ink);white-space:nowrap}
+.rl-m{position:absolute;top:50%}
+.rl-m.is-date{width:10px;height:10px;margin:-17px 0 0 -5px;border-radius:1.5px;background:var(--c-ink)}
+.rl-m.is-date.sg-opt{background:var(--c-surface);box-shadow:inset 0 0 0 1.5px var(--c-ink)}
+.rl-m.is-date.sg-int{width:2px;height:14px;margin:-19px 0 0 -1px;background:var(--c-ink-2)}
+.rl-m.is-date.sg-off{background:none;box-shadow:inset 0 0 0 1px var(--c-ink-2)}
+.rl-m.is-log{width:8px;height:8px;margin:7px 0 0 -4px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--c-ink-2);background:var(--c-surface)}
+.rl-leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:var(--fs-list);color:var(--c-ink-2)}
+.rl-leg>span{display:inline-flex;align-items:center;gap:7px}
+.rl-k{display:inline-block;width:9px;height:9px;border-radius:1.5px;background:var(--c-ink)}
+.rl-k.is-log{border-radius:50%;background:none;box-shadow:inset 0 0 0 1.5px var(--c-ink-2)}
+.rl-k.sg-opt{background:none;box-shadow:inset 0 0 0 1.5px var(--c-ink)}
+.rl-k.sg-int{width:2px;height:12px;background:var(--c-ink-2)}
+@container page (max-width: 900px){
+  #main .page-structures .stc-hero.rep-folio{grid-template-columns:minmax(0,1fr) minmax(12rem,15rem)}
+}
+@container page (max-width: 640px){
+  #main .page-structures .stc-hero.rep-folio{grid-template-columns:minmax(0,1fr);grid-template-areas:"id" "pc" "rl";padding:16px}
+  #main .page-structures .stc-hero h1{font-size:calc(1.7rem * var(--ts))}
+  #main .page-structures .stc-pcard{padding:14px 0 0;border-left:0;border-top:1px solid var(--hair)}
+}
+
+/* ───────── CONTACTS · liste : index alphabétique affirmé ───────── */
+#main .page-contacts .ct-grp{display:grid;grid-template-columns:3.5rem minmax(0,1fr);align-items:start}
+#main .page-contacts .ct-letter{position:sticky;top:0;margin:0;padding:12px 0 0 18px;font-family:var(--font-display);font-size:calc(1.6rem * var(--ts));font-weight:600;line-height:1;color:var(--c-ink);background:none;border:0}
+#main .page-contacts .ct-grp+.ct-grp{border-top:1px solid var(--hair-strong)}
+#main .page-contacts .ct-list{border-left:1px solid var(--hair)}
+#main .page-contacts .ct-name{font-family:var(--font-display);font-weight:600;letter-spacing:-.01em}
+#main .page-contacts .ct-coord .ct-tel span,#main .page-contacts .ct-tile[href^="tel:"] .ct-tile-v{font-family:var(--font-mono);letter-spacing:.02em}
+/* ───────── CONTACTS · fiche : carte de visite, touches de contact ───────── */
+#main .page-contacts .ct-idcard{padding:22px 24px 20px}
+#main .page-contacts .ct-v13 h1{font-family:var(--font-display);font-size:var(--v-name);font-weight:600;letter-spacing:-.03em;line-height:1.05}
+#main .page-contacts .ct-v13 .ct-av.big{width:52px;height:52px;border-radius:12px;background:var(--c-ink);color:var(--c-surface);font-family:var(--font-mono);font-size:calc(1rem * var(--ts));font-weight:600;letter-spacing:.04em}
+#main .page-contacts .ct-v13 .ct-hero.rep-folio{border-bottom:0;padding-bottom:16px}
+#main .page-contacts .ct-v13 .ct-reach{grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:10px}
+#main .page-contacts .ct-v13 .ct-reach li .ct-tile,#main .page-contacts .ct-v13 .ct-reach li+li .ct-tile{display:grid;gap:6px;height:100%;padding:12px 14px;border:1px solid var(--hair-strong);border-radius:10px;margin:0;background:var(--c-surface)}
+#main .page-contacts .ct-v13 .ct-tile:hover{border-color:var(--c-ink-2);background:var(--c-hover)}
+#main .page-contacts .ct-v13 .ct-tile .ico{color:var(--accent-ink)}
+#main .page-contacts .ct-v13 .ct-tile-v{font-size:calc(1.05rem * var(--ts));font-weight:600}
+#main .page-contacts .ct-v13 .ct-links-l{counter-reset:vst}
+#main .page-contacts .ct-v13 .ct-links-l>li{counter-increment:vst;display:grid;grid-template-columns:2.2rem minmax(0,1fr);align-items:start}
+#main .page-contacts .ct-v13 .ct-links-l>li::before{content:counter(vst, decimal-leading-zero);padding-top:3px;font-family:var(--font-mono);font-size:var(--v-lab);color:var(--c-ink-2)}
+#main .page-contacts .ct-v13 .ct-link-n{font-family:var(--font-display);font-size:calc(1.1rem * var(--ts));font-weight:600;letter-spacing:-.01em}
+@container page (max-width: 560px){
+  #main .page-contacts .ct-idcard{padding:16px}
+  #main .page-contacts .ct-v13 h1{font-size:calc(1.6rem * var(--ts))}
+  #main .page-contacts .ct-v13 .ct-reach{grid-template-columns:minmax(0,1fr)}
+  #main .page-contacts .ct-v13 .ct-reach li+li .ct-tile{margin-top:0}
+  #main .page-contacts .ct-grp{grid-template-columns:2.6rem minmax(0,1fr)}
+  #main .page-contacts .ct-letter{padding-left:12px;font-size:calc(1.3rem * var(--ts))}
+}
+#main .page-projets .pj-body{container-type:normal}
+#main .page-structures .stc-card-f{font-family:var(--font-ui);font-size:var(--fs-list);letter-spacing:0;color:var(--c-ink)}
+#main .page-contacts .ct-v13 .ct-links-l>li{grid-template-columns:2.2rem minmax(0,1fr) auto}
+.ss-m.sg-int{top:66%}
+.ss.is-big .ss-m.sg-int{top:62%}
+.ss-m.sg-opt{top:34%}
+.ss.is-big .ss-m.sg-opt{top:28%}
+/* V15 : l'ordre visuel suit la numérotation (01 À l'affiche, 02 En cours, 03 Derniers échanges) à toutes les largeurs */
+@container page (max-width: 900px){
+  #main .page-projets .pj-aside{order:0;border-bottom:0;border-top:1px solid var(--hair)}
+}
+/* frise : étiquettes de mois en haut, trois lignes de marques (option, confirmée, intérêt) comme une portée */
+.ss-l{top:4px;bottom:auto}
+.ss.is-big .ss-l{top:6px;bottom:auto}
+.ss.is-big .ss-c{height:62px}
+.ss.is-big .ss-m.sg-opt{top:46%}
+.ss.is-big .ss-m{top:64%}
+.ss.is-big .ss-m.sg-int{top:80%}
+#main .page-projets .pj-card .pj-id{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+#main .page-projets .pj-card .pj-id .ss{width:100%;max-width:22rem;margin-top:4px}
+#main .page-projets .pj-card .pj-sub{order:0}
+#main .page-projets .pj-card .pj-id>.ss{grid-area:auto}
+@container page (max-width: 980px){ #main .page-projets .pj-card{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-areas:"id tx"} }
+@container page (max-width: 640px){ #main .page-projets .pj-card{grid-template-columns:minmax(0,1fr);grid-template-areas:"id" "tx"} }
+.ss.is-big .ss-l,.rl-t>span,.rl-now>span{font-size:calc(.8125rem * var(--ts))}
+@container page (max-width: 640px){ .ss.is-big .ss-l{font-size:calc(.8125rem * var(--ts))} }
+.rl-t>span{bottom:-19px}
+.rl-track{margin-bottom:8px}
+#main .page-structures .stc-card .stc-pc .muted,#main .page-structures .stc-card .stc-pcn{white-space:normal;overflow:visible;text-overflow:clip}
+@container page (min-width: 761px) and (max-width: 980px){
+  #main .page-structures .stc-card{grid-template-columns:minmax(6.5rem,8rem) minmax(0,1.25fr) minmax(0,1fr) minmax(8.5rem,10rem);gap:2px 16px}
+}
+.rl-now>span{left:auto;right:6px}
+#main .page-projets .pj-meta{text-transform:none;letter-spacing:.01em}
+#main .page-structures .stc-pc-l{text-transform:none;letter-spacing:.01em}
+/* V15 : ordre validé en V9.3.1 conservé (type › nom et ville › contact › date) — la ville reste en chasse fixe sous le nom */
+#main .page-structures .stc-card{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(10rem,12rem);grid-template-areas:"kind rel date" "name rel date" "city rel date" "tag rel date" "via via via";row-gap:2px}
+#main .page-structures .stc-card-loc{align-self:start;font-size:var(--v-lab);color:var(--c-ink-2);font-weight:500;margin-top:2px}
+@container page (min-width: 761px) and (max-width: 980px){
+  #main .page-structures .stc-card{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(8.5rem,10rem)}
+}
+@container page (max-width: 760px){
+  #main .page-structures .stc-card{grid-template-columns:minmax(0,1fr);grid-template-areas:"kind" "name" "city" "tag" "rel" "date" "via"}
+}

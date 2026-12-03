@@ -1,4 +1,4 @@
-# MATRICE — prototype UX/UI V14 « Booking, Suivi et Répertoire »
+# MATRICE — prototype UX/UI V15 « Booking, Suivi et Répertoire »
 
 Branche `ux/refonte-uxui`, créée depuis `main` au commit `ee1f806` (v1.68.3, 26/11/2026). `main` inchangée depuis.
 Référentiel graphique sur cette branche : **cahier des charges UX/UI v1.0** (arbitrage A2). `DESIGN_SYSTEM.md` reste celui de `main`.
@@ -21,6 +21,13 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Aucune connexion : ni Supabase, ni Google, ni Pennylane, ni Brevo. Aucun appel réseau.
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
+
+## V15 (03/12/2026) — Répertoire « instrument » (non publiée ; le site reste en V13.1)
+- Famille : surfaces plates à filets, noms en Space Grotesk, chiffres et étiquettes courtes en IBM Plex Mono, sections numérotées 01, 02…, une seule couleur active.
+- Projets « la saison » : frise de l'exercice (01/10 → 30/09) en 12 mois ; chaque date est une marque dont la forme dit le statut (plein = confirmée, contour = option, trait = intérêt). Compacte dans la liste, détaillée dans l'en-tête de la fiche.
+- Structures « la relation dans le temps » : ligne de relation centrée sur aujourd'hui (échanges passés, dates à venir), fiche technique du lieu ; ordre des cartes validé en V9.3.1 conservé.
+- Contacts « le carnet » : index alphabétique affirmé, touches Écrire / Appeler, numéros en chiffres alignés, structures rattachées numérotées.
+- Aucune photo, aucune donnée ni règle nouvelle. Captures : `captures/v15-repertoire/`.
 
 ## V14 (02/12/2026) — Répertoire « calme » (non publiée ; le site reste en V13.1)
 - Fin du bandeau sombre et des très grands titres : une en-tête claire par fiche (nom ≈ 26 px, sections 16 px, dates ≈ 20 px), le contenu regroupé dans une ou deux surfaces à filets.
