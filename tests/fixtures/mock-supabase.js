@@ -54,7 +54,7 @@
         body: '**Confirmation envoyée** · Salle Exemple\n**Objet :** Confirmation Artiste Alpha\n\nBonjour Camille',
         body_html: '<div>Bonjour <b>Camille</b>,</div><table width="400" align="center"><tr><td colspan="2">Cachet : 4 000 € HT</td></tr></table><div><a href="https://example.com/fiche">Fiche de renseignements</a></div>' },
     ],
-    prospect_files: [], budget_lines: [], trajets: [], ticket_releves: [], ndf_notes: [], ndf_depenses: [], ndf_avances: [], spectacles: [], structure_events: [], project_logs: [], project_members: [], attachments: [],
+    prospect_files: [], budget_lines: [], trajets: [], ticket_releves: [], ndf_notes: [], ndf_depenses: [], ndf_avances: [], tournees: [], tournee_membres: [], tournee_evenements: [], tournee_hebergements: [], tournee_repas: [], tournee_transports: [], materiel: [], ata_carnets: [], guest_demandes: [], tournee_publications: [], tournee_liens: [], tournee_annonces: [], tournee_regimes: [], spectacles: [], structure_events: [], project_logs: [], project_members: [], attachments: [],
     notifications: [{ id: 'nt-1', title: 'Notification de test', body: 'Artiste Alpha', created_at: new Date().toISOString(), read_by: [], show_id: 'sh-1' }],
     employees: [{ id: 'em-1', last_name: 'EXEMPLE', first_name: 'Dominique', email: 'dominique@example.com', active: true, info: {}, docs: [], form_token: 'jeton-rh-test-00000001' }],
     mail_templates: [{ id: 'mt-1', project_id: ART, kind: 'confirmation', name: 'Confirmation (test)', subject: 'Confirmation {{artiste}}', html: '<div>Bonjour {{contact}}</div>', attachments: [] }],
@@ -116,6 +116,9 @@
         return { data: null, error: { code: 'PGRST204', message: `Could not find the '${window.__MISSING_COL[table]}' column of '${table}' in the schema cache` } };
       if (st.op === 'insert') { const arr = (Array.isArray(st.patch) ? st.patch : [st.patch]).map(r => ({ id: uid(), ...r }));
         // imitation des valeurs par défaut de import_lots (v1.81) : date de création et auteur posés par la base
+        // imitation de la garde tournee_liens (chantier v2, migration v2_08) : jeton posé par la base
+        if (table === 'tournee_liens') arr.forEach(r => { r.token = (uid() + uid()).replace(/-/g, '').slice(0, 64); r.created_at ||= new Date().toISOString(); });
+        if (table === 'tournee_annonces' || table === 'tournee_publications') arr.forEach(r => { r.created_at ||= new Date().toISOString(); r.publie_le ||= r.created_at; r.lectures ||= {}; });
         if (table === 'import_lots') arr.forEach(r => { r.created_at ||= window.__SERVER_NOW || new Date().toISOString(); r.auteur ||= USER; r.lignes ||= []; r.brevo ||= []; });
         // imitation du déclencheur budget_lines_mark_created (v1.67) : première ligne d'une date sans budget → shows.budget_created_at
         if (table === 'budget_lines') for (const r of arr){ const sh = r.show_id && DB.shows.find(x => x.id === r.show_id);
@@ -162,6 +165,16 @@
       payments: DB.show_payments.filter(r => r.show_id === id).length, budget_lines: DB.budget_lines.filter(r => r.show_id === id).length,
       tasks: DB.tasks.filter(r => r.show_id === id).length, closures: DB.result_closures.filter(r => r.show_id === id).length }; };
   const RPC = {
+    // chantier v2 §61 (imitation de route_get / route_lu, migration v2_08) : dernière version publiée pour le destinataire du lien
+    route_get: ({ p_token }) => { const l = DB.tournee_liens.find(x => x.token === p_token); if (!l) return { etat: 'inconnu' }; if (l.revoque_le) return { etat: 'revoque' };
+      const t = DB.tournees.find(x => x.id === l.tournee_id), p = DB.tournee_publications.filter(x => x.tournee_id === l.tournee_id).sort((a, b) => b.version - a.version)[0];
+      if (!p) return { etat: 'non_publie', tournee: t?.nom }; let c = l.membre_id ? p.contenus.membres[l.membre_id] : p.contenus.general;
+      if (!c) return { etat: 'non_concerne', tournee: t?.nom };
+      if (l.rubriques?.length){ c = { ...c, jours: c.jours.map(j => Object.fromEntries(Object.entries(j).filter(([k]) => ['date', 'titre', ...l.rubriques].includes(k)))) }; if (!l.rubriques.includes('equipe')) delete c.equipe; }
+      return { etat: 'ok', tournee: t?.nom, version: p.version, publie_le: p.publie_le || new Date().toISOString(), feuille: c,
+        annonces: DB.tournee_annonces.filter(a => a.tournee_id === l.tournee_id && (!l.membre_id || (a.destinataires || []).includes(l.membre_id))).map(a => ({ id: a.id, titre: a.titre, texte: a.texte, importante: a.importante, le: a.created_at || new Date().toISOString(), lue: !!(a.lectures || {})[l.membre_id] })) }; },
+    route_lu: ({ p_token, p_annonce }) => { const l = DB.tournee_liens.find(x => x.token === p_token && !x.revoque_le); const a = l && DB.tournee_annonces.find(x => x.id === p_annonce);
+      if (!a || !l.membre_id) return false; a.lectures = { ...(a.lectures || {}), [l.membre_id]: new Date().toISOString() }; return true; },
     // (v1.82) rétablissement des relances suspendues par un message rattaché ailleurs (imitation de mail_restore_relances)
     mail_restore_relances: ({ p_prospect }) => { let n = 0;
       for (const t of DB.tasks) if (t.prospect_id === p_prospect && t.status === 'Cancelled' && /Suspendue automatiquement/.test(t.notes || '')) { t.status = 'To Do'; t.done_at = null; t.notes += '\nRétablie à la main.'; n++; }

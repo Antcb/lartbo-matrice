@@ -1,0 +1,11 @@
+{
+  "name": "Feuille de route — L'ArtBoristerie Productions",
+  "short_name": "Feuille de route",
+  "start_url": "./route.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#EEF1F5",
+  "theme_color": "#283C63",
+  "lang": "fr",
+  "icons": [{"src": "assets/favicon.png", "sizes": "64x64", "type": "image/png"}]
+}

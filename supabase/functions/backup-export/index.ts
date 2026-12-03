@@ -28,9 +28,11 @@ const TABLES = ['app_users', 'settings', 'partners', 'projects', 'structures', '
   'user_preferences',   // préférences personnelles, notifications (v1.82)
   'trajets',
   'ticket_releves',
-  'ndf_notes', 'ndf_depenses', 'ndf_avances'];   // notes de frais (chantier v2) : à déployer APRÈS la migration v2_07   // relevés de billetterie (chantier v2, §25) : à déployer APRÈS la migration v2_05 (sinon la sauvegarde échoue)   // trajets (chantier v2, §11 à §14) : à déployer APRÈS la migration v2_04 (sinon la sauvegarde échoue)   // préférences personnelles, notifications (v1.82) : à déployer APRÈS la migration v1.82 (sinon la sauvegarde échoue)
+  'ndf_notes', 'ndf_depenses', 'ndf_avances',
+  'tournees', 'tournee_membres', 'tournee_evenements', 'tournee_hebergements', 'tournee_repas', 'tournee_transports', 'materiel', 'ata_carnets', 'guest_demandes', 'tournee_publications', 'tournee_liens', 'tournee_annonces', 'tournee_regimes'];   // Tour Management (chantier v2) : à déployer APRÈS la migration v2_08
+  //   // notes de frais (chantier v2) : à déployer APRÈS la migration v2_07   // relevés de billetterie (chantier v2, §25) : à déployer APRÈS la migration v2_05 (sinon la sauvegarde échoue)   // trajets (chantier v2, §11 à §14) : à déployer APRÈS la migration v2_04 (sinon la sauvegarde échoue)   // préférences personnelles, notifications (v1.82) : à déployer APRÈS la migration v1.82 (sinon la sauvegarde échoue)
 // colonne(s) de tri pour lire les grandes tables page par page
-const ORDER: Record<string, string[]> = { app_users: ['email'], settings: ['key'], contact_structures: ['contact_id', 'structure_id'], prospection_memoire: ['email'], mail_sync_state: ['mailbox'], brevo_fiches: ['email'], user_preferences: ['email'] };
+const ORDER: Record<string, string[]> = { app_users: ['email'], settings: ['key'], contact_structures: ['contact_id', 'structure_id'], prospection_memoire: ['email'], mail_sync_state: ['mailbox'], brevo_fiches: ['email'], user_preferences: ['email'], tournee_regimes: ['membre_id'] };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
 
 async function all(table: string) {

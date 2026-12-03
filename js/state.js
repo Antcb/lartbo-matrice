@@ -20,9 +20,12 @@ export const TABLES = ['structures','contacts','contact_structures','projects','
   'artist_calendars', 'artist_calendar_events',   // agendas Google des artistes, lecture seule (v1.62)
   'mail_threads', 'mail_sync_state',   // messagerie intégrée, boîte anthony@ (v1.61) ; les messages restent lus dans Gmail
   'user_preferences',   // préférences personnelles (v1.82, Priorité 15) : la ligne du compte connecté seulement (RLS) ; absente tant que la migration n'est pas appliquée
-  'trajets',
-  'ticket_releves',
-  'ndf_notes', 'ndf_depenses', 'ndf_avances'];   // notes de frais (chantier v2, §69–§75) ; absentes tant que la migration v2_07 n'est pas appliquée   // relevés des ventes de billets (chantier v2, §25) ; absente tant que la migration v2_05 n'est pas appliquée   // trajets estimés et leur répartition entre les dates (chantier v2, §11 à §14) ; absente tant que la migration v2_04 n'est pas appliquée
+  'trajets',   // trajets estimés et leur répartition entre les dates (chantier v2, §11 à §14 ; migration v2_04)
+  'ticket_releves',   // relevés des ventes de billets (chantier v2, §25 ; migration v2_05)
+  'ndf_notes', 'ndf_depenses', 'ndf_avances',   // notes de frais (chantier v2, §69–§75 ; migration v2_07)
+  'tournees', 'tournee_membres', 'tournee_evenements', 'tournee_hebergements', 'tournee_repas', 'tournee_transports', 'materiel', 'ata_carnets',
+  'guest_demandes', 'tournee_publications', 'tournee_liens', 'tournee_annonces'];   // Tour Management (chantier v2, §48–§63 ; migration v2_08) ; tournee_regimes lue à la demande (gestionnaires)
+  // tables du chantier v2 : absentes tant que leur migration n'est pas appliquée
 
 export const S = {
   rtBuffers: new Set(), rtApply: null,   // changements en direct gardés pendant un rechargement partiel (data.js refreshFor)
@@ -34,6 +37,7 @@ export const S = {
   rev: Object.fromEntries(TABLES.map(t => [t, 0])),   // compteur de modifications par table (index en cache)
   openProd: new Set(), mapHidden: new Set(JSON.parse(localGet('mapHidden') || '[]')), routePick: {a:null,b:null}, routeCache: {}, search:{},
   showCancelled:false, projectPage:null, structurePage:null, suiviPage:null, focusProspect:null,
+  tourneePage: null, tmInventaire: null, tmPour: null, tmApercu: null, tmRubriques: null, tmVehicule: null,   // Tour Management (chantier v2, §48–§63)
   structConfig: null,     // filtre « configuration des lieux » de Structures (chantier v2, §40)
   selStructs: new Set(),   // structures cochées dans la liste (export prospection, v1.81) ; gardées d'un filtre à l'autre
   tab: {},                 // onglet ouvert dans chaque page (structure, projet, suivi)

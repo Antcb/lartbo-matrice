@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.88.0 — 03/12/2026
+- chantier v2 — Tour Management (R48–R63) : tournées et dates isolées, équipe, planning dynamique (relatif, après minuit, fuseaux, conflits), hébergements et chambres, repas / per diem, transports, carte, matériel et carnets ATA (préparatoires), invitations, feuilles de route publiées, liens privés révocables, annonces ciblées, consultation mobile hors connexion
+
+
 ## 1.87.0 — 03/12/2026
 - Chantier v2 — notes de frais : dépenses (plusieurs taux de TVA, devise, justificatif, trajets et indemnités kilométriques sans double compte), notes, validation et refus motivés, avances, remboursements, document et export, report au budget (R69–R75)
 
