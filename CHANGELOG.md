@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.83.1 — 03/12/2026
+- Chantier v2 (non publié) : liens des éditeurs de mails et de modèles — clic sur un lien : adresse complète, Ouvrir, Modifier (texte, gras, variables gardés), Copier, Retirer (texte ou image gardés) ; bouton Lien sur un lien existant le modifie
+
+
 ## 1.83.0 — 03/12/2026
 - Chantier v2 (en cours, non publié) : « Lieu du concert » d'un suivi sans bouton (lieux de la structure au clic, recherche élargie automatique en groupes dès la saisie) ; salles et festivals avec code postal et configuration (intérieur, plein air, mixte) reprise par défaut sur les dates, filtre des structures, import/transfert Excel et export des dates
 

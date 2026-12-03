@@ -29,7 +29,7 @@ Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mai
 | R07k | Informations présentes sur les factures | À faire | | |
 | R07l | Correction et déverrouillage des factures | À faire | | |
 | R08 | Suivi › « Lieu du concert » : recherche élargie automatique (§8) | Réalisé mais non vérifié en conditions réelles | `js/ui/autocomplete.js` (source `lieuxSuivi`), `js/views/suivi.js` ; essais `tests/e2e/lieu-suivi-v2.spec.js` (4), `lieu-suivi-v177`, `lieux-v1602` | Safari / iPhone réels non essayés ; géocodage simulé |
-| R09 | Liens dans les éditeurs de mails et de modèles (§9) | À faire | | |
+| R09 | Liens dans les éditeurs de mails et de modèles (§9) | Réalisé mais non vérifié en conditions réelles | `js/ui/richtext.js` (barre `.rt-linkpop`) ; essais `tests/e2e/liens-editeurs-v2.spec.js` (modèle + mail en cours), `liens-verif-v178`, `liens-glisser-v1665` | Safari réel non essayé (presse-papiers) |
 | R10 | Cohérence factures / TVA / autoliquidation (§10) | À faire | | corrections historiques soumises à accord |
 | R11 | Véhicules dans les Réglages (§11) | À faire | | |
 | R12 | Prix du carburant (§12) | À faire | | |
