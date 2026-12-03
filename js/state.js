@@ -21,7 +21,8 @@ export const TABLES = ['structures','contacts','contact_structures','projects','
   'mail_threads', 'mail_sync_state',   // messagerie intégrée, boîte anthony@ (v1.61) ; les messages restent lus dans Gmail
   'user_preferences',   // préférences personnelles (v1.82, Priorité 15) : la ligne du compte connecté seulement (RLS) ; absente tant que la migration n'est pas appliquée
   'trajets',
-  'ticket_releves'];   // relevés des ventes de billets (chantier v2, §25) ; absente tant que la migration v2_05 n'est pas appliquée   // trajets estimés et leur répartition entre les dates (chantier v2, §11 à §14) ; absente tant que la migration v2_04 n'est pas appliquée
+  'ticket_releves',
+  'ndf_notes', 'ndf_depenses', 'ndf_avances'];   // notes de frais (chantier v2, §69–§75) ; absentes tant que la migration v2_07 n'est pas appliquée   // relevés des ventes de billets (chantier v2, §25) ; absente tant que la migration v2_05 n'est pas appliquée   // trajets estimés et leur répartition entre les dates (chantier v2, §11 à §14) ; absente tant que la migration v2_04 n'est pas appliquée
 
 export const S = {
   rtBuffers: new Set(), rtApply: null,   // changements en direct gardés pendant un rechargement partiel (data.js refreshFor)

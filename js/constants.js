@@ -88,7 +88,7 @@ export const INVOICE_DATES = { sent_at: 'Envoyée', reminded_at: 'Relancée', pa
 
 export const VIEWS = [
   ['todo','To Do'], ['booking','Booking'], ['prospects','Suivi'], ['mails','Mails'], ['production','Production'], ['ticketing','Ticketing'], ['communication','Communication'],
-  ['structures','Structures'], ['contacts','Contacts'], ['projects','Projets'], ['employees','Salariés'],
+  ['structures','Structures'], ['contacts','Contacts'], ['projects','Projets'], ['employees','Salariés'], ['frais','Frais'],
 ];
 
 export const LOG_KINDS = ['Appel','Mail','RDV','Note'];

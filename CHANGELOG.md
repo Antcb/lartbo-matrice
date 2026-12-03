@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.87.0 — 03/12/2026
+- Chantier v2 — notes de frais : dépenses (plusieurs taux de TVA, devise, justificatif, trajets et indemnités kilométriques sans double compte), notes, validation et refus motivés, avances, remboursements, document et export, report au budget (R69–R75)
+
+
 ## 1.86.2 — 03/12/2026
 - Chantier v2 — TVA : jamais de taux réel sur une facture à 0 € HT, client réel relevé dans Pennylane, part du partenaire à destinataire inconnu ; trajets : prévu et réel consultables par date
 

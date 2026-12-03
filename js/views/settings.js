@@ -21,6 +21,7 @@ import { FONTS, SIZES, mailFont, rtStyle, rtToolbar } from '../ui/richtext.js';
 import { notifPrefsPanel } from '../notif-prefs.js';
 import { tvaPanel } from '../tva.js';
 import { vehiculesPanel } from '../trajets.js';
+import { ndfReglagesPanel } from '../ndf.js';
 
 /** Réglages › Brevo : mode essai (listeEssaiBrevo, même règle que brevo-sync) — adresses réellement retenues, ou tout bloqué */
 function essaiBrevoNote(){
@@ -48,6 +49,7 @@ export function viewSettings(){
       ${ac === 0 ? '' : `<button class="btn sm" data-act="applyAcompte">Appliquer ${esc(pct(ac))} / ${esc(pct(100-ac))} aux acomptes et soldes pas encore envoyés</button>`}</div>
     ${tvaPanel()}
     ${vehiculesPanel()}
+    ${ndfReglagesPanel()}
     <div class="panel pad"><h3 class="panel-title">Budget type</h3>
       <p class="help mb">Le budget prévisionnel posé sur chaque nouvelle date confirmée en production.</p>
       ${templateForm('settings')}</div>

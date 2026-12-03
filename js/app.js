@@ -35,11 +35,12 @@ import { viewProspects } from './views/suivi.js';
 import { viewTicketing } from './views/ticketing.js';
 import { viewTodo } from './views/todo.js';
 import { viewMails } from './views/mails.js';
+import { viewFrais } from './ndf.js';
 import { startRealtime } from './realtime.js';
 import { bootTrace, startDiag } from './diag.js';
 
 const VIEW_FN = {booking:viewBooking, production:viewProduction, ticketing:viewTicketing, communication:viewCommunication,
-  projects:viewProjects, todo:viewTodo, prospects:viewProspects, mails:viewMails, contacts:viewContacts, structures:viewStructures, settings:viewSettings, employees:viewEmployees};
+  projects:viewProjects, todo:viewTodo, prospects:viewProspects, mails:viewMails, contacts:viewContacts, structures:viewStructures, settings:viewSettings, employees:viewEmployees, frais:viewFrais};
 
 function header(){
   const unread = unreadNotifs();

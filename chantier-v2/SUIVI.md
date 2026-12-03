@@ -89,13 +89,13 @@ Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mai
 | R66 | Disponibilités (§66) | À faire | | voir `LOT_C_etat_et_plan.md` |
 | R67 | Dossier administratif (§67) | À faire | | voir `LOT_C_etat_et_plan.md` |
 | R68 | Prestataires (§68) | À faire | | voir `LOT_C_etat_et_plan.md` |
-| R69 | Notes de frais : objectif (§69) | À faire | | voir `LOT_C_etat_et_plan.md` |
-| R70 | Saisie des dépenses (§70) | À faire | | voir `LOT_C_etat_et_plan.md` |
-| R71 | Frais de déplacement (§71) | À faire | | voir `LOT_C_etat_et_plan.md` |
-| R72 | Constitution et validation d'une note (§72) | À faire | | voir `LOT_C_etat_et_plan.md` |
-| R73 | Avances de frais (§73) | À faire | | voir `LOT_C_etat_et_plan.md` |
-| R74 | PDF de note de frais, justificatifs dans l'ordre (§74) | À faire | | voir `LOT_C_etat_et_plan.md` |
-| R75 | Intégration financière des notes de frais (§75) | À faire | | voir `LOT_C_etat_et_plan.md` |
+| R69 | Notes de frais : objectif (§69) | Réalisé mais non vérifié en conditions réelles | saisie depuis l'onglet Frais (téléphone compris), valideurs configurables (Réglages) ; `js/ndf-regles.js`, `js/ndf.js` (onglet Frais) ; migration `2026-12-03_v2_07_notes_frais.sql` (`tests/outils/ndf-pg.sh`, 10 essais) ; `static/ndf-regles.mjs` (19), `e2e/notes-frais-v2.spec.js` (2) | saisie depuis l'espace individuel : avec R64 |
+| R70 | Saisie des dépenses (§70) | Réalisé mais non vérifié en conditions réelles | date, personne, nature, fournisseur, description, HT / taux / TVA / TTC sur deux taux, TVA récupérable, remboursable, devise et conversion, justificatif, dates / projet / trajet, commentaire ; TVA jamais inventée | lecture automatique des justificatifs : non faite (aucune solution gratuite et confidentielle retenue, A16) |
+| R71 | Frais de déplacement (§71) | Réalisé mais non vérifié en conditions réelles | essence et péages proposés d'abord ; indemnités au barème des Réglages (aucun barème inventé) ; même trajet jamais remboursé deux fois | — |
+| R72 | Constitution et validation d'une note (§72) | Réalisé mais non vérifié en conditions réelles | regroupement par période ; brouillon → soumise → à corriger / validée / refusée → partiellement remboursée → remboursée ; lignes acceptées ou refusées avec motif ; historique, valideur, dates, compte et référence tenus par le serveur | — |
+| R73 | Avances de frais (§73) | Réalisé mais non vérifié en conditions réelles | avances (valideurs), retenu, avances, remboursé, à rembourser ou à restituer | — |
+| R74 | PDF de note de frais, justificatifs dans l'ordre (§74) | Partiellement réalisé | document imprimable en PDF : identification, période, tableau numéroté HT / TVA / TTC, totaux, avances, validation, puis une page par justificatif titrée « Ligne n » dans l'ordre des lignes ; export Excel | justificatifs PDF non intégrés dans le document (bibliothèque gratuite pdf-lib à autoriser, A15) ; photos intégrées |
+| R75 | Intégration financière des notes de frais (§75) | Réalisé mais non vérifié en conditions réelles | dépenses validées reportées une seule fois dans le budget des dates (catégorie correspondante ; trajet : réel de la ligne du trajet recalculé) ; engagée / validée / remboursée distinctes | — |
 | R76 | Paie / Movinmotion : objectif (§76) | À faire | | voir `LOT_C_etat_et_plan.md` |
 | R77 | Étude de faisabilité Movinmotion (§77) | À faire | | voir `LOT_C_etat_et_plan.md` |
 | R78 | Fonctionnement cible (§78) | À faire | | voir `LOT_C_etat_et_plan.md` |
