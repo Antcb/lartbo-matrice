@@ -109,11 +109,11 @@ Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mai
 | R86 | Cohérence financière générale (§86) | En cours | | |
 | R87 | Validation humaine des opérations sensibles (§87) | En cours | | |
 | R88 | Vérifications et relecture (§88) | À faire | | |
-| R89 | Version de démonstration (§89) | À faire | | |
-| R90 | Guide d'utilisation complet (PDF + Word) (§90) | À faire | | |
-| R91 | Livret des règles métier (PDF + Word) + rapport d'incohérences (§91) | À faire | | |
-| R92 | Registre Excel des règles métier (§92) | À faire | | |
-| R93 | Qualité des documents (§93) | À faire | | |
+| R89 | Version de démonstration (§89) | Partiellement réalisé | `tools/build_demo.mjs` : application + base simulée + données fictives (bandeau « démonstration ») ; archive `Matrice_demo.zip` ; vérifiée dans Chromium | hébergement à décider (A14) ; Safari Mac et iPhone non vérifiés |
+| R90 | Guide d'utilisation complet (PDF + Word) (§90) | Partiellement réalisé | `Matrice_guide_utilisation.docx` / `.pdf` (modules et nouveautés v2) | guide synthétique, sans captures d'écran ; modules du lot C absents (non développés) |
+| R91 | Livret des règles métier (PDF + Word) + rapport d'incohérences (§91) | Réalisé mais non vérifié en conditions réelles | `Matrice_livret_regles_metier.docx` / `.pdf` (89 règles, 38 incohérences) | relecture d'Anthony nécessaire |
+| R92 | Registre Excel des règles métier (§92) | Réalisé et vérifié | `Matrice_registre_regles_metier.xlsx` (Règles, Incohérences, Synthèse ; formules recalculées, 0 erreur) | — |
+| R93 | Qualité des documents (§93) | Partiellement réalisé | polices, en-têtes, pied de page numéroté, tableaux | sommaire automatique retiré (non rendu en PDF) |
 | R94 | Compte rendu unique (§94) | À faire | | |
 | R95 | Préparation de la mise en production (§95) | À faire | | |
 | R96 | Autorisation finale : aucune mise en production sans feu vert (§96) | En cours | | |

@@ -25,6 +25,7 @@
 - **A9 (R13)** — Création de la table `trajets` en production (autorisation requise).
 - **A12 (R27)** — Frais de billetterie à la charge de l'organisateur / de la production : les intégrer au budget réel de la date (ligne de dépense) ?
 - **A13 (R83)** — Après redéploiement du script : créer le déclencheur horaire `recapJob` (fréquences au choix) ; sans lui, seuls les comptes sans fréquence choisie reçoivent le récapitulatif du matin.
+- **A14 (R89)** — Hébergement de la démonstration (Mac / iPhone) : dépôt séparé publié sur GitHub Pages, ou artefact privé claude.ai ? Pour l'instant : archive à ouvrir avec un petit serveur local.
 - **A6 (R07)** — Liste d'origine des « 23 demandes » à fournir si elle existe (contrôle point par point) ; à défaut, état reconstitué dans `R07_anciennes_demandes.md`.
 - **A5 (R38)** — 92 conversations rattachées automatiquement par adresse avant la v2 (relevé lecture seule) : 4 douteuses (structure avec une date d'un autre artiste à ±90 jours). Les revoir une par une (liste fournie) ; aucune correction en lot.
 - 03/12 — **R10** : v1.84.0. TVA par parties (`js/tva-regles.js`, SQL `payment_vat`), régime d'autoliquidation, TTC réellement facturé relevé dans Pennylane, TVA présumée signalée, factures émises à qualifier (Réglages), régime dans « Déverrouiller pour corriger ». Migration `2026-12-03_v2_02_tva.sql` répétée deux fois en base locale (18 essais). Analyse : `R10_TVA_analyse.md`.
