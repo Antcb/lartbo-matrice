@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.94.0 — 03/12/2026
+- chantier v2 — embauches et paie (R76–R81) : récapitulatif des embauches, informations manquantes, types de rémunération, suivi, export pour Movinmotion, import des coûts employeurs définitifs ; étude de faisabilité
+
+
 ## 1.93.0 — 03/12/2026
 - chantier v2 — campagnes Brevo (R41–R47) : campagnes, modèles copiés sans les modifier, lettres par blocs, destinataires (une adresse = un envoi, exclusions expliquées), expéditeurs, test, programmation, envoi après confirmation, statistiques
 
