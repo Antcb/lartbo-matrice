@@ -115,6 +115,6 @@ Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mai
 | R92 | Registre Excel des règles métier (§92) | Réalisé et vérifié | `Matrice_registre_regles_metier.xlsx` (Règles, Incohérences, Synthèse ; formules recalculées, 0 erreur) | — |
 | R93 | Qualité des documents (§93) | Partiellement réalisé | polices, en-têtes, pied de page numéroté, tableaux | sommaire automatique retiré (non rendu en PDF) |
 | R94 | Compte rendu unique (§94) | À faire | | |
-| R95 | Préparation de la mise en production (§95) | À faire | | |
+| R95 | Préparation de la mise en production (§95) | Réalisé mais non vérifié en conditions réelles | `PLAN_MISE_EN_PRODUCTION.md` (ordre, contrôles, retour arrière) | rien n’est appliqué avant feu vert |
 | R96 | Autorisation finale : aucune mise en production sans feu vert (§96) | En cours | | |
 | X | Chantiers exclus (partie 17) : éditeur de documents, signature électronique, subventions, refonte graphique, SaaS complet, applications natives, messagerie de groupe | Reporté conformément aux instructions | | |
