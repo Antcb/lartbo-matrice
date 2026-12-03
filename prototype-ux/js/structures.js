@@ -250,15 +250,15 @@
     const pos = d => Math.round(((new Date(d) - t0) / DAY + span) / (2 * span) * 1000) / 10, inR = e => { const x = pos(e.d); return x >= 0 && x <= 100; };
     const M = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
     const ticks = []; for (let k = -6; k <= 6; k++){ const d = new Date(t0.getFullYear(), t0.getMonth() + k, 1); const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; const x = pos(iso); if (x >= 0 && x <= 100) ticks.push([x, M[d.getMonth()], k]); }
-    const tk = ticks.map(([x]) => `<span class="rl-t" style="left:${x}%"></span>`).join('');
-    const mk = k => ev.filter(e => inR(e) && (k === 'date' ? e.k === 'date' : e.k !== 'date')).map(e => `<span class="rl-m ${e.k === 'date' ? 'is-date sg-' + (e.sg || 'int') : 'is-log'}" style="left:${pos(e.d)}%" title="${esc(BK().fmtMed(e.d) + ' ' + e.d.slice(0, 4) + ' — ' + e.t)}"></span>`).join('');
+    const tk = ticks.map(([x]) => `<span class="rln-t" style="left:${x}%"></span>`).join('');
+    const mk = k => ev.filter(e => inR(e) && (k === 'date' ? e.k === 'date' : e.k !== 'date')).map(e => `<span class="rln-m ${e.k === 'date' ? 'is-date sg-' + (e.sg || 'int') : 'is-log'}" style="left:${pos(e.d)}%" title="${esc(BK().fmtMed(e.d) + ' ' + e.d.slice(0, 4) + ' — ' + e.t)}"></span>`).join('');
     const nD = ev.filter(e => inR(e) && e.k === 'date').length, nL = ev.filter(e => inR(e) && e.k !== 'date').length;
-    return `<figure class="rl" aria-label="Relation dans le temps, six mois avant et après aujourd’hui : ${nD} date${nD > 1 ? 's' : ''}, ${nL} échange${nL > 1 ? 's' : ''}">
-      <div class="rl-g" aria-hidden="true">
-        <span class="rl-lab">Dates <b>${nD}</b></span><div class="rl-lane is-dates"><span class="rl-past"></span>${tk}<span class="rl-now"></span>${mk('date')}</div>
-        <span class="rl-lab">Échanges <b>${nL}</b></span><div class="rl-lane is-logs"><span class="rl-past"></span>${tk}<span class="rl-now"></span>${mk('log')}</div>
-        <span class="rl-lab rl-lab-ax"></span><div class="rl-axis">${ticks.filter(([, , k]) => k % 2 === 0 && k !== 0).map(([x, l]) => `<span style="left:${x}%">${esc(l)}</span>`).join('')}<span class="rl-axnow" style="left:50%">aujourd’hui</span><span class="rl-axend is-l" style="left:0">−6 mois</span><span class="rl-axend is-r" style="left:100%">+6 mois</span></div>
-      </div><figcaption class="rl-leg" aria-hidden="true"><span><i class="rl-k sg-conf"></i>date confirmée</span><span><i class="rl-k sg-opt"></i>option</span><span><i class="rl-k sg-int"></i>intérêt</span><span><i class="rl-k is-log"></i>échange</span></figcaption></figure>`;
+    return `<figure class="rln" aria-label="Relation dans le temps, six mois avant et après aujourd’hui : ${nD} date${nD > 1 ? 's' : ''}, ${nL} échange${nL > 1 ? 's' : ''}">
+      <div class="rln-g" aria-hidden="true">
+        <span class="rln-lab">Dates <b>${nD}</b></span><div class="rln-lane is-dates"><span class="rln-past"></span>${tk}<span class="rln-now"></span>${mk('date')}</div>
+        <span class="rln-lab">Échanges <b>${nL}</b></span><div class="rln-lane is-logs"><span class="rln-past"></span>${tk}<span class="rln-now"></span>${mk('log')}</div>
+        <span class="rln-lab rln-lab-ax"></span><div class="rln-axis">${ticks.filter(([, , k]) => k % 2 === 0 && k !== 0).map(([x, l]) => `<span style="left:${x}%">${esc(l)}</span>`).join('')}<span class="rln-axnow" style="left:50%">aujourd’hui</span><span class="rln-axend is-l" style="left:0">−6 mois</span><span class="rln-axend is-r" style="left:100%">+6 mois</span></div>
+      </div><figcaption class="rln-leg" aria-hidden="true"><span><i class="rln-k sg-conf"></i>date confirmée</span><span><i class="rln-k sg-opt"></i>option</span><span><i class="rln-k sg-int"></i>intérêt</span><span><i class="rln-k is-log"></i>échange</span></figcaption></figure>`;
   }
   function history(s){
     const { esc, icon } = X();

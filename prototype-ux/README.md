@@ -22,6 +22,15 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
 
+## V16 (03/12/2026) — Accueil : à traiter, ce qui arrive, à reprendre
+- Trois sections nommées et numérotées (Space Grotesk) : **01 À traiter** (Tâches, Relances prioritaires), **02 Ce qui arrive** (Prochaines dates, Billetterie), **03 À reprendre** (Messagerie, Suivis actifs, Finances). Ce sont les trois colonnes existantes, renommées : la personnalisation (ordre, colonne, blocs masqués, réinitialisation) est inchangée ; un ordre personnalisé est conservé, l’ancien ordre par défaut passe au nouveau.
+- Blocs sans cadre, séparés par des filets ; titres de bloc en Space Grotesk, pictogrammes de bloc masqués.
+- Bandeau d’indicateurs sobre (plus de vague) ; « saison 2026-2027 » écrite une seule fois.
+- Compteurs secondaires (Tâches, Messagerie) ramenés à une ligne de texte, chiffres en IBM Plex Mono ; zones tactiles conservées (≥ 44 px sur iPhone).
+- 901 px : deux sections côte à côte, « À reprendre » en dessous sur deux colonnes ; 390 px : une colonne.
+- Correction : les classes de la ligne de relation des Structures (V15) entraient en collision avec la liste « Relances prioritaires » de l’Accueil (textes superposés, en ligne depuis la V15.1) ; renommées `rln-*`.
+- Raccourcis de la barre latérale non modifiés. Captures et comparaisons : `captures/v16-accueil/`.
+
 ## V15.2 (03/12/2026) — Répertoire : correction typographique (non publiée ; le site reste en V15.1)
 - Geist pour le texte courant, les libellés, le contexte, les boutons et les noms de mois ; Space Grotesk pour les titres et les noms ; IBM Plex Mono réservé aux chiffres qui s'alignent (nombres, compteurs, montants, jours, années de saison, repères 01 / 02, téléphones).
 - Compositions, couleurs, contenus, règles et interactions inchangés. Captures : `captures/v15-2-typographie/`.
