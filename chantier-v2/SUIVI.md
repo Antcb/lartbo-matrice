@@ -8,7 +8,7 @@ Reprise après une coupure de session : lire `chantier-v2/REPRISE.md`, puis ce f
 Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mais non vérifié en conditions réelles` · `Partiellement réalisé` · `Bloqué par une dépendance externe` · `En attente d'une décision métier` · `Reporté conformément aux instructions`.
 
 <!-- synthese:debut (tools/suivi_bilan.py) -->
-**Synthèse (96 demandes R01 à R96, sans les sous-lignes R07a–l ni les chantiers exclus)** : Réalisé mais non vérifié en conditions réelles : 59 · Partiellement réalisé : 23 · Réalisé et vérifié : 11 · En attente d'une décision métier : 1 · À faire : 1 · Reporté conformément aux instructions : 1 — total 96
+**Synthèse (96 demandes R01 à R96, sans les sous-lignes R07a–l ni les chantiers exclus)** : Réalisé mais non vérifié en conditions réelles : 60 · Partiellement réalisé : 23 · Réalisé et vérifié : 11 · En attente d'une décision métier : 1 · Reporté conformément aux instructions : 1 — total 96
 <!-- synthese:fin -->
 
 | Réf. | Demande (cahier §) | Statut | Preuve / fichiers | Limite |
@@ -16,7 +16,7 @@ Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mai
 | R01 | Autonomie, compte rendu unique (§1) | Réalisé et vérifié | compte rendu unique (Projet claude.ai `chantier-v2/compte-rendu-final.md`) | — |
 | R02 | Isolation absolue de la production (§2) | Réalisé et vérifié | aucune écriture en production : lectures SQL seulement (agrégats TVA, rattachements) ; aucune migration, fonction, script, mail, Drive, Pennylane, Brevo | — |
 | R03 | Organisation : branche principale, suivi, liste exhaustive (§3) | Réalisé et vérifié | branche unique, ce suivi, journal | — |
-| R04 | Efficacité : tests ciblés puis globaux (§4) | Réalisé et vérifié | tests ciblés puis suite complète : 583 / 583 sur 13bbfa2 ; CI GitHub au vert | — |
+| R04 | Efficacité : tests ciblés puis globaux (§4) | Réalisé et vérifié | tests ciblés puis suite complète : 601 / 601 sur ee6fb38 (v1.95.1) ; 15 scripts SQL locaux au vert ; CI GitHub au vert sur ee6fb38 | — |
 | R05 | Préservation de l'existant (§5) | Réalisé et vérifié | suite complète d’origine au vert ; règles existantes non modifiées hors demandes | — |
 | R06 | Principes transversaux (§6) | Réalisé mais non vérifié en conditions réelles | principes appliqués à tous les modules livrés (aucune règle inventée : décisions consignées A1–A28 ; règles écrites deux fois testées des deux côtés ; isolation ; essais) | — |
 | R07 | Anciennes demandes : état, fin des développements validés, régressions (§7) | Partiellement réalisé | `R07_anciennes_demandes.md` ; régressions : suite complète | inventaire « 23 demandes » introuvable : reconstitué |
@@ -112,13 +112,13 @@ Statuts : `À faire` · `En cours` · `Réalisé et vérifié` · `Réalisé mai
 | R85 | Drive : proposition de classement (§85) | En attente d'une décision métier | `R84_R85_drive_proposition.md` | A10, A11 |
 | R86 | Cohérence financière générale (§86) | Partiellement réalisé | TVA / autoliquidation (R10), billetterie (vendu ≠ encaissé), trajets (prévu / réel sans double compte), notes de frais (HT budgété si TVA récupérable, double comptage refusé), repas de tournée (une ligne par nature, recalculée), paie (coût prévisionnel / définitif importé une fois) | break de billetterie non branché aux breaks existants (R28) ; carburant TTC (A7) |
 | R87 | Validation humaine des opérations sensibles (§87) | Réalisé et vérifié | aucune correction historique appliquée ; propositions A1–A14 soumises | |
-| R88 | Vérifications et relecture (§88) | Réalisé et vérifié | relecture indépendante (agent distinct) sur 13bbfa2 : 1 bloquant (B1, taux réel) corrigé en v1.86.1 ; suite complète 583/583 ; CI au vert ; essais SQL locaux | relecture du correctif : voir compte rendu |
+| R88 | Vérifications et relecture (§88) | Réalisé et vérifié | relecture indépendante (agent distinct) : 13bbfa2 → 1 bloquant corrigé (v1.86.1) ; 7901500 → 9 bloquants corrigés (v1.95.1) ; revérification sur ee6fb38 : « Bloquants : aucun » ; suite 601/601 ; CI au vert | CodeQL non lisible par les outils du chantier ; même famille de modèle |
 | R89 | Version de démonstration (§89) | Réalisé mais non vérifié en conditions réelles | `tools/build_demo.mjs` : application complète (modules v2 compris) + base simulée + données fictives ; publiée en page claude.ai privée (sans serveur, gratuite, Mac et iPhone) ; archive `Matrice_demo.zip` ; contrôlée dans Chromium et dans la visionneuse des pages | Safari Mac et iPhone non vérifiés ; carte et police Google peuvent manquer dans la page publiée |
 | R90 | Guide d'utilisation complet (PDF + Word) (§90) | Réalisé mais non vérifié en conditions réelles | `Matrice_guide_utilisation.docx` / `.pdf` (v1.95.0 : tous les onglets, réglages, pages par lien, modules v2) ; contrôle de complétude `LIVRET_COMPLETUDE.md` | sans captures d'écran ; relecture d'Anthony nécessaire |
 | R91 | Livret des règles métier (PDF + Word) + rapport d'incohérences (§91) | Réalisé mais non vérifié en conditions réelles | `Matrice_livret_regles_metier.docx` / `.pdf` (114 règles dont 37 du chantier v2, 38 incohérences) ; complétude contrôlée contre toute MATRICE (`LIVRET_COMPLETUDE.md`) | modèles de mail et partenaires sans section dédiée (règles réparties) ; relecture d'Anthony nécessaire |
 | R92 | Registre Excel des règles métier (§92) | Réalisé et vérifié | `Matrice_registre_regles_metier.xlsx` (Règles, Incohérences, Synthèse ; formules recalculées : 114 / 37 / 38, 0 erreur) | — |
 | R93 | Qualité des documents (§93) | Partiellement réalisé | polices, en-têtes, pied de page numéroté, tableaux | sommaire automatique retiré (non rendu en PDF) |
-| R94 | Compte rendu unique (§94) | À faire | | |
+| R94 | Compte rendu unique (§94) | Réalisé mais non vérifié en conditions réelles | `compte-rendu-final.md` (Projet claude.ai `chantier-v2/compte-rendu-final.md`) | relecture d'Anthony |
 | R95 | Préparation de la mise en production (§95) | Réalisé mais non vérifié en conditions réelles | `PLAN_MISE_EN_PRODUCTION.md` (migrations v2_01 à v2_15, 36 nouvelles tables à autoriser, 7 fonctions serveur, 2 scripts Google, ordre, contrôles, retour arrière) | rien n’est appliqué avant feu vert |
 | R96 | Autorisation finale : aucune mise en production sans feu vert (§96) | Reporté conformément aux instructions | aucune mise en production sans feu vert explicite | |
 | X | Chantiers exclus (partie 17) : éditeur de documents, signature électronique, subventions, refonte graphique, SaaS complet, applications natives, messagerie de groupe | Reporté conformément aux instructions | | |
