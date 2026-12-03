@@ -313,7 +313,7 @@ export function editProject(id){
       {k:'contract_template_cr', label:'Contrat de co-réalisation', full:true, placeholder:'https://docs.google.com/document/d/…'},
       ...(vehicules().length ? [{k:'default_vehicle_ids', label:'Véhicules proposés par défaut pour ses trajets', type:'checks', full:true, options: vehicules().map(x => [x.id, x.nom])}] : []),   // chantier v2, §11
       {k:'notes', label:'Notes', type:'textarea', full:true},
-      ...(id ? [{k:'_h_cal', type:'html', full:true, html:`<h3 class="block-title mt-sm">Agenda Google (lecture seule)</h3>${calPanelHTML(id)}`}] : []),
+      ...(id ? [{k:'_h_cal', type:'html', full:true, html:`<h3 class="block-title mt-sm">Agenda Google</h3>${calPanelHTML(id)}`}] : []),
     ],
     deleteAsk: () => ({title: 'Supprimer l’artiste ?', text: `Supprimer l’artiste « ${p.name || ''} » de la Matrice ?\nSes lignes de budget et ses modèles de mail propres sont supprimés avec lui ; ses dates, suivis et tâches restent, sans artiste.\nSes membres et son journal (échanges et pièces jointes) restent en base mais ne s’affichent plus nulle part.\nSes dossiers et fichiers Google Drive ne sont pas touchés.`,
       actions: [{value: 'del', label: 'Supprimer l’artiste', danger: true}]}),

@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.91.0 — 03/12/2026
+- chantier v2 — agendas Google des artistes (R20–R22) : dates Option et Confirmé écrites en journée entière (aperçu et validation de la première synchronisation, file de resynchronisation, aucun doublon, événements de l'artiste intacts)
+
+
 ## 1.90.0 — 03/12/2026
 - chantier v2 — sécurité (R15–R19) : double authentification (obligation par entreprise ou par compte), profils et droits appliqués par la base, historique des modifications et corbeille, entreprise propriétaire des données
 
