@@ -1,6 +1,6 @@
 ---
 title: "MATRICE — chantier v2 : fonctionnalités réellement absentes"
-subtitle: "État au 04/12/2026, mis à jour en version 1.99.0 — ce qui n'existe pas du tout, même partiellement"
+subtitle: "État au 04/12/2026, mis à jour en version 1.99.1 — ce qui n'existe pas du tout, même partiellement"
 ---
 
 # Définition

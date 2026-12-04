@@ -1,6 +1,6 @@
 ---
 title: "MATRICE — chantier v2 : compte rendu détaillé"
-subtitle: "Version 1.99.0 — branche dev/v2-evolutions-globales — état au 04/12/2026 au soir"
+subtitle: "Version 1.99.1 — branche dev/v2-evolutions-globales — état au 04/12/2026 au soir"
 ---
 
 # 1. Cadre
@@ -29,11 +29,12 @@ subtitle: "Version 1.99.0 — branche dev/v2-evolutions-globales — état au 04
 | 1.97.0 | Tour Management : documents (événements, journées, hébergements, matériel, ATA), contacts locaux, étapes des transports, repris dans la feuille de route ; factures de prestataires rattachées à une tournée et à une ligne de budget | R51–R57, R68 |
 | 1.98.0 | coût des déplacements de tournée au budget ; break calculé et résultats dans Ticketing ; catégories des dates en cession ; paie par tournée ; projet de registre RGPD et procédure d’incident | R14, R15, R24, R26, R28, R78 |
 | 1.99.0 | messagerie IMAP : contenu complet, dossiers, actions groupées, recherche dans tout l’historique, envoi programmé (migration v2_17) | R33, R36, R37, R39 |
+| 1.99.1 | corrections de la relecture indépendante (migration v2_18) : droits des profils sur les feuilles de route publiées, liens, disponibilités, agendas, campagnes, notifications ; dépenses limitées à la note de la même personne encore modifiable ; déplacement de tournée au budget seulement s’il est payé par L’ArtBoristerie ; envoi programmé interrompu signalé ; droit Messagerie vérifié par le serveur | relecture |
 | documents | manuel complet ; livret et registre Excel produits des mêmes données (sommaire automatique) ; analyses à jour | R90–R93 |
 
 # 4. Vérifications
 
-- **Essais automatiques** : suite complète **612 / 612** sur la v1.99.0 ; 16 scripts SQL sur base PostgreSQL locale jetable (v2_16 et v2_17
+- **Essais automatiques** : suite complète **612 / 612** sur la v1.99.0 et sur la v1.99.1 ; 16 scripts SQL sur base PostgreSQL locale jetable (v2_16, v2_17 et v2_18
   appliquées deux fois de suite, essais de contournement) ; contrôle GitHub « Tests » au vert sur le dernier commit.
 - **Relecture indépendante** (autre instance de Claude, sans l’historique du développement, consignes rédigées par moi — même famille de
   modèle, limite déclarée) : voir §8 (verdict sur le commit exact).
@@ -64,4 +65,19 @@ A18, A21, A23, A26, A27, A35, A36 et interventions extérieures (Shotgun, Micros
 
 # 8. Relecture indépendante du 04/12 (soir)
 
-(complétée après le verdict du relecteur)
+Relecteur : autre instance de Claude, lancée sans l’historique du développement (même famille de modèle, consignes rédigées par moi — limite déclarée).
+
+1. **Sur 8abf865 (v1.99.0) : 3 bloquants**, tous corrigés en v1.99.1 :
+   - feuilles de route publiées (avec les finances) et jetons des liens lisibles par un compte sans profil ou sans accès financier ; même
+     défaut pour disponibilités, demandes, notifications → droits des profils appliqués par la base (v2_18) ;
+   - dépense ajoutée à la note validée d’une autre personne → refusée (note de la même personne, brouillon ou à corriger) ;
+   - même déplacement compté deux fois (tournée + note de frais) → « Payé par » en choix, seul L’ArtBoristerie entre au budget.
+   Points facultatifs traités : état d’un envoi programmé figé après l’heure, envoi interrompu signalé, erreur IMAP notée sur le bon
+   compte, droit Messagerie vérifié par le serveur, « confirmation à finaliser » levée seulement avec l’accès financier.
+2. **Sur 38a750d (v1.99.1) : « Bloquants : aucun »** — essais de contournement rejoués (base locale, v2_04 à v2_18 deux fois), 612 / 612,
+   16 scripts SQL au vert.
+   Points facultatifs restants : réglages non secrets et liste des agendas lisibles par un compte d’équipe sans profil (aucune donnée
+   financière ni personnelle sensible) ; avec le seul droit « Messagerie › consulter », une conversation ouverte n’est pas marquée lue sur le
+   serveur ; un déplacement marqué « L’ArtBoristerie » ET passé en note de frais reste possible (la règle repose sur le choix à la saisie) ;
+   noms de dossiers accentués (UTF-7), recherche accentuée (LITERAL+), R68 qui remplace le réel au lieu d’additionner.
+   Non vérifié par le relecteur : serveurs IMAP / SMTP réels, tâche planifiée, écran Tournées en navigateur réel, CodeQL.

@@ -1,6 +1,6 @@
 ---
 title: "MATRICE — chantier v2 : demandes partiellement réalisées"
-subtitle: "Mis à jour le 04/12/2026 au soir (version 1.99.0, branche dev/v2-evolutions-globales — rien en production)"
+subtitle: "Mis à jour le 04/12/2026 au soir (version 1.99.1, branche dev/v2-evolutions-globales — rien en production)"
 ---
 
 # Où en est-on
