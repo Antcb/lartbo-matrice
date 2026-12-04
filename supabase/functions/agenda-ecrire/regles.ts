@@ -6,6 +6,9 @@
 //  - aucune information financière, contractuelle ou personnelle ; aucun rappel, aucun invité (aucune notification) ;
 //  - un événement MATRICE porte la marque privée matrice_show_id : seuls ces événements sont créés, modifiés, déplacés ou supprimés ;
 //    les autres restent intacts ; un événement MATRICE supprimé dans Google alors que la date doit y être est recréé ; doublons supprimés.
+//  - (A32, 04/12/2026) agenda partagé entre plusieurs projets : chaque événement porte aussi matrice_project_id ; une synchronisation ne
+//    voit, ne modifie et ne supprime QUE les événements de son propre projet (un ancien événement sans cette marque : seulement si sa
+//    date appartient au projet ou lui a déjà été liée).
 
 export const STATUTS: Record<string, string> = { 'Option Festival': 'Option', 'Option Salle': 'Option', 'Confirmée Festival': 'Confirmé', 'Confirmée Salle': 'Confirmé' };
 export const COULEURS_MATRICE: Record<string, string> = { 'Option Festival': '#4A86D4', 'Confirmée Festival': '#173E7A', 'Option Salle': '#5DBB6E', 'Confirmée Salle': '#1D6B3A', 'Option Artiste': '#9EA4AD' };
@@ -26,7 +29,7 @@ const lendemain = (d: string) => { const x = new Date(d + 'T12:00:00Z'); x.setUT
 const net = (s: string | null | undefined) => String(s ?? '').replace(/\*\*/g, '').replace(/\s*•\s*[A-Z/]{1,5}\s*$/, '').replace(/\s+/g, ' ').trim();
 
 /** Événement voulu pour une date (null : ne doit pas apparaître dans l'agenda) */
-export function evenementVoulu(s: Show, cfg: Cfg = {}) {
+export function evenementVoulu(s: Show, cfg: Cfg = {}, projet?: string) {
   const lib = libelleStatut(s.status, cfg);
   if (!lib || !s.date || s.archived_at) return null;
   const lieu = net(s.venue), ville = net(s.city);
@@ -34,7 +37,7 @@ export function evenementVoulu(s: Show, cfg: Cfg = {}) {
   return { summary, start: { date: s.date }, end: { date: lendemain(s.date_end && s.date_end > s.date ? s.date_end : s.date) },
     colorId: couleurProche(COULEURS_MATRICE[s.status || '']) || undefined, transparency: 'transparent', visibility: 'default',
     description: 'Date gérée par MATRICE (L’ArtBoristerie) : toute modification se fait dans MATRICE.',
-    reminders: { useDefault: false, overrides: [] }, extendedProperties: { private: { matrice: '1', matrice_show_id: s.id } } };
+    reminders: { useDefault: false, overrides: [] }, extendedProperties: { private: { matrice: '1', matrice_show_id: s.id, ...(projet ? { matrice_project_id: projet } : {}) } } };
 }
 export const signature = (e: ReturnType<typeof evenementVoulu>) => e ? [e.summary, e.start.date, e.end.date, e.colorId || ''].join('|') : '';
 
@@ -42,11 +45,14 @@ export type Lien = { show_id: string; event_id: string; signature?: string | nul
 export type GEvent = { id: string; summary?: string; start?: { date?: string }; end?: { date?: string }; colorId?: string; status?: string; extendedProperties?: { private?: Record<string, string> } };
 /** Plan de synchronisation d'un agenda : shows = dates du projet ; liens = événements déjà créés ; google = événements MATRICE présents
  *  (marque matrice=1) — aucune autre entrée n'est jamais touchée. */
-export function plan(shows: Show[], liens: Lien[], google: GEvent[], cfg: Cfg = {}) {
+export function plan(shows: Show[], liens: Lien[], google: GEvent[], cfg: Cfg = {}, projet?: string) {
+  // A32 : événements d'un autre projet (agenda partagé) écartés AVANT tout calcul : jamais modifiés ni supprimés
+  const connus = new Set([...shows.map(s => s.id), ...liens.map(l => l.show_id)]);
+  google = google.filter(g => { const p = g.extendedProperties?.private || {}; return p.matrice_project_id ? !projet || p.matrice_project_id === projet : !projet || connus.has(p.matrice_show_id || ''); });
   const out = { creer: [] as any[], modifier: [] as any[], supprimer: [] as any[], recreer: [] as any[], inchanges: 0 };
   const parShow = new Map<string, GEvent[]>();
   for (const g of google) { if (g.status === 'cancelled') continue; const k = g.extendedProperties?.private?.matrice_show_id; if (!k || g.extendedProperties?.private?.matrice !== '1') continue; (parShow.get(k) || parShow.set(k, []).get(k)!).push(g); }
-  const voulus = new Map(shows.map(s => [s.id, evenementVoulu(s, cfg)]));
+  const voulus = new Map(shows.map(s => [s.id, evenementVoulu(s, cfg, projet)]));
   for (const [id, ev] of voulus) {
     const presents = parShow.get(id) || [], lien = liens.find(l => l.show_id === id);
     if (!ev) { for (const g of presents) out.supprimer.push({ show_id: id, event_id: g.id, motif: 'statut exclu, date annulée ou archivée' }); continue; }

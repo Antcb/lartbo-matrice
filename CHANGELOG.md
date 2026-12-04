@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.96.0 — 04/12/2026
+- décisions A30 à A34 : nouveaux comptes sans droits implicites (profil Administrateur explicite pour les comptes existants), éléments sans projet, confirmation d'une date sans accès financier, agendas partagés entre projets, montants des notes de frais protégés, paramètres opérationnels
+
+
 ## 1.95.1 — 03/12/2026
 - chantier v2 — corrections de la relecture : droits (administrateur, réglages, projets reliés, fonctions serveur), messagerie (rattachements en lecture seule, adresses SMTP contrôlées), Brevo (test et programmation), notes de frais, tournées, cache hors connexion
 

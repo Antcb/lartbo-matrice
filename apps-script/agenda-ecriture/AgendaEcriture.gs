@@ -33,6 +33,8 @@ function doPost(e) {
 }
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function marque_(ev) { var p = ev && ev.extendedProperties && ev.extendedProperties.private; return !!p && p.matrice === '1' && !!p.matrice_show_id; }
+/** A32 (04/12/2026) : agenda partagé entre projets — un événement marqué d'un AUTRE projet n'est jamais modifié ni supprimé */
+function autreProjet_(ev, projet) { var p = ev && ev.extendedProperties && ev.extendedProperties.private; return !!projet && !!p && !!p.matrice_project_id && p.matrice_project_id !== projet; }
 function lister_(id, tmin, tmax) {
   var out = [], token;
   do {
@@ -51,11 +53,13 @@ function appliquer_(id, b) {
   });
   (b.modifier || []).forEach(function (m) {
     try { var cur = Calendar.Events.get(id, m.event_id); if (!marque_(cur)) throw new Error('événement non créé par MATRICE : laissé intact');
+      if (autreProjet_(cur, b.projet)) throw new Error('événement d’un autre projet : laissé intact');
       Calendar.Events.patch(m.evenement, id, m.event_id, { sendUpdates: 'none' }); res.modifies.push({ show_id: m.show_id, event_id: m.event_id }); }
     catch (err) { res.erreurs.push({ show_id: m.show_id, error: String(err && err.message || err) }); }
   });
   (b.supprimer || []).forEach(function (s) {
     try { var cur = Calendar.Events.get(id, s.event_id); if (!marque_(cur)) throw new Error('événement non créé par MATRICE : laissé intact');
+      if (autreProjet_(cur, b.projet)) throw new Error('événement d’un autre projet : laissé intact');
       Calendar.Events.remove(id, s.event_id, { sendUpdates: 'none' }); res.supprimes.push({ show_id: s.show_id, event_id: s.event_id }); }
     catch (err) { var code = String(err && err.message || err); if (/404|410|deleted/i.test(code)) res.supprimes.push({ show_id: s.show_id, event_id: s.event_id }); else res.erreurs.push({ show_id: s.show_id, error: code }); }
   });

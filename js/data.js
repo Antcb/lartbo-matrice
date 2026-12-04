@@ -20,6 +20,7 @@ export async function loadAll(){
   // résumés IA restés en attente (IA saturée) : réessayés une fois les suivis chargés
   try { const {chargerDroits} = await import('./securite.js'); await chargerDroits(); } catch { /* migration v2_10 absente : tous les droits */ }
   S.dataLoaded = true; planRetries();
+  try { const {finaliserConfirmationsEnAttente} = await import('./confirm-flow.js'); await finaliserConfirmationsEnAttente(); } catch { /* A31 : rien en attente */ }
 }
 
 export async function fetchAll(table){

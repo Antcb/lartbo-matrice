@@ -47,7 +47,7 @@ export const NOTIF_CATEGORIES = [
   {id: 'notes_frais', label: 'Notes de frais', emise: true, optionnelle: true,
     types: ['ndf_soumise', 'ndf_a_corriger', 'ndf_validee', 'ndf_refusee', 'ndf_remboursee', 'ndf_partiellement_remboursee'], detail: 'Note soumise, à corriger, validée, refusée, remboursée.'},
   {id: 'validations', label: 'Validations et documents', emise: true, optionnelle: true,
-    types: ['espace_modif', 'prestataire_facture'], detail: 'Modification sensible d’un dossier à valider, facture d’un prestataire transmise.'},
+    types: ['espace_modif', 'prestataire_facture', 'confirmation_a_finaliser'], detail: 'Modification sensible d’un dossier à valider, facture d’un prestataire transmise, date confirmée par une personne sans accès financier (conditions et mail à finaliser).'},
   {id: 'alertes', label: 'Alertes techniques et de contrôle', emise: true, optionnelle: false,
     types: ['sauvegarde', 'date_archivee_facture'],
     detail: 'Échec ou absence de la sauvegarde quotidienne ; facture émise sur une date archivée (plus suivie ailleurs).',

@@ -24,6 +24,8 @@ export const droitsCourants = () => S.droits ? {...S.droits, tout: false} : droi
 export const vueAutorisee = vue => vueVisible(droitsCourants(), vue);
 export const peutFaire = (module, action) => peut(droitsCourants(), module, action);
 export const estAdmin = () => peutFaire('historique', 'suppression');
+/** Accès aux informations financières (A31, A33) */
+export const accesFinancier = () => { const d = droitsCourants(); return !!(d.tout || d.financier); };
 
 /** Connexion : un code est-il nécessaire (compte avec double authentification) ? */
 export async function codeNecessaire(){
@@ -41,14 +43,14 @@ export function securitePanel(){
   return `<div class="panel pad" id="securite-panel"><h3 class="panel-title">Sécurité</h3>
     <p class="m0"><b>Double authentification</b> · ${cfg.obligatoire ? 'obligatoire pour tous' : (cfg.comptes || []).length ? 'obligatoire pour ' + cfg.comptes.map(esc).join(', ') : 'au choix de chacun'}
       <button class="btn sm" data-act="secMfa">Mon code de connexion</button>${admin ? '<button class="btn sm ghost" data-act="secMfaRegle">Obligation</button>' : ''}</p>
-    <p class="m0 mt-sm"><b>Profils</b> · ${profils.map(p => `<button class="btn sm ghost" data-act="secProfil" data-id="${p.id}">${esc(p.nom)}</button>`).join(' ') || '<span class="muted">aucun : chaque compte a tous les droits</span>'}
+    <p class="m0 mt-sm"><b>Profils</b> · ${profils.map(p => `<button class="btn sm ghost" data-act="secProfil" data-id="${p.id}">${esc(p.nom)}</button>`).join(' ') || '<span class="muted">aucun profil : un compte sans profil n’a aucun droit</span>'}
       ${admin ? '<button class="btn sm" data-act="secProfil">Nouveau profil</button>' : ''}</p>
     <div class="tbl-wrap mt-sm"><table data-comptes-droits><thead><tr><th>Compte</th><th>Profil</th><th></th></tr></thead><tbody>${comptes.map(e => { const u = ups.find(x => x.email === e);
-      return `<tr data-compte-droits="${esc(e)}"><td>${esc(TEAM_NAMES[e] || e)}</td><td>${u?.profil_id ? esc(profils.find(p => p.id === u.profil_id)?.nom || '?') : 'tous les droits'}${Object.keys(u?.ajustements || {}).length ? ' <span class="small">+ ajustements</span>' : ''}</td>
+      return `<tr data-compte-droits="${esc(e)}"><td>${esc(TEAM_NAMES[e] || e)}</td><td>${u?.profil_id ? esc(profils.find(p => p.id === u.profil_id)?.nom || '?') : '<b>aucun droit</b> (sans profil)'}${Object.keys(u?.ajustements || {}).length ? ' <span class="small">+ ajustements</span>' : ''}</td>
         <td>${admin ? `<button class="btn sm ghost" data-act="secAttribuer" data-id="${esc(e)}">Modifier</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
     ${admin ? '<p class="m0 mt-sm"><button class="btn sm" data-act="secJournal">Historique des modifications</button> <button class="btn sm" data-act="secCorbeille">Corbeille</button> <button class="btn sm ghost" data-act="secSauvegarde">Lancer une sauvegarde</button></p>' : ''}
     ${S.secVue === 'journal' ? journalHTML() : S.secVue === 'corbeille' ? corbeilleHTML() : ''}
-    <p class="help">Les droits retirés sont refusés par la base elle-même (pas seulement cachés). Un compte sans profil garde tous les droits.</p></div>`;
+    <p class="help">Les droits retirés sont refusés par la base elle-même (pas seulement cachés). Un compte de l’équipe sans profil n’a <b>aucun</b> droit : attribue-lui un profil. Les comptes existants ont reçu le profil Administrateur (accès inchangé). « Booking › Valider » = confirmer une date ; « Paramètres opérationnels » = prix du carburant, véhicules et départ des trajets, sans les autres réglages.</p></div>`;
 }
 function journalHTML(){
   return `<div class="tbl-wrap mt-sm"><table data-journal><thead><tr><th>Quand</th><th>Qui</th><th>Élément</th><th>Nature</th><th>Changements</th></tr></thead><tbody>${(S.secLignes || []).map(j => `<tr>
@@ -86,14 +88,16 @@ export const SEC_ACTIONS = {
   secProfil: async b => { const p = b.dataset.id ? (S.db.profils || []).find(x => x.id === b.dataset.id) : null; if (!estAdmin()) return toast('Réservé aux administrateurs', true);
     const d = p?.droits || {};
     await openModal({title: p ? `Profil « ${p.nom} »` : 'Nouveau profil', wide: true,
-      values: {modele: '', nom: p?.nom || '', financier: !!d.financier, administratif: !!d.administratif, projets: d.projets || [], ...Object.fromEntries(MODULES.map(([k]) => [k, d.modules?.[k] || []]))},
+      values: {modele: '', nom: p?.nom || '', financier: !!d.financier, administratif: !!d.administratif, sans_projet: !!d.sans_projet, projets: d.projets || [], ...Object.fromEntries(MODULES.map(([k]) => [k, d.modules?.[k] || []]))},
       fields: [...(p ? [] : [{k: 'modele', label: 'Partir du profil type', type: 'select', options: PROFILS_TYPES.map(x => [x.cle, x.nom])}]), {k: 'nom', label: 'Nom du profil'},
         {k: 'financier', label: 'Informations financières', type: 'checkbox'}, {k: 'administratif', label: 'Informations administratives (salariés)', type: 'checkbox'},
         {k: 'projets', label: 'Projets autorisés (aucun coché = tous)', type: 'checks', full: true, options: (S.db.projects || []).map(x => [x.id, x.name])},
+        {k: 'sans_projet', label: 'Éléments sans projet (tâches générales, suivis sans artiste…) visibles malgré la limite de projets', type: 'checkbox'},
+        {k: '_sp', type: 'html', full: true, html: '<p class="help m0">Sans effet si aucun projet n’est coché. Les informations financières et administratives restent soumises à leur propre accès.</p>'},
         ...MODULES.map(([k, l]) => ({k, label: l, type: 'checks', full: true, options: ACTIONS}))],
       onSave: async v => { const t = PROFILS_TYPES.find(x => x.cle === v.modele);
-        const droits = t ? {modules: t.modules, financier: t.financier, administratif: t.administratif, projets: null}
-          : {modules: Object.fromEntries(MODULES.map(([k]) => [k, v[k] || []])), financier: !!v.financier, administratif: !!v.administratif, projets: (v.projets || []).length ? v.projets : null};
+        const droits = t ? {modules: t.modules, financier: t.financier, administratif: t.administratif, projets: null, sans_projet: !!t.sans_projet}
+          : {modules: Object.fromEntries(MODULES.map(([k]) => [k, v[k] || []])), financier: !!v.financier, administratif: !!v.administratif, projets: (v.projets || []).length ? v.projets : null, sans_projet: !!v.sans_projet};
         const nom = v.nom || t?.nom; if (!nom) return toast('Nom du profil', true), false;
         return !!(await upsert('profils', {...(p ? {id: p.id} : {}), cle: t?.cle || p?.cle || null, nom, droits})); }});
   },

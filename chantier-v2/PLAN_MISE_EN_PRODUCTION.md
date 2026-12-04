@@ -17,7 +17,7 @@ de donnée existante. Toutes ont été appliquées deux fois de suite sur une ba
 | v2_12 messagerie | `mail_comptes`, `mail_rattachements`, `mail_brouillons` |
 | v2_13 campagnes | `campagnes_selections`, `campagnes_lettres` |
 
-v2_01, v2_02, v2_03, v2_06, v2_14, v2_15 : colonnes ajoutées (vides) et fonctions redéfinies seulement.
+v2_01, v2_02, v2_03, v2_06, v2_14, v2_15, v2_16 : colonnes ajoutées (vides) et fonctions redéfinies seulement. v2_16 attribue en plus le profil « Administrateur » aux comptes de l'équipe existants (accès inchangé ; tout nouveau compte sans profil n'a aucun droit).
 
 ## Ordre
 1. Vérifier la sauvegarde de la nuit (dépôt `lartbo-matrice-backup`) : récente et complète (CONVENTIONS §7.6).
@@ -26,10 +26,11 @@ v2_01, v2_02, v2_03, v2_06, v2_14, v2_15 : colonnes ajoutées (vides) et fonctio
    `v2_01_lieux` → `v2_02_tva` (gardes v1.71 / v1.74) → `v2_03_rattachement_mails` (garde v1.61) → `v2_04_trajets` →
    `v2_05_billetterie` → `v2_06_notifications_canaux` → `v2_07_notes_frais` → `v2_08_tournees` → `v2_09_espaces` →
    `v2_10_securite` → `v2_11_agenda_ecriture` → `v2_12_messagerie_multicomptes` → `v2_13_campagnes` → `v2_14_paie` →
-   `v2_15_notifications_modules`. Après chacune : requête de contrôle (tables / colonnes présentes, fonctions à jour, aucune
+   `v2_15_notifications_modules` → `v2_16_droits_decisions` (2026-12-04). Après chacune : requête de contrôle (tables / colonnes présentes, fonctions à jour, aucune
    ligne existante modifiée).
-   - **v2_10 (sécurité)** : sans réglage `securite_2fa`, `is_team()` reste identique ; un compte sans profil garde tous les droits
-     (aucune coupure). Contrôle immédiat : les deux comptes voient toujours toutes les données.
+   - **v2_10 (sécurité)** : sans réglage `securite_2fa`, `is_team()` reste identique.
+   - **v2_16 (droits)** : appliquer **dans la même opération** que v2_10 ; les deux comptes reçoivent le profil Administrateur.
+     Contrôle immédiat : les deux comptes voient toujours toutes les données ; un compte ajouté sans profil ne voit rien.
 4. Fonctions serveur (contenu complet du fichier, puis vérifier que la version en ligne = dépôt) :
    - redéployer : `pennylane`, `backup-export` (nouvelles tables) ;
    - nouvelles : `agenda-ecrire`, `brevo-campagnes`, `espace-inviter`, `mail-imap`, `sauvegarde-lancer`.
@@ -38,7 +39,7 @@ v2_01, v2_02, v2_03, v2_06, v2_14, v2_15 : colonnes ajoutées (vides) et fonctio
 6. Fusion = publication GitHub Pages ; vérifier `APP_VERSION` en ligne et `main^{tree}` = arbre du commit relu.
 7. Scripts Google :
    - production@ (`Code.gs`) : « Copier le code à jour », coller, nouvelle version de déploiement ; créer le déclencheur horaire
-     `recapJob` ;
+     `recapJob` (catégories de notifications v2, dont « date confirmée à finaliser ») ;
    - **nouveau projet séparé** « Agenda — écriture » (`apps-script/agenda-ecriture/`), autorisation `calendar.events` ; à créer
      seulement après accord, l'écriture dans les agendas réels restant désactivée tant que le réglage n'est pas activé.
    Tant que ce n'est pas fait : « non vérifié en production ».

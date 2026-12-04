@@ -3,6 +3,7 @@
  * Chaque date se déplie : suivi admin, commissions, dossier Drive, facturation.
  * Projet en « booking seul » : seulement la conf, le contrat co-signé et la facture de commission.
  */
+import { accesFinancier } from '../securite.js';
 import { annulationOf, compteDansTotaux, etatAnnulation, vatConflict, payeeParMouvements, avoirsVisiblesOf, facturesRemplaceesOf, avoirsHorsMatrice, QUALIFICATIONS_AVOIR, virementGroupeEtat, BILL_KINDS, avoirsARattacher, avoirsAVerifier, avoirsOf, origineEcart, resteDu, restesDate, soldeeParAvoir, reglementsTousOf, mouvementsOf, factureNetTtc, encaisseTtc, resteDuTtc, aRembourserTtc, tropPercuTtc, htFiable, canFixInvoice, correctionsOf, acompteRetire, acompteState, allPaymentsOf, counted, isCoproduction, commissionState, billLockReason, billPct, billedPct, billingOf, financeOf, multiSolde, isInvoiced, netArtbo, allPiecesToAttach, pieceShowId, piecesToAttach, tracked, payAmount, payPct, payVat, paymentsOf, showVat, ttc, factureTtc } from '../calc.js';
 import { BOOKING_STEPS, CONFIRMED_PROD, OPTION_PROD, PROD_STEPS } from '../constants.js';
 import { byId, isArchived, projName, setting, showsFiltered, spectacleName, structName } from '../selectors.js';
@@ -184,7 +185,7 @@ function actionsBar(s, booking){
     : `<span class="pa-item"><button class="btn sm ${s.fiche_validated_at ? 'primary' : 'ghost'}" data-act="genContract" data-id="${s.id}">Générer le contrat</button></span>`;
   return `<div class="prod-actions">
     <div class="pa-row">
-      ${mailBtn('confirmation', 'Envoyer la confirmation')}
+      ${accesFinancier() ? mailBtn('confirmation', 'Envoyer la confirmation') : s.confirmation_a_finaliser ? '<span class="pa-item muted small">Confirmation à finaliser par une personne qui a l’accès financier</span>' : ''}
       ${booking ? '' : mailBtn('boucle_tech', 'Boucle accueil & technique') + comBtn}
     </div>
     <div class="pa-row">

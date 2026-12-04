@@ -26,4 +26,20 @@ p = R.plan([S('a', 'Option Salle')], [{ show_id: 'a', event_id: 'g1' }], [g('g1'
 eq(p.supprimer.map(x => [x.event_id, x.motif]), [['g2', 'doublon']], 'doublon supprimé');
 p = R.plan([], [], [g('g9', 'disparue')]);
 eq(p.supprimer.map(x => x.motif), ['date supprimée de MATRICE'], 'date supprimée de MATRICE : événement retiré');
+// A32 (04/12/2026) : un agenda partagé par deux projets — chacun ne touche que ses propres événements
+const gp = (id, show, projet) => g(id, show, { extendedProperties: { private: { matrice: '1', matrice_show_id: show, matrice_project_id: projet } } });
+p = R.plan([S('a', 'Option Salle')], [{ show_id: 'a', event_id: 'g1' }], [gp('g1', 'a', 'P1'), gp('autre', 'b', 'P2'), gp('autre2', 'c', 'P2')], {}, 'P1');
+eq([p.supprimer.length, p.modifier.length, p.inchanges], [0, 0, 1], 'agenda partagé : les événements du projet P2 ne sont ni supprimés ni modifiés par P1');
+p = R.plan([], [], [gp('autre', 'b', 'P2')], {}, 'P1');
+eq(p.supprimer.length, 0, 'agenda partagé : une date de P2 absente des dates de P1 n’est jamais prise pour « supprimée de MATRICE »');
+p = R.plan([], [], [g('ancien', 'b')], {}, 'P1');
+eq(p.supprimer.length, 0, 'ancien événement sans marque de projet, date inconnue de P1 : laissé intact');
+p = R.plan([], [{ show_id: 'x', event_id: 'gx' }], [g('gx', 'x')], {}, 'P1');
+eq(p.supprimer.map(e => e.event_id), ['gx'], 'ancien événement lié à P1, date supprimée : retiré');
+eq(R.evenementVoulu(S('a', 'Option Salle'), {}, 'P1').extendedProperties.private.matrice_project_id, 'P1', 'événement créé : marque du projet');
+p = R.plan([S('a', 'Annulée')], [], [gp('g1', 'a', 'P1'), gp('g2', 'a', 'P2')], {}, 'P1');
+eq(p.supprimer.map(e => e.event_id), ['g1'], 'même identifiant de date sur un autre projet : jamais touché');
+{ const { readFileSync } = await import('node:fs');
+  const gs = readFileSync(new URL('../../apps-script/agenda-ecriture/AgendaEcriture.gs', import.meta.url), 'utf8'), fn = readFileSync(new URL('../../supabase/functions/agenda-ecrire/index.ts', import.meta.url), 'utf8');
+  eq([(gs.match(/autreProjet_\(cur, b\.projet\)/g) || []).length, /projet: cal\.project_id/.test(fn), /\}, cal\.project_id\)/.test(fn)], [2, true, true], 'script et fonction : projet transmis, modification et suppression refusées pour un autre projet'); }
 console.log(`agenda-ecriture : ${n}/${n} essais passés`);

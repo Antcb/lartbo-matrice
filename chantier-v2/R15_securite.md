@@ -23,8 +23,10 @@
 - **Profils et droits (§16)** : 10 profils types modifiables (administrateur, booking, production, communication, administration,
   comptabilité, tour management, artiste, technicien, consultation seule) et profils libres ; droits par module × action
   (consulter, créer, modifier, supprimer, importer, exporter, valider), accès financiers et administratifs, projets autorisés ;
-  ajustements individuels. **Appliqués par la base** : règles RESTRICTIVES ajoutées à 37 tables (un droit retiré = refus de la base,
-  pas seulement un bouton caché). Compte sans profil = tous les droits (aucune coupure à la mise en production). Un administrateur ne
+  ajustements individuels. **Depuis le 04/12/2026 : un compte de l'équipe sans profil n'a aucun droit** ; les comptes existants (anthony@,
+  production@) reçoivent le profil Administrateur (migration v2_16, accès inchangé). Droits ajoutés : « Éléments sans projet » (A30),
+  « Booking › Valider » = confirmer une date (A31), « Paramètres opérationnels » (A34). **Appliqués par la base** : règles RESTRICTIVES ajoutées à 37 tables (un droit retiré = refus de la base,
+  pas seulement un bouton caché). Un administrateur ne
   peut pas se retirer ses propres droits, par aucune voie (profil attribué, retraits individuels, modification de son profil : contrôle
   par instruction). **Projets autorisés** : appliqués à toutes les tables reliées à un projet, directement ou par une date, un
   paiement, un suivi, une tournée ou une note ; un élément rattaché à aucun projet reste visible (élément commun, A30).

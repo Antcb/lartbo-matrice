@@ -23,7 +23,7 @@ import { tvaPanel } from '../tva.js';
 import { vehiculesPanel } from '../trajets.js';
 import { ndfReglagesPanel } from '../ndf.js';
 import { tmReglagesPanel } from '../tournees.js';
-import { securitePanel } from '../securite.js';
+import { peutFaire, securitePanel } from '../securite.js';
 import { messageriePanel } from '../messagerie-comptes.js';
 
 /** Réglages › Brevo : mode essai (listeEssaiBrevo, même règle que brevo-sync) — adresses réellement retenues, ou tout bloqué */
@@ -34,6 +34,9 @@ function essaiBrevoNote(){
     : 'aucune adresse valide : tout est bloqué, aucun contact n’est synchronisé'} et « Envoyer tous les contacts existants à Brevo » est désactivé.</p>`;
 }
 export function viewSettings(){
+  // A34 : droit « Paramètres opérationnels » sans le droit Réglages : seulement ses préférences et le panneau Véhicules et carburant
+  if (!peutFaire('reglages', 'consultation') && peutFaire('parametres', 'consultation'))
+    return viewHead('Réglages') + `<div class="grid-cards">${notifPrefsPanel()}${vehiculesPanel()}</div>`;
   const acRaw = setting('default_acompte_pct'), ac = settingAcompte(), acShown = acRaw == null || String(acRaw).trim() === '' ? '' : ac;   // vide : affiché vide (50 % appliqué), jamais 0 (§6.4)
   return viewHead('Réglages') + `
   <div class="grid-cards" style="grid-template-columns:repeat(auto-fill,minmax(360px,1fr))">

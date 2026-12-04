@@ -418,7 +418,7 @@ var NOTIF_CATS_ = {
   disponibilites: ['dispo_reponse', 'dispo_indispo'],
   invitations: ['guest_demande'],
   notes_frais: ['ndf_soumise', 'ndf_a_corriger', 'ndf_validee', 'ndf_refusee', 'ndf_remboursee', 'ndf_partiellement_remboursee'],
-  validations: ['espace_modif', 'prestataire_facture']
+  validations: ['espace_modif', 'prestataire_facture', 'confirmation_a_finaliser']
 };
 
 /** Catégorie DÉSACTIVABLE d'une notification ({kind, dedupe_key}), ou '' (indispensable, inconnue : toujours envoyée) */

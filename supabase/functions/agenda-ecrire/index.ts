@@ -32,9 +32,9 @@ async function synchroniser(cal: any, ecrire: boolean, url: string, secret: stri
   const now = Date.now(), tmin = new Date(now - 30 * DAY).toISOString(), tmax = new Date(now + 550 * DAY).toISOString();
   const { events } = await script(url, secret, 'lister', { calendar_id: cal.calendar_id, time_min: tmin, time_max: tmax });
   const futur = (shows || []).filter((s: any) => s.date && s.date >= tmin.slice(0, 10));   // fenêtre : dates à venir (et 30 jours passés)
-  const p = plan(futur, liens || [], events || [], { option_artiste: reglage?.value === true });
+  const p = plan(futur, liens || [], events || [], { option_artiste: reglage?.value === true }, cal.project_id);
   if (!ecrire) return { plan: p };
-  const r = await script(url, secret, 'appliquer', { calendar_id: cal.calendar_id, creer: [...p.creer, ...p.recreer], modifier: p.modifier, supprimer: p.supprimer });
+  const r = await script(url, secret, 'appliquer', { calendar_id: cal.calendar_id, projet: cal.project_id, creer: [...p.creer, ...p.recreer], modifier: p.modifier, supprimer: p.supprimer });
   for (const c of [...r.crees, ...r.modifies]) {
     const voulu = [...p.creer, ...p.recreer, ...p.modifier].find((x: any) => x.show_id === c.show_id);
     await admin.from('agenda_liens').upsert({ show_id: c.show_id, project_id: cal.project_id, calendar_id: cal.calendar_id, event_id: c.event_id, signature: voulu?.signature || null, synced_at: new Date().toISOString() }, { onConflict: 'show_id' });

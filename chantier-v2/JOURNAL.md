@@ -15,6 +15,7 @@
 - **D12 (03/12)** — Sécurité (§15–§19) : double authentification TOTP de Supabase (gratuite) ; droits appliqués par des règles RESTRICTIVES ajoutées aux règles existantes (elles ne peuvent que restreindre) ; compte sans profil = tous les droits (aucune coupure) ; `is_team()` modifiée seulement pour exiger le code quand le réglage `securite_2fa` le demande ; corbeille = copie à la suppression (les suppressions existantes ne changent pas) ; entreprise unique `org_courante()` en attendant le multi-entreprises.
 
 ## Étapes
+- 04/12 — **Décisions d'Anthony A30 à A34 et comptes sans profil** réalisées : migration v2_16 (18 essais `tests/outils/droits-v216-pg.sh`), écrans (profils, Réglages réduits au panneau opérationnel, confirmation sans accès financier), A32 dans la fonction et le script d'écriture des agendas (6 essais), 4 essais navigateur. Script Google d'écriture d'agenda et Code.gs modifiés : à redéployer après accord.
 - 03/12 — **R08 et R40** : v1.83.0. « Lieu du concert » : un seul champ, groupes « Salles et festivals de … », « Autres lieux connus », « Villes et adresses », « Nom libre » (titres non sélectionnables, sautés au clavier), doublons même nom + même ville retirés. Les cas d'essai v1.79 qui imposaient le clic préalable sont retirés (remplacés par le §8). Typologie : colonnes `configuration` (salles et dates) et `postal_code` (salles), vides par défaut.
 - 03/12 — Branche créée depuis `main` 8317e2c (v1.82.1) ; cahier des charges, suivi et reprise versionnés.
 
