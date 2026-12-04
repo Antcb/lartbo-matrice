@@ -1,6 +1,6 @@
 ---
 title: "MATRICE — manuel d’utilisation"
-subtitle: "L’ArtBoristerie Productions — version 1.99 (branche de travail, non publiée) — 04/12/2026"
+subtitle: "L’ArtBoristerie Productions — version 1.99.1 (branche de travail, non publiée) — 04/12/2026"
 ---
 
 # Lire ce manuel
@@ -648,8 +648,8 @@ budgets** : une ligne par nature et par date produite, recalculée (jamais addit
 ![Transports](captures/12_tm_transports.png)
 
 **Pas à pas** : **Ajouter un déplacement** : type (véhicule, vol, train, local, autre), libellé, jour, heures, fuseau, départ, arrivée,
-**étapes intermédiaires** (« lieu ; heure », une par ligne), véhicule, chauffeur, passagers, référence, **coût**, payé par, **trajet
-estimé** lié, **billets et justificatifs**.
+**étapes intermédiaires** (« lieu ; heure », une par ligne), véhicule, chauffeur, passagers, référence, **coût**, **payé par** (L’ArtBoristerie, un
+membre remboursé par note de frais, l’organisateur, autre), **trajet estimé** lié, **billets et justificatifs**.
 
 ![Déplacement](captures/25_fenetre_deplacement.png){width=60%}
 
@@ -657,7 +657,8 @@ estimé** lié, **billets et justificatifs**.
 
 - contrôles : places du véhicule, arrivée après l’événement suivant d’un passager ;
 - **coût** reporté au budget de la date desservie (concert du jour d’arrivée, sinon le suivant) sur une ligne « Déplacement : … »,
-  recalculée ; un déplacement relié à un **trajet estimé** n’est pas reporté (le trajet porte déjà le coût) ; supprimer le déplacement
+  recalculée, **seulement s’il est payé par L’ArtBoristerie** ; payé par un membre et remboursé par note de frais, c’est la note de frais
+  validée qui porte le coût (jamais deux fois) ; relié à un **trajet estimé**, c’est le trajet ; supprimer le déplacement
   remet sa ligne à zéro (jamais supprimée) (G11).
 
 **Erreurs** : *« Heure au format HH:MM »* ; *« Coût non reporté : aucune date de concert pour ce déplacement »*.
@@ -758,7 +759,7 @@ budget ; case « Reporter le montant HT en réel sur la ligne » (facture valid�
 1. **Nouvelle dépense** : personne, date, nature (carburant, péage, train, repas, hébergement…), fournisseur, description, montants
    (deux valeurs suffisent : TTC et taux, ou HT et TVA ; jusqu’à deux taux), devise et taux de conversion, TVA récupérable, dates
    concernées, trajet lié, kilomètres (indemnités au barème), justificatif.
-2. **Nouvelle note** : regrouper les dépenses, **Soumettre**.
+2. **Nouvelle note** : regrouper ses dépenses (une note ne reçoit que des dépenses de la même personne, tant qu’elle est en brouillon ou à corriger), **Soumettre**.
 3. Valideur : accepter ou refuser chaque ligne (motif), **Valider** la note ; enregistrer les **avances** et les **remboursements**.
 
 ![Nouvelle dépense](captures/23_fenetre_depense.png){width=60%}
@@ -1054,6 +1055,8 @@ Il ne voit que les **projets autorisés** par son profil et, si le droit est don
 | « Une TVA absente n’est jamais inventée » | justificatif illisible | saisir deux valeurs lisibles |
 | « Pièces jointes : pas encore prises en charge pour un compte IMAP » | envoi IMAP avec pièce jointe | envoyer depuis la boîte Gmail ou sans pièce |
 | « Envoi programmé : seulement depuis un compte IMAP / SMTP » | programmation depuis Gmail | utiliser « Programmer l’envoi » de Gmail |
+| « Une dépense ne s’ajoute qu’à une note de la même personne » / « Note transmise ou validée » | dépense ajoutée à la note d’un autre ou à une note déjà soumise | créer la dépense hors note, ou demander au valideur de remettre la note « à corriger » |
+| « Droit « Messagerie » insuffisant » | profil sans le module Messagerie | demander un profil adapté à un administrateur |
 | « Dossier non vide » | suppression d’un dossier IMAP | déplacer d’abord ses messages |
 | « Mot de passe du compte à enregistrer » | compte IMAP sans mot de passe | Réglages › Messagerie › Mot de passe (titulaire) |
 | « Message trop lourd » | plus de 25 Mo (Gmail) | retirer des pièces |

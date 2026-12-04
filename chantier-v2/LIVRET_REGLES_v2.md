@@ -1,6 +1,6 @@
 ---
 title: "MATRICE — livret des règles métier"
-subtitle: "Version 1.99.0 (branche dev/v2-evolutions-globales) — état vérifié dans le code le 04/12/2026"
+subtitle: "Version 1.99.1 (branche dev/v2-evolutions-globales) — état vérifié dans le code le 04/12/2026"
 ---
 
 # Lire ce livret
@@ -515,8 +515,8 @@ Les conventions de développement (format du code, base de données, architectur
 | | |
 |:----|:-----------------------|
 | Quand | Trajets estimés, repas de tournée, hébergements, déplacements de tournée, notes de frais validées, factures de prestataires. |
-| Calcul / décision | Trajet : une ligne « Trajet : … » (VHR) par date, parts égales par défaut. Repas / hébergement / déplacement de tournée : une ligne recalculée (jamais additionnée) sur la date desservie. Note de frais validée : une ligne par dépense et par date. Facture de prestataire : report du HT en réel sur la ligne choisie, seulement à la demande. |
-| Exceptions | Un déplacement relié à un trajet estimé n’est pas reporté (le trajet porte le coût) ; une dépense de note de frais liée à un trajet devient le réel de la ligne du trajet ; un réel déjà saisi n’est remplacé qu’après confirmation. |
+| Calcul / décision | Trajet : une ligne « Trajet : … » (VHR) par date, parts égales par défaut. Repas / hébergement : une ligne recalculée (jamais additionnée) sur la date desservie ; déplacement de tournée : seulement s’il est payé par L’ArtBoristerie. Note de frais validée : une ligne par dépense et par date. Facture de prestataire : report du HT en réel sur la ligne choisie, seulement à la demande. |
+| Exceptions | Un déplacement relié à un trajet estimé n’est pas reporté (le trajet porte le coût), ni un déplacement payé par un membre et remboursé par note de frais (la note validée porte le coût), ni un déplacement payé par l’organisateur ; une dépense de note de frais liée à un trajet devient le réel de la ligne du trajet ; un réel déjà saisi n’est remplacé qu’après confirmation. |
 | Conséquences | Lignes jamais supprimées automatiquement : un coût retiré remet la ligne à zéro. |
 | Exemple | Train 120 € le jour du concert du 14/03 : ligne « Déplacement : Train … » de 120 € dans le budget du 14/03. |
 
@@ -993,7 +993,7 @@ Les conventions de développement (format du code, base de données, architectur
 | | |
 |:----|:-----------------------|
 | Quand | Feuilles de route publiées. |
-| Calcul / décision | Rubriques finances et administratif confidentielles ; droits par poste ; régimes réservés aux gestionnaires ; version publiée figée ; lien privé révocable ; consultation hors connexion. |
+| Calcul / décision | Rubriques finances et administratif confidentielles ; feuilles publiées et liens visibles seulement des comptes Tour Management avec l’accès financier ; droits par poste ; régimes réservés aux gestionnaires ; version publiée figée ; lien privé révocable ; consultation hors connexion. |
 | Exceptions | — |
 | Conséquences | — |
 | Exemple | — |
@@ -1069,7 +1069,7 @@ Les conventions de développement (format du code, base de données, architectur
 | | |
 |:----|:-----------------------|
 | Quand | Note de frais. |
-| Calcul / décision | Brouillon → soumise → à corriger / validée / refusée → partiellement remboursée → remboursée ; lignes acceptées ou refusées avec motif ; avances déduites ; reste à rembourser ou à restituer. |
+| Calcul / décision | Brouillon → soumise → à corriger / validée / refusée → partiellement remboursée → remboursée ; une dépense ne s’ajoute qu’à une note de la même personne, encore en brouillon ou à corriger ; lignes acceptées ou refusées avec motif ; avances déduites ; reste à rembourser ou à restituer. |
 | Exceptions | Note validée : non supprimable ; ses dépenses ne changent plus (sauf valideur). |
 | Conséquences | Dépenses validées reportées au budget des dates (G11). |
 | Exemple | — |

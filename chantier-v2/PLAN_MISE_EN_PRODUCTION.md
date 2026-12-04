@@ -17,7 +17,7 @@ de donnée existante. Toutes ont été appliquées deux fois de suite sur une ba
 | v2_12 messagerie | `mail_comptes`, `mail_rattachements`, `mail_brouillons` |
 | v2_13 campagnes | `campagnes_selections`, `campagnes_lettres` |
 
-v2_01, v2_02, v2_03, v2_06, v2_14, v2_15, v2_16, v2_17 : colonnes ajoutées (vides) et fonctions redéfinies seulement. v2_16 attribue en plus le profil « Administrateur » aux comptes de l'équipe existants (accès inchangé ; tout nouveau compte sans profil n'a aucun droit).
+v2_01, v2_02, v2_03, v2_06, v2_14, v2_15, v2_16, v2_17, v2_18 : colonnes ajoutées (vides) et fonctions redéfinies seulement. v2_16 attribue en plus le profil « Administrateur » aux comptes de l'équipe existants (accès inchangé ; tout nouveau compte sans profil n'a aucun droit).
 
 ## Ordre
 1. Vérifier la sauvegarde de la nuit (dépôt `lartbo-matrice-backup`) : récente et complète (CONVENTIONS §7.6).
@@ -26,7 +26,7 @@ v2_01, v2_02, v2_03, v2_06, v2_14, v2_15, v2_16, v2_17 : colonnes ajoutées (vid
    `v2_01_lieux` → `v2_02_tva` (gardes v1.71 / v1.74) → `v2_03_rattachement_mails` (garde v1.61) → `v2_04_trajets` →
    `v2_05_billetterie` → `v2_06_notifications_canaux` → `v2_07_notes_frais` → `v2_08_tournees` → `v2_09_espaces` →
    `v2_10_securite` → `v2_11_agenda_ecriture` → `v2_12_messagerie_multicomptes` → `v2_13_campagnes` → `v2_14_paie` →
-   `v2_15_notifications_modules` → `v2_16_droits_decisions` → `v2_17_messagerie_imap` (2026-12-04). Après chacune : requête de contrôle (tables / colonnes présentes, fonctions à jour, aucune
+   `v2_15_notifications_modules` → `v2_16_droits_decisions` → `v2_17_messagerie_imap` → `v2_18_correctifs_relecture` (2026-12-04). Après chacune : requête de contrôle (tables / colonnes présentes, fonctions à jour, aucune
    ligne existante modifiée).
    - **v2_10 (sécurité)** : sans réglage `securite_2fa`, `is_team()` reste identique.
    - **v2_16 (droits)** : appliquer **dans la même opération** que v2_10 ; les deux comptes reçoivent le profil Administrateur.
