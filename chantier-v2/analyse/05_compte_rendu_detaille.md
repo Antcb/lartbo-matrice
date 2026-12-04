@@ -1,94 +1,67 @@
 ---
-title: "MATRICE — chantier v2 : compte rendu final détaillé"
-subtitle: "Version 1.95.1 — branche dev/v2-evolutions-globales — état au 04/12/2026"
+title: "MATRICE — chantier v2 : compte rendu détaillé"
+subtitle: "Version 1.99.0 — branche dev/v2-evolutions-globales — état au 04/12/2026 au soir"
 ---
 
 # 1. Cadre
 
-- **Cahier des charges** : 96 demandes (R01 à R96), reçu le 03/12/2026. Consignes : tout réaliser dans un environnement isolé, une
-  seule livraison finale, aucune action sur la production.
-- **Branche** : `dev/v2-evolutions-globales`, créée depuis `main` 8317e2c (v1.82.1). 23 commits ; 171 fichiers modifiés ou créés.
-- **Versions produites** : 1.83.0 à 1.95.1 (une par lot, numérotées par l'outil du dépôt).
-- **Production** : intouchée. Aucune fusion vers `main`, aucune migration, aucune fonction serveur déployée, aucun script Google
-  remplacé, aucun mail, fichier Drive, document Pennylane, contact ou campagne Brevo modifiés. Seules des **lectures** SQL ont été
-  faites (TVA, rattachements de mails, schéma, nombre de comptes).
-- **Statut au 04/12** : Anthony ne valide pas la mise en production ; corrections et compléments en cours dans l'environnement isolé.
+- **Cahier des charges** : 96 demandes (R01 à R96), reçu le 03/12/2026 ; consignes du 04/12 (17 h 44) : pas de mise en production,
+  poursuite dans l’environnement isolé, documents transmissibles, développements manquants quand la règle est décidée.
+- **Branche** : `dev/v2-evolutions-globales`, créée depuis `main` 8317e2c (v1.82.1). Versions 1.83.0 à 1.99.0 (numérotées par l’outil du dépôt).
+- **Production** : intouchée. Aucune fusion vers `main`, aucune migration, aucune fonction serveur déployée, aucun script Google remplacé,
+  aucun mail, fichier Drive, document Pennylane, contact ou campagne Brevo modifiés. Seules des **lectures** SQL ont été faites.
+- **Aucune autorisation** de mise en production, de migration, de création de tables en production ni de modification de données réelles.
 
 # 2. Corrections de mes comptes rendus précédents
 
-1. **Inventaire des 23 anciennes demandes** : déclaré introuvable ; il était dans les pièces jointes. Le contrôle point par point est
-   fait (19 réalisées ; points 9, 11, 15, 16 ouverts).
-2. **Nombre de demandes partielles** : 23 annoncées ; **31** en réalité. Huit demandes classées « réalisées » avaient des champs en base
-   sans écran de saisie (Tour Management, factures de prestataires) ou ont été refusées (guide, livret).
-3. **Guide d'utilisation** : 4 pages au lieu d'un manuel complet. Refait (en cours).
-4. **Livret des règles** : chiffres périmés (« 4 rattachements douteux sur 92 » au lieu de 34 conversations sur 96 — 35 écrit par erreur le 03/12) et règles
-   anciennes non vérifiées. Refait (en cours).
+1. Inventaire des 23 anciennes demandes déclaré introuvable : il était dans les pièces jointes ; contrôle fait (R07).
+2. Demandes partielles : 23 annoncées le 03/12, **31** en réalité ; il en reste **14** ce soir (toutes liées à une décision ou à une intervention extérieure).
+3. Guide de 4 pages : remplacé par un **manuel complet** (65 pages, 64 captures, parcours par profil, erreurs et solutions).
+4. Livret : chiffres périmés et règles non vérifiées ; **refait** (104 règles relues dans le code, classées ; 38 incohérences revérifiées).
+5. Conversations douteuses : 34 (et non 35) — 15 erreurs certaines, 19 suspicions (tableau privé séparé).
+6. Envoi depuis un compte IMAP : les pièces jointes étaient ignorées sans le dire (défaut de ma v1.92) ; l’envoi est désormais refusé avec un message.
 
-# 3. Ce qui est réalisé, par domaine (dans la branche, non mis en production)
+# 3. Développé aujourd’hui (04/12)
 
-| Domaine | Demandes | Réalisé | Principales limites |
-|---|---|---|---|
-| Lieux et typologie | R08, R40 | « Lieu du concert » en un seul champ (salles de la structure, autres lieux, villes, nom libre) ; code postal et configuration des salles ; filtres, import / export ; critère des campagnes | Safari / iPhone réels non essayés |
-| Éditeurs de texte | R09 | barre de lien au clic : ouvrir, modifier, copier, retirer ; image avec lien | presse-papiers Safari réel non essayé |
-| TVA | R10 | règles émetteur × destinataire × nature ; autoliquidation distincte du 0 % ; TTC relevé dans Pennylane comme référence ; TVA présumée signalée ; correction du régime par « Déverrouiller pour corriger » | corrections historiques sur accord (A1–A4) |
-| Trajets | R11–R14 | véhicules ; prix du carburant daté ; trajets multi-dates (étapes, retour, plusieurs véhicules, péages, autres frais) ; répartition dans les budgets | prix automatique (A8) ; transports de tournée et notes de frais vers les budgets (en cours) |
-| Sécurité | R15–R19 | code de connexion à 6 chiffres ; 10 profils types ; droits appliqués par la base et par les fonctions serveur ; historique ; corbeille ; sauvegarde manuelle ; restauration vérifiée | voir §5 ; A30, A31, A34 et profils (en cours) |
-| Agendas | R20–R22 | écriture Option / Confirmée dans l'agenda de l'artiste, aperçu avant écriture, seuls les événements MATRICE touchés | agenda partagé entre projets (A32, en cours) ; script non installé |
-| Billetterie | R23–R29 | relevés, évolution, rythme, recettes estimées ou ventilées, jauges, frais, encaissements, import CSV / Excel | catégories en cession, résultats, break calculé (en cours) ; aucune connexion directe |
-| Messagerie | R30–R39 | comptes Gmail et IMAP / SMTP, identités, réponse depuis une autre adresse, boîte unifiée, conversations sans doublon, rédaction non bloquante, rattachements multiples, ordre réglable | Microsoft 365 (A26) ; dossiers, recherche serveur, envoi programmé (en cours) |
-| Campagnes Brevo | R41–R47 | sélections depuis le répertoire, lettres par blocs, envoi par Brevo après saisie de « ENVOYER », indicateurs relus | listes Brevo (A27) ; modèle Brevo non modifiable dans MATRICE |
-| Tour Management | R48–R63 | tournées et dates isolées, équipe, planning, hébergements, repas, transports, carte, matériel, carnets ATA, invitations, feuilles de route publiées (lien révocable, hors connexion), annonces | dépôt de documents et étapes (en cours) ; annonces par mail (A18) |
-| Espaces individuels | R64–R68 | page espace.html (connexion par code), droits par poste, disponibilités, dossier administratif, notes de frais, factures de prestataires | rattachement des factures (en cours) ; invitations non essayées en réel |
-| Notes de frais | R69–R75 | dépenses multi-taux, devises, indemnités kilométriques sans double compte, circuit de validation, avances, document imprimable | justificatifs PDF (A15) ; lecture automatique (A16) ; montants (A33, en cours) |
-| Paie | R76–R81 | récapitulatif des embauches, export et import Movinmotion, suivi jusqu'à « payée » | aucune API Movinmotion (A28) |
-| Notifications | R82–R83 | canaux, fréquences, catégories des nouveaux modules | script Google à redéployer |
-| Drive | R84–R85 | proposition de classement (rien touché) | A10, A11 |
-| Documents | R86–R96 | démonstration publiée, plan de mise en production, suivi | guide, livret et registre à refaire (en cours) |
+| Version | Contenu | Demandes |
+|---|---|---|
+| 1.96.0 | comptes sans profil = aucun droit (profil Administrateur pour anthony@ et production@ à la mise en production) ; éléments sans projet ; confirmation sans accès financier ; agendas partagés protégés ; montants des notes de frais confidentiels ; paramètres opérationnels | A30–A34, profils |
+| 1.97.0 | Tour Management : documents (événements, journées, hébergements, matériel, ATA), contacts locaux, étapes des transports, repris dans la feuille de route ; factures de prestataires rattachées à une tournée et à une ligne de budget | R51–R57, R68 |
+| 1.98.0 | coût des déplacements de tournée au budget ; break calculé et résultats dans Ticketing ; catégories des dates en cession ; paie par tournée ; projet de registre RGPD et procédure d’incident | R14, R15, R24, R26, R28, R78 |
+| 1.99.0 | messagerie IMAP : contenu complet, dossiers, actions groupées, recherche dans tout l’historique, envoi programmé (migration v2_17) | R33, R36, R37, R39 |
+| documents | manuel complet ; livret et registre Excel produits des mêmes données (sommaire automatique) ; analyses à jour | R90–R93 |
 
 # 4. Vérifications
 
-- **Essais automatiques** : 35 fichiers de contrôles statiques, 107 fichiers d'essais navigateur, 15 scripts SQL. Suite complète :
-  **601 / 601** sur la version 1.95.1. Tests GitHub au vert sur le commit relu.
-- **Migrations** : v2_01 à v2_15 appliquées **deux fois de suite** sur des bases PostgreSQL locales jetables, avec des essais de
-  contournement (comptes sans droit, jetons invalides ou révoqués).
-- **Relecture indépendante** (autre instance de Claude, lancée sans l'historique du développement, consignes rédigées par moi —
-  même famille de modèle, limite déclarée) :
-  1. 03/12, sur 13bbfa2 : 1 bloquant (taux réel calculé sur le mauvais montant HT), corrigé en 1.86.1 ; revérification : aucun bloquant.
-  2. 03/12, sur 7901500 : **9 bloquants**, tous corrigés en 1.95.1 :
-     - un administrateur pouvait se retirer ses propres droits par d'autres voies que le profil ;
-     - les Réglages n'étaient pas protégés par la base (un compte sans droit pouvait lever des verrous) ;
-     - les projets autorisés ne s'appliquaient pas aux tables reliées (paiements, tournées…) ;
-     - un rattachement de mail rendait une conversation privée modifiable et supprimable ;
-     - injection de commandes SMTP par la copie cachée ;
-     - test Brevo envoyé à toute la liste de test si aucune adresse ;
-     - note de frais validée supprimable ;
-     - retrait d'une personne d'une tournée impossible ;
-     - droits des profils non vérifiés par les fonctions serveur.
-  3. 03/12, sur ee6fb38 : **« Bloquants : aucun »**.
-- **Démonstration** : contrôlée dans Chromium et dans la visionneuse des pages claude.ai.
-- **Non vérifié** : Safari Mac et iPhone réels ; code de connexion réel ; invitations des espaces ; IMAP / SMTP réels ; API Brevo réelle ;
-  scripts Google ; fonctions serveur déployées ; temps réel avec les nouvelles règles ; performances sur gros volumes ; CodeQL.
+- **Essais automatiques** : suite complète **612 / 612** sur la v1.99.0 ; 16 scripts SQL sur base PostgreSQL locale jetable (v2_16 et v2_17
+  appliquées deux fois de suite, essais de contournement) ; contrôle GitHub « Tests » au vert sur le dernier commit.
+- **Relecture indépendante** (autre instance de Claude, sans l’historique du développement, consignes rédigées par moi — même famille de
+  modèle, limite déclarée) : voir §8 (verdict sur le commit exact).
+- **Démonstration** republiée (version 3 de la page, v1.99.0), captures du manuel prises dedans (aucune erreur de page).
+- **Non vérifié** : Safari Mac et iPhone réels ; double authentification réelle ; invitations des espaces ; serveurs IMAP / SMTP réels et
+  tâche planifiée des envois ; API Brevo réelle ; scripts Google (notifications, écriture d’agenda) ; fonctions serveur déployées ; temps réel ;
+  gros volumes ; CodeQL sur ces commits.
+- **Point visuel constaté** : à 1 440 px, avec les trois nouveaux onglets (Tournées, Espaces, Frais), le dernier onglet est en partie masqué
+  (la barre défile) — à traiter avec la refonte de la navigation.
 
-# 5. Comptes et profils (question d'Anthony)
+# 5. Comptes et profils
 
-- **Comptes concernés par « compte sans profil = tous les droits »** : les deux seuls comptes de l'équipe, anthony@ et production@
-  (table `app_users`, lecture du 04/12). Aucun n'a de profil. Ce principe évitait toute coupure à la mise en production.
-- **Décision du 04/12** : les nouveaux comptes n'ont que les droits explicitement attribués. Réalisation en cours : la migration
-  attribue explicitement le profil Administrateur aux deux comptes existants (accès identique à aujourd'hui) ; un compte ajouté
-  ensuite sans profil n'a aucun droit.
+- « Compte sans profil = tous les droits » concernait les **deux seuls comptes** de l’équipe (anthony@, production@ ; lecture du 04/12).
+- Désormais : un nouveau compte n’a **que** les droits de son profil ; la migration attribue explicitement le profil Administrateur aux deux
+  comptes existants (accès inchangé). Essayé sur base locale (18 essais).
 
-# 6. Travaux en cours (04/12)
+# 6. Ce qui reste (14 demandes partielles)
 
-1. A30 à A34 et profils (sécurité) ;
-2. tableau privé des 34 rattachements (erreurs certaines / suspicions) ;
-3. fonctions partielles faisables sans décision (voir « demandes partiellement réalisées ») ;
-4. manuel complet avec captures, parcours administrateur, collaborateur, artiste, technicien ;
-5. livret refondu (règles vérifiées contre le code, classées) et registre Excel identique ;
-6. démonstration, suite complète, relecture indépendante, compte rendu.
+Voir « demandes partiellement réalisées » : R07, R12, R15, R18, R19, R29, R30, R31, R36, R43, R44, R62, R74, R86 — décisions A7, A8, A15,
+A18, A21, A23, A26, A27, A35, A36 et interventions extérieures (Shotgun, Microsoft, essais réels).
 
 # 7. Ce qui reste à Anthony
 
-- Répondre aux décisions ouvertes (journal A1–A34).
-- Fournir, s'il existe, l'ancien guide de 91 pages (introuvable dans le dépôt, Drive et les pièces jointes) et la liste des défauts
-  visuels (point 9 des 23 demandes).
-- Plus tard, après validation : feu vert de mise en production, puis plan de mise en production.
+- Répondre aux décisions ouvertes (journal A1–A36), en particulier A1–A5 (TVA, rattachements), A7, A8, A35.
+- Relire le manuel, le livret et le projet de registre RGPD.
+- Fournir, s’il existe, l’ancien guide de 91 pages et la liste des défauts visuels (point 9 des 23 demandes).
+- Plus tard : feu vert de mise en production, puis plan de mise en production (document 06).
+
+# 8. Relecture indépendante du 04/12 (soir)
+
+(complétée après le verdict du relecteur)

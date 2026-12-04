@@ -1,5 +1,5 @@
 ---
-title: "MATRICE — chantier v2 : journal intégral des décisions A1 à A34"
+title: "MATRICE — chantier v2 : journal intégral des décisions A1 à A36"
 subtitle: "État au 04/12/2026 — chaque point : question, contexte, options, recommandation, réponse d'Anthony, suite donnée"
 ---
 
@@ -44,11 +44,13 @@ subtitle: "État au 04/12/2026 — chaque point : question, contexte, options, r
 | A27 | Listes Brevo depuis une sélection MATRICE | R44 | Ouvert |
 | A28 | Contact Movinmotion | R77–R78 | Ouvert |
 | A29 | 34 conversations à revoir sur 96 | R38 | Ouvert — tableau privé fourni |
-| A30 | Éléments sans projet et profils limités | R16 | Répondu (04/12) — droit configurable, en développement |
-| A31 | Confirmer une date sans accès financier | R16 | Répondu (04/12) — en développement |
-| A32 | Agendas partagés entre projets | R20 | Répondu (04/12) — correction impérative, en développement |
-| A33 | Montants des notes de frais | R82 | Répondu (04/12) — en développement |
-| A34 | Paramètres opérationnels (carburant…) | R16 | Répondu (04/12) — habilitation dédiée, en développement |
+| A30 | Éléments sans projet et profils limités | R16 | Répondu (04/12) — réalisé en v1.96.0 (non en production) |
+| A31 | Confirmer une date sans accès financier | R16 | Répondu (04/12) — réalisé en v1.96.0 (non en production) |
+| A32 | Agendas partagés entre projets | R20 | Répondu (04/12) — réalisé en v1.96.0 (non en production) |
+| A33 | Montants des notes de frais | R82 | Répondu (04/12) — réalisé en v1.96.0 (non en production) |
+| A34 | Paramètres opérationnels (carburant…) | R16 | Répondu (04/12) — réalisé en v1.96.0 (non en production) |
+| A35 | Plusieurs fenêtres de rédaction de mail ouvertes en même temps | R36 | Ouvert — réécrire la fenêtre de rédaction (utilisée par tous les mails) : risque de régression à accepter ou non |
+| A36 | Glisser-déposer d’un mail vers un dossier IMAP | R33 | Ouvert — « Déplacer… » (sélection multiple) fait le même travail ; ajout possible sans changer les règles |
 | Profils | Comptes sans profil | R16 | Répondu (04/12) — nouveaux comptes : droits explicites seulement |
 
 # Détail
@@ -266,7 +268,18 @@ subtitle: "État au 04/12/2026 — chaque point : question, contexte, options, r
 - **Suite (en développement)** : les comptes existants reçoivent explicitement le profil Administrateur par la migration (même accès
   qu'aujourd'hui, aucune coupure) ; tout compte ajouté ensuite sans profil n'a **aucun** droit.
 
-# Décisions techniques prises en autonomie (D1 à D12)
+## A35 — Plusieurs rédactions simultanées (R36) — Ouvert
+
+La fenêtre de rédaction de MATRICE est unique et sert à tous les mails (dates, prospection, messagerie). Permettre plusieurs fenêtres oblige à la réécrire. **Question** : l’accepter (avec relecture et essais de tous les mails), ou garder une fenêtre réductible à la fois ?
+
+## A36 — Glisser-déposer vers un dossier (R33) — Ouvert
+
+« Déplacer… » sur une sélection fait le même travail sur ordinateur et téléphone. **Question** : ajouter aussi le glisser-déposer (ordinateur seulement) ?
+
+# Décisions techniques prises en autonomie (D1 à D13)
+
+- **D13 (04/12)** — Déplacement de tournée vers le budget : date desservie = concert du jour d’arrivée, sinon le suivant (même règle que les hébergements) ; non reporté s’il est relié à un trajet estimé. Envoi programmé limité aux comptes IMAP ; pièces jointes refusées clairement pour un compte IMAP (elles étaient ignorées sans le dire : corrigé).
+
 
 - **D1** — Inventaire des 23 demandes reconstitué faute de document — **corrigé le 04/12** : l'inventaire a été retrouvé (A6).
 - **D2** — Développement sur PostgreSQL local jetable et sur la base simulée du dépôt ; pas de projet Supabase de test.

@@ -2,7 +2,7 @@
 
 Source : « MATRICE — Inventaire des 23 demandes (v1.64.0) », 19/11/2026, fourni par Anthony (pièce jointe de la conversation ;
 déclaré introuvable à tort le 03/12, retrouvé le 04/12). État d'alors repris, mis à jour avec les versions v1.64 à v1.95.1.
-« Non-régression » : la suite complète des essais automatiques (601 essais, v1.95.1) passe, essais d'origine compris.
+« Non-régression » : la suite complète des essais automatiques (612 essais, v1.99.0) passe, essais d'origine compris.
 
 | N° | Demande | État 19/11 (v1.64) | État 04/12 (v1.95.1) | Preuve | Reste |
 |---|---|---|---|---|---|
