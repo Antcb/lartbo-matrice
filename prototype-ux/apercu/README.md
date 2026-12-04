@@ -1,7 +1,7 @@
-# MATRICE — aperçu du prototype UX/UI (16.1)
+# MATRICE — aperçu du prototype UX/UI (16.2)
 
 Aperçu statique, lisible sans JavaScript : captures Mac (1440 × 900) et iPhone (393 × 852) de chaque écran, puis le texte affiché.
-Données fictives. Branche `ux/refonte-uxui`, commit `6ef81f6`, généré le 04/12/2026 18:14:58.
+Données fictives. Branche `ux/refonte-uxui`, commit `c90a3d7`, généré le 04/12/2026 19:41:57.
 Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code : https://github.com/Antcb/lartbo-matrice/tree/ux/refonte-uxui/prototype-ux
 
 ## Écrans
