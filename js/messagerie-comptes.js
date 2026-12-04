@@ -7,6 +7,7 @@ import { S, touch } from './state.js';
 import { insert, remove, sb } from './data.js';
 import { byId, projName, prospectTitle, showLabel, structName } from './selectors.js';
 import { M, MAIL_ACTIONS } from './mailbox.js';
+import { dossiersHTML } from './messagerie-imap.js';
 const ACTIONS_MAIL = () => MAIL_ACTIONS;
 import { FOURNISSEURS } from './messagerie-multi.js';
 import { openModal } from './ui/modal.js';
@@ -31,6 +32,7 @@ export function barreMessagerie(owner){
   const f = (k, l) => `<button type="button" class="mail-cpt" data-act="mailFiltre" data-f="${k}" aria-current="${M.filter === k}">${l}</button>`;
   return `<nav class="panel pad mail-barre" aria-label="Comptes et dossiers">${btn('', 'Toutes les boîtes', n(''))}
     ${owner ? btn('anthony', 'anthony@', n('anthony')) : ''}${comptesVisibles().map(c => btn('compte:' + c.id, esc(c.nom || c.adresse), n('compte:' + c.id))).join('')}
+    ${dossiersHTML()}
     <hr>${f('inbox', 'Boîte de réception')}${f('unread', 'Non lus')}${f('starred', 'Étoilés')}${f('link', 'À rattacher')}
     <hr><button type="button" class="btn sm ghost" data-act="mailComptes">Comptes de messagerie…</button></nav>`;
 }
@@ -59,7 +61,7 @@ const invoque = async (action, compte_id, extra = {}) => { const {data, error} =
   return data || {ok: false, error: error?.message || 'Fonction mail-imap indisponible (non déployée)'}; };
 export const MESS_ACTIONS = {
   mailFiltre: t => ACTIONS_MAIL().mailFilter(t),   // filtres de la barre latérale = mêmes filtres que les onglets
-  mailCompte: t => { M.compte = t.dataset.c || null; M.open = null; render(); },
+  mailCompte: async t => { M.compte = t.dataset.c || null; M.open = null; (await import('./messagerie-imap.js')).D.selection.clear(); render(); },
   mailOrdre: () => majPrefs({ordre: prefsMessagerie().ordre === 'ancien' ? 'recent' : 'ancien'}),
   mailBarre: () => majPrefs({barre: prefsMessagerie().barre === 'masquee' ? 'visible' : 'masquee'}),
   mailComptes: () => { S.view = 'settings'; render(); setTimeout(() => document.getElementById('messagerie-panel')?.scrollIntoView(), 50); },

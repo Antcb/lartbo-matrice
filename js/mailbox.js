@@ -100,6 +100,8 @@ export function threadsShown(){
 /** Ouvre une conversation : relue dans Gmail (corps, pièces jointes), marquée lue comme dans Gmail et Apple Mail */
 export async function openThread(id, focus = null){
   const row = byId('mail_threads', id); if (!row) return;
+  // (04/12/2026, R39) compte IMAP / SMTP : contenu relu sur son serveur par la fonction mail-imap
+  if (String(row.mailbox || '').startsWith('compte:')) return (await import('./messagerie-imap.js')).ouvrirImap(row);
   M.open = id; M.thread = null; M.loading = true; M.error = ''; M.focus = focus; render();
   try {
     M.thread = (await callProspect('thread', {thread_id: row.gmail_thread_id})).thread;
@@ -334,6 +336,8 @@ export async function compose(mode, row = null, msg = null){
       <button type="button" class="btn sm" id="mc-docs">Ajouter depuis un projet/spectacle</button>
       <label class="btn sm file-btn">Ajouter un fichier<input type="file" class="file-input" multiple id="mc-up"></label></div>
     ${keepFwd.length ? `<label class="check"><input type="checkbox" id="mc-keep" checked> Joindre les ${keepFwd.length} pièce${keepFwd.length > 1 ? 's' : ''} jointe${keepFwd.length > 1 ? 's' : ''} d’origine (${keepFwd.map(a => esc(a.name) + ' ' + fmtSize(a.size)).join(', ')})</label>` : ''}
+    ${idents.some(x => x.transport === 'smtp') ? `<p class="mail-prog small" data-prog><label for="mc-prog-jour">Programmer l’envoi (compte IMAP / SMTP, heure de Paris)</label>
+      <input id="mc-prog-jour" class="narrow" placeholder="jj/mm/aaaa" aria-label="Jour d’envoi"> <input id="mc-prog-heure" class="narrow" placeholder="HH:MM" aria-label="Heure d’envoi"> <span class="muted">vide = envoi immédiat ; annulable jusqu’à l’heure d’envoi</span></p>` : ''}
     <p class="help">Envoyé depuis <b>${esc(MAILBOX_ADDR())}</b>. Le journal du suivi est complété quand Gmail confirme l’envoi (jamais avant) ; la réponse apparaît dans « Envoyés » de Gmail et d’Apple Mail.</p>
     <p class="help">Un brouillon commencé dans Gmail ou Apple Mail se termine là-bas : il n’est pas repris ici dans cette version.</p></div>`;
   const $ = sel => document.querySelector('#modal ' + sel);
@@ -351,7 +355,8 @@ export async function compose(mode, row = null, msg = null){
       if (files.some(f => f.on && !f.size)) { toast('Une pièce jointe a une taille inconnue : retire-la ou ajoute le fichier lui-même', true); return false; }
       if (totalMb() * 1048576 > GMAIL_MAX_BYTES) { toast(`Message trop lourd : environ ${totalMb().toFixed(1).replace('.', ',')} Mo une fois encodé, pièces jointes comprises (Gmail : 25 Mo au plus). Rien n’est parti.`, true); return false; }
       if (!(await attOk(files))) return false;
-      if (send && !(await confirmAsk('Envoyer le mail ?', `Le mail part maintenant à ${m.to}${m.cc ? ` (copie : ${m.cc})` : ''}${m.bcc ? ` (copie cachée : ${m.bcc})` : ''}, depuis ${(idents[Number($('#mc-from')?.value ?? idents.indexOf(identDefaut))] || idents[0]).adresse}.`, 'Envoyer le mail'))) return false;
+      const prog = !!($('#mc-prog-jour')?.value.trim() || $('#mc-prog-heure')?.value.trim());
+      if (send && !(await confirmAsk(prog ? 'Programmer l’envoi ?' : 'Envoyer le mail ?', `Le mail ${prog ? `partira le ${$('#mc-prog-jour').value.trim()} à ${$('#mc-prog-heure').value.trim()} (heure de Paris)` : 'part maintenant'} à ${m.to}${m.cc ? ` (copie : ${m.cc})` : ''}${m.bcc ? ` (copie cachée : ${m.bcc})` : ''}, depuis ${(idents[Number($('#mc-from')?.value ?? idents.indexOf(identDefaut))] || idents[0]).adresse}.`, 'Envoyer le mail'))) return false;
       try {
         // pièces jointes : lien temporaire DÉDIÉ de 10 min (lu une seule fois par le script), stockage « artiste » ou « suivi » —
         // jamais le lien de 6 h mis en cache pour l'affichage (signedUrl)
@@ -360,9 +365,19 @@ export async function compose(mode, row = null, msg = null){
           : {id: f.file_id, name: f.name}));
         if (attachments.some(a => !a.url && !a.id)) throw new Error('Une pièce jointe est illisible : rien n’est parti.');
         const ident = idents[Number($('#mc-from')?.value || idents.indexOf(identDefaut))] || idents[0];
+        const progJour = $('#mc-prog-jour')?.value.trim(), progHeure = $('#mc-prog-heure')?.value.trim();
+        if (send && (progJour || progHeure) && ident.transport !== 'smtp') throw new Error('Envoi programmé : seulement depuis un compte IMAP / SMTP (pour Gmail, « Programmer l’envoi » de Gmail)');
         if (ident.transport === 'smtp'){   // compte IMAP / SMTP (OVH…) : envoi par la fonction mail-imap, dans le fil (In-Reply-To, References)
           if (!send){ keep(); toast('Brouillon gardé dans MATRICE (les brouillons d’un compte IMAP ne sont pas encore envoyés au serveur)'); return false; }
+          if (attachments.length || $('#mc-keep')?.checked && keepFwd.length) throw new Error('Pièces jointes : pas encore prises en charge pour un compte IMAP / SMTP. Rien n’est parti.');
           const enTetes = base && mode !== 'new' && mode !== 'forward' ? enTetesReponse(base) : {};
+          if (progJour || progHeure){   // (04/12/2026, R36) envoi programmé : enregistré, envoyé par le serveur à l'heure dite
+            const {instantParis, programmer} = await import('./messagerie-imap.js'), quand = instantParis(progJour, progHeure);
+            if (!quand) throw new Error('Envoi programmé : jour jj/mm/aaaa et heure HH:MM attendus');
+            const ok = await programmer(ident, {identite: ident.adresse, to: listeAdresses(m.to), cc: listeAdresses(m.cc), bcc: listeAdresses(m.bcc), subject: m.subject || enTetes.subject || '',
+              html: wrapMail(m.html), in_reply_to: enTetes.in_reply_to || null, references: enTetes.references || null}, quand);
+            if (!ok) return false; clearDraft(key); render(); return true;
+          }
           const {data: r, error: e} = await sb.functions.invoke('mail-imap', {body: {action: 'envoyer', compte_id: ident.compte_id, identite: ident.adresse, to: listeAdresses(m.to), cc: listeAdresses(m.cc), bcc: listeAdresses(m.bcc),
             subject: m.subject || enTetes.subject || '', html: wrapMail(m.html), in_reply_to: enTetes.in_reply_to || null, references: enTetes.references || null}});
           if (e || !r?.ok) throw new Error(r?.error || 'Envoi impossible : fonction mail-imap indisponible (non déployée)');

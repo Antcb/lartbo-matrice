@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.99.0 — 04/12/2026
+- Messagerie IMAP : contenu complet des messages relu sur le serveur, dossiers personnalisés (création, renommage, suppression d’un dossier vide), actions groupées, recherche dans tout l’historique du serveur, envoi programmé annulable ; pièces jointes refusées clairement pour un compte IMAP (R33, R36, R37, R39)
+
+
 ## 1.98.0 — 04/12/2026
 - Budgets et billetterie : coût des déplacements de tournée au budget de la date desservie, break calculé dans Ticketing, résultats prévisionnel / actualisé / réel, catégories tarifaires des dates en cession ; paie : sélection depuis une tournée ; projet de registre RGPD (R14, R15, R24, R26, R28, R78)
 

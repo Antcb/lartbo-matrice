@@ -125,3 +125,66 @@ test('v2 §38 : rattachements multiples — ajout d’un projet en plus du suivi
   await expect(page.locator('.mail-msg').first()).toBeVisible();
   expectClean(ctx);
 });
+
+test('R33 / R36 / R37 / R39 (04/12) : compte IMAP — contenu relu sur le serveur, dossiers (suppression seulement vide), actions groupées, recherche serveur, envoi programmé annulable', async ({ page }) => {
+  const ctx = await openApp(page);
+  await preparer(page); await avecCompte(page);
+  await page.evaluate(async () => { const { S, touch } = await import('./js/state.js');
+    const fils = [{ id: 'imap-1', mailbox: 'compte:mc-ovh', gmail_thread_id: '<f1@ovh>', subject: 'Fiche technique', participants: ['regie@salle-fictive.invalid'], last_message_at: '2026-11-06T09:00:00Z',
+        message_count: 1, unread: true, labels: ['INBOX'], link_status: 'a_rattacher', imap_messages: [{ dossier: 'INBOX', uid: 41, validite: '7', message_id: '<f1@ovh>', date: '2026-11-06T09:00:00Z' }] },
+      { id: 'imap-2', mailbox: 'compte:mc-ovh', gmail_thread_id: '<f2@ovh>', subject: 'Devis transport', participants: ['loc@exemple.invalid'], last_message_at: '2026-11-05T09:00:00Z',
+        message_count: 1, unread: false, labels: ['INBOX'], link_status: 'a_rattacher', imap_messages: [{ dossier: 'INBOX', uid: 39, validite: '7', message_id: '<f2@ovh>', date: '2026-11-05T09:00:00Z' }] }];
+    for (const db of [S.db, window.__DB]) db.mail_threads.push(...structuredClone(fils)); touch('mail_threads');
+    window.__FN_DATA['mail-imap'] = b => ({
+      conversation: { ok: true, thread: { id: 'imap-1', messages: [{ id: '<f1@ovh>', uid: 41, dossier: 'INBOX', date: '2026-11-06T09:00:00Z', subject: 'Fiche technique', from: { name: 'Régie', email: 'regie@salle-fictive.invalid' }, to: [{ email: 'contact@pyrprod-fictif.invalid' }], cc: [],
+        html: '<p>Voici la fiche technique.</p>', attachments: [{ name: 'FT salle.pdf', size: 40000, inline: false }], in_reply_to: null, references: null }] } },
+      drapeaux: { ok: true }, deplacer: { ok: true },
+      dossiers: { ok: true, dossiers: [{ nom: 'INBOX', special: '' }, { nom: 'Sent', special: '\\Sent' }, { nom: 'Festivals', special: '' }] },
+      creer_dossier: { ok: true, dossiers: [{ nom: 'INBOX', special: '' }, { nom: 'Sent', special: '\\Sent' }, { nom: 'Festivals', special: '' }, { nom: 'Tournée 2027', special: '' }] },
+      supprimer_dossier: { ok: false, error: 'Dossier non vide (3 message(s)) : déplace d’abord ses messages ; aucun message n’est jamais effacé' },
+      rechercher: { ok: true, trouves: 1, fils: ['<f2@ovh>'] },
+    })[b.action] || { ok: true }; (await import('./js/app.js')).render(); });
+  const barre = page.locator('.mail-barre'), appels = a => page.evaluate(a => window.__calls.filter(c => c.fn === 'mail-imap' && c.body.action === a).map(c => c.body), a);
+  await barre.locator('[data-c="compte:mc-ovh"]').click();
+  // R39 : contenu complet relu sur le serveur, pièces listées, conversation marquée lue
+  await page.locator('.mail-row', { hasText: 'Fiche technique' }).click();
+  await expect(page.locator('.mail-msg').first()).toContainText('FT salle.pdf');
+  expect(await appels('conversation')).toEqual([{ action: 'conversation', compte_id: 'mc-ovh', thread_id: 'imap-1' }]);
+  await expect.poll(() => appels('drapeaux')).toEqual([{ action: 'drapeaux', compte_id: 'mc-ovh', dossier: 'INBOX', uids: [41], lu: true }]);
+  await page.getByRole('button', { name: '← Liste' }).click();
+  // R33 : dossiers ; création ; suppression refusée si non vide (aucun message effacé)
+  await barre.getByRole('button', { name: 'Afficher les dossiers' }).click();
+  await expect(barre.locator('[data-dossiers]')).toContainText('Festivals');
+  await barre.getByRole('button', { name: 'Nouveau dossier' }).click();
+  await dlg(page).locator('#ask-input').fill('Tournée 2027'); await dlg(page).locator('button', { hasText: 'Créer' }).click();
+  await expect(barre.locator('[data-dossiers]')).toContainText('Tournée 2027');
+  await barre.locator('[data-act=imapDossierSupprimer][data-d="Festivals"]').click(); await dlg(page).locator('button', { hasText: 'Supprimer le dossier vide' }).click();
+  await expect(page.locator('.toast').last()).toContainText('Dossier non vide');
+  // actions groupées : deux conversations, marquées lues puis déplacées (jamais effacées)
+  await page.locator('.mail-coche[data-id="imap-1"]').check(); await page.locator('.mail-coche[data-id="imap-2"]').check();
+  await expect(page.locator('[data-groupe]')).toContainText('2 sélectionnées');
+  await page.locator('[data-groupe] [data-op=lu]').click();
+  await expect.poll(async () => (await appels('drapeaux')).at(-1)).toEqual({ action: 'drapeaux', compte_id: 'mc-ovh', dossier: 'INBOX', uids: [41, 39], lu: true });
+  await page.locator('.mail-coche[data-id="imap-2"]').check();
+  await page.locator('[data-groupe] [data-op=deplacer]').click();
+  await page.locator('#modal [name=dossier]').selectOption('Festivals'); await page.locator('#modal button[type=submit]').click();
+  await expect.poll(async () => (await appels('deplacer')).at(-1)).toEqual({ action: 'deplacer', compte_id: 'mc-ovh', dossier: 'INBOX', uids: [39], vers: 'Festivals' });
+  // R37 : recherche sur le serveur
+  await page.getByRole('button', { name: 'Chercher sur le serveur' }).click();
+  await dlg(page).locator('#ask-input').fill('devis'); await dlg(page).locator('button', { hasText: 'Chercher' }).click();
+  await page.locator('#modal [name=dossier]').selectOption('INBOX'); await page.locator('#modal button[type=submit]').click();
+  await expect.poll(async () => (await appels('rechercher')).at(-1)).toEqual({ action: 'rechercher', compte_id: 'mc-ovh', dossier: 'INBOX', texte: 'devis' });
+  await expect(page.locator('.mail-row', { hasText: 'Devis transport' })).toBeVisible();
+  // R36 : envoi programmé (heure de Paris), enregistré pour le serveur, rien n'est parti ; annulable
+  await page.locator('[data-act=mailCompose][data-mode=new]').first().click();
+  await page.locator('#mc-from').selectOption({ label: 'Pyrprod <contact@pyrprod-fictif.invalid>' });
+  await page.locator('#mc-to-q').fill('prog@exemple.invalid,'); await page.locator('#mc-subj').fill('Proposition programmée');
+  const Y = new Date().getFullYear() + 1;
+  await page.locator('#mc-prog-jour').fill(`15/01/${Y}`); await page.locator('#mc-prog-heure').fill('09:30');
+  await page.locator('#modal button[type=submit]').click();
+  await dlg(page).locator('button', { hasText: /Programmer|Envoyer/ }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(JSON.stringify(window.__DB.mail_brouillons || [])).filter(b => b.envoi_etat === 'programme').map(b => [b.compte_id, b.envoyer_le, b.contenu.subject, b.contenu.to])))
+    .toEqual([['mc-ovh', `${Y}-01-15T08:30:00.000Z`, 'Proposition programmée', ['prog@exemple.invalid']]]);   // 09:30 à Paris en hiver = 08:30 UTC
+  expect(await appels('envoyer')).toEqual([]);
+  expectClean(ctx);
+});

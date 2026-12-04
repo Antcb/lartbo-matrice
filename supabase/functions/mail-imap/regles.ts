@@ -68,3 +68,81 @@ export function adresseSmtp(v: unknown): string {
   return s;
 }
 export const pointsSmtp = (s: string) => s.replace(/(^|\r\n)\./g, '$1..');
+
+// ── Chantier v2, R33 / R37 / R39 (04/12/2026) : dossiers, actions groupées, recherche serveur, contenu des messages ──
+/** Ensemble d'UID pour les actions groupées : entiers positifs, sans doublon, 500 au plus (sinon refus) */
+export function uidSet(uids: unknown): string {
+  const xs = [...new Set((Array.isArray(uids) ? uids : [uids]).map(Number))];
+  if (!xs.length || xs.length > 500 || xs.some(x => !Number.isInteger(x) || x <= 0)) throw new Error('liste de messages invalide');
+  return xs.sort((a, b) => a - b).join(',');
+}
+/** Nom de dossier créable / renommable : non vide, 100 caractères au plus, sans caractère de contrôle ni joker IMAP ; INBOX réservé */
+export function nomDossier(v: unknown): string {
+  const s = String(v ?? '').trim();
+  if (!s || s.length > 100 || /[\x00-\x1f\x7f*%]/.test(s) || /^inbox$/i.test(s)) throw new Error('nom de dossier invalide');
+  return s;
+}
+/** Dossiers qu'on ne renomme ni ne supprime : boîte de réception et dossiers à rôle (Envoyés, Brouillons, Corbeille, Indésirables, Archives) */
+export const dossierProtege = (nom: string, liste: { nom: string; special: string }[]) => /^inbox$/i.test(nom) || !!liste.find(d => d.nom === nom)?.special;
+/** Chaîne de recherche IMAP : ASCII entre guillemets, sinon littéral non bloquant {n+} (LITERAL+, RFC 7888) */
+export function chaineRecherche(s: string): string {
+  const v = String(s ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 200);
+  if (!v) throw new Error('recherche vide');
+  return /^[\x20-\x7e]*$/.test(v) ? q(v) : `{${new TextEncoder().encode(v).length}+}\r\n${v}`;
+}
+/** Critère SEARCH : objet, expéditeur, destinataire ou corps (le corps couvre les noms de pièces jointes indiqués dans les en-têtes MIME
+ *  sur la plupart des serveurs — limite à vérifier sur le serveur réel) ; OR est binaire en IMAP, d'où l'imbrication */
+export function critereRecherche(texte: string): string {
+  const c = chaineRecherche(texte);
+  return `CHARSET UTF-8 OR SUBJECT ${c} OR FROM ${c} OR TO ${c} BODY ${c}`;
+}
+/** Réponse « * SEARCH 1 2 3 » → UID (les plus récents d'abord, 100 au plus) */
+export const resultatsRecherche = (t: string) => [...new Set((String(t).match(/^\* SEARCH([\d ]*)$/m)?.[1] || '').trim().split(/\s+/).filter(Boolean).map(Number))].sort((a, b) => b - a).slice(0, 100);
+/** Contenu d'une réponse FETCH BODY[] (littéral {n}) */
+export function corpsFetch(reponse: Uint8Array | string): string | null {
+  const brut = typeof reponse === 'string' ? binaire(new TextEncoder().encode(reponse)) : binaire(reponse);   // un caractère par octet
+  const m = /BODY\[\] \{(\d+)\}\r\n/.exec(brut); if (!m) return null;
+  const debut = m.index + m[0].length;
+  return brut.slice(debut, debut + Number(m[1]));   // octets bruts conservés (décodés ensuite selon le jeu de caractères de chaque partie)
+}
+const versOctets = (s: string) => Uint8Array.from(s, c => c.charCodeAt(0) & 255);
+/** Octets → chaîne « binaire » (un caractère par octet, 0–255), sans perte */
+export function binaire(o: Uint8Array): string { let s = ''; for (let i = 0; i < o.length; i += 8192) s += String.fromCharCode(...o.subarray(i, i + 8192)); return s; }
+function decoderPartie(corps: string, cte: string, charset: string): string {
+  let o: Uint8Array;
+  if (/base64/i.test(cte)) { try { o = versOctets(atob(corps.replace(/[^A-Za-z0-9+/=]/g, ''))); } catch { o = versOctets(corps); } }
+  else if (/quoted-printable/i.test(cte)) o = versOctets(corps.replace(/=\r?\n/g, '').replace(/=([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))));
+  else o = versOctets(corps);
+  try { return new TextDecoder(/^(utf-?8|)$/i.test(charset || '') ? 'utf-8' : charset.toLowerCase()).decode(o); } catch { return new TextDecoder('utf-8').decode(o); }
+}
+const param = (v: string, nom: string) => { const m = new RegExp(`${nom}\\*?=(?:"([^"]*)"|([^;\\s]+))`, 'i').exec(v || ''); const x = m ? (m[1] ?? m[2]) : '';
+  return /^utf-8''/i.test(x) ? decodeURIComponent(x.replace(/^utf-8''/i, '')) : decoderMots(x); };
+/** Message MIME brut → texte, HTML, pièces jointes (nom, type, taille) ; parties imbriquées (multipart/*), 50 parties au plus */
+export function analyserMime(brut: string) {
+  const out = { texte: '', html: '', pieces: [] as { nom: string; type: string; taille: number; inline: boolean }[] };
+  let n = 0;
+  const partie = (bloc: string) => {
+    if (++n > 50) return;
+    const i = bloc.search(/\r?\n\r?\n/), tete = i < 0 ? bloc : bloc.slice(0, i), corps = i < 0 ? '' : bloc.slice(i).replace(/^\r?\n\r?\n/, '');
+    const h = entetes(tete), ct = h['content-type'] || 'text/plain', type = ct.split(';')[0].trim().toLowerCase(), disp = h['content-disposition'] || '';
+    if (type.startsWith('multipart/')) {
+      const fr = param(ct, 'boundary'); if (!fr) return;
+      for (const p of corps.split('--' + fr).slice(1)) { if (/^--/.test(p)) break; partie(p.replace(/^\r?\n/, '').replace(/\r?\n$/, '')); }   // le saut de ligne qui précède une frontière lui appartient (RFC 2046)
+      return;
+    }
+    const nom = param(disp, 'filename') || param(ct, 'name');
+    if (nom || /attachment/i.test(disp)) { const b = decoderPartie(corps, h['content-transfer-encoding'] || '', 'latin1');
+      out.pieces.push({ nom: nom || 'pièce jointe', type, taille: /base64/i.test(h['content-transfer-encoding'] || '') ? Math.floor(corps.replace(/\s/g, '').length * 3 / 4) : b.length, inline: /inline/i.test(disp) && !!h['content-id'] }); return; }
+    const txt = decoderPartie(corps, h['content-transfer-encoding'] || '', param(ct, 'charset'));
+    if (type === 'text/html' && !out.html) out.html = txt; else if (type === 'text/plain' && !out.texte) out.texte = txt;
+  };
+  partie(String(brut || ''));
+  return out;
+}
+/** HTML affichable d'un message : son HTML, sinon son texte échappé (le navigateur l'assainit ensuite comme un mail Gmail) */
+export const htmlMessage = (m: { texte: string; html: string }) => m.html || `<pre style="white-space:pre-wrap;font:inherit">${String(m.texte || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' } as Record<string, string>)[c])}</pre>`;
+/** Index des messages d'une conversation (pour relire leur contenu) : un par Message-ID, 200 au plus, plus récents gardés */
+export function indexMessages(avant: unknown, ajouts: { dossier: string; uid: number; validite: string; message_id: string; date: string | null }[]) {
+  const m = new Map<string, any>(); for (const x of [...(Array.isArray(avant) ? avant : []), ...ajouts]) if (x?.message_id) m.set(x.message_id, x);
+  return [...m.values()].sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))).slice(-200);
+}

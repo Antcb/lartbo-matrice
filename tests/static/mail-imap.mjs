@@ -19,4 +19,32 @@ assert.throws(() => R.adresseSmtp('x@y.invalid>\r\nRCPT TO:<z@w.invalid')); n++;
 assert.throws(() => R.adresseSmtp('x@y.invalid> NOTIFY=SUCCESS')); n++;
 assert.throws(() => R.adresseSmtp('')); n++;
 eq(R.adresseSmtp(' prog@festival.invalid '), 'prog@festival.invalid', 'adresse SMTP simple');
+// R33 / R37 / R39 (04/12/2026) : actions groupées, dossiers, recherche serveur, contenu MIME
+eq(R.uidSet([5, '3', 5, 12]), '3,5,12', 'UID triés sans doublon');
+assert.throws(() => R.uidSet([1, 'x'])); n++; assert.throws(() => R.uidSet([])); n++; assert.throws(() => R.uidSet(Array.from({length: 501}, (_, i) => i + 1))); n++;
+assert.throws(() => R.uidSet(['1:*'])); n++;   // aucune plage « tout » injectable
+eq(R.nomDossier('  Festivals 2027 '), 'Festivals 2027', 'nom de dossier');
+for (const bad of ['', 'INBOX', 'a*', 'b%', 'x\r\nA1 DELETE INBOX', 'z'.repeat(101)]) { assert.throws(() => R.nomDossier(bad)); n++; }
+const L = [{nom: 'INBOX', special: ''}, {nom: 'Sent', special: '\\Sent'}, {nom: 'Festivals', special: ''}];
+eq([R.dossierProtege('INBOX', L), R.dossierProtege('Sent', L), R.dossierProtege('Festivals', L)], [true, true, false], 'dossiers protégés');
+eq(R.critereRecherche('festival'), 'CHARSET UTF-8 OR SUBJECT "festival" OR FROM "festival" OR TO "festival" BODY "festival"', 'recherche ASCII');
+eq(R.chaineRecherche('Été'), '{5+}\r\nÉté', 'recherche accentuée : littéral non bloquant (octets UTF-8)');
+eq(R.chaineRecherche('a\r\nA9 LOGOUT'), '"a A9 LOGOUT"', 'retours à la ligne neutralisés');
+assert.throws(() => R.chaineRecherche('  ')); n++;
+eq(R.resultatsRecherche('* SEARCH 4 19 7\r\nA3 OK SEARCH completed\r\n'), [19, 7, 4], 'résultats, plus récents d’abord');
+eq(R.resultatsRecherche('* SEARCH\r\nA3 OK\r\n'), [], 'aucun résultat');
+const mime = ['Content-Type: multipart/mixed; boundary="B1"', '', '--B1', 'Content-Type: multipart/alternative; boundary="B2"', '', '--B2',
+  'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: quoted-printable', '', 'Bonjour, voici la fiche =C3=A9t=C3=A9.=', '', '--B2',
+  'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', Buffer.from('<p>Bonjour <b>été</b></p>').toString('base64'), '--B2--', '--B1',
+  'Content-Type: application/pdf; name="Fiche technique.pdf"', 'Content-Disposition: attachment; filename*=utf-8\'\'Fiche%20technique%20%C3%A9t%C3%A9.pdf', 'Content-Transfer-Encoding: base64', '',
+  'JVBERi0xLjQKJcfsj6IK', '--B1--', ''].join('\r\n');
+const am = R.analyserMime(mime);
+eq([am.texte, am.html, am.pieces.map(p => [p.nom, p.type, p.inline])], ['Bonjour, voici la fiche été.', '<p>Bonjour <b>été</b></p>', [['Fiche technique été.pdf', 'application/pdf', false]]], 'MIME : texte QP, HTML base64, pièce nommée en UTF-8');
+eq(R.analyserMime('Subject: x\r\nContent-Type: text/plain; charset=iso-8859-1\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nCaf=E9').texte, 'Café', 'jeu de caractères latin-1');
+eq(R.htmlMessage({texte: '<script>x</script> & co', html: ''}), '<pre style="white-space:pre-wrap;font:inherit">&lt;script&gt;x&lt;/script&gt; &amp; co</pre>', 'texte seul échappé');
+const enc = new TextEncoder(), corps = 'Subject: é\r\n\r\nok';
+eq(R.corpsFetch(new Uint8Array([...enc.encode(`* 1 FETCH (UID 7 BODY[] {${enc.encode(corps).length}}\r\n`), ...enc.encode(corps), ...enc.encode(')\r\nA4 OK\r\n')])), 'Subject: Ã©\r\n\r\nok', 'corps FETCH : octets exacts (UTF-8 non décodé)');
+eq(R.analyserMime(R.corpsFetch(enc.encode(`* 1 FETCH (BODY[] {${enc.encode('Content-Type: text/plain; charset=utf-8\r\n\r\nété').length}}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nété)`))).texte, 'été', 'corps 8 bits UTF-8 relu');
+eq(R.indexMessages([{message_id: '<a>', uid: 1, date: '2027-01-01'}], [{dossier: 'INBOX', uid: 2, validite: '9', message_id: '<b>', date: '2027-01-02'}, {dossier: 'Sent', uid: 3, validite: '9', message_id: '<a>', date: '2027-01-01'}]).map(x => [x.message_id, x.uid]),
+  [['<a>', 3], ['<b>', 2]], 'index des messages : un par Message-ID');
 console.log(`mail-imap : ${n}/${n} essais passés`);

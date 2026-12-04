@@ -10,6 +10,7 @@ import { FONTS } from '../ui/richtext.js';
 import { esc, fmtDate } from '../utils.js';
 import { barreMessagerie, comptesVisibles, prefsMessagerie, rattachementsHTML } from '../messagerie-comptes.js';
 import { ordonner } from '../messagerie-multi.js';
+import { barreGroupeeHTML, caseSelection, envoisProgrammesHTML } from '../messagerie-imap.js';
 
 const when = iso => { if (!iso) return ''; const d = new Date(iso);
   return d.toLocaleString('fr-FR', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris'}).replace(' ', ' à '); };
@@ -59,7 +60,7 @@ function list(){
   const rows = threadsShown();
   if (!rows.length) return `<div class="empty panel">${M.filter === 'link' ? 'Aucune conversation à rattacher.' : 'Aucune conversation ici.'}${S.db.mail_threads.length ? '' : ' La messagerie se remplit à la première synchronisation.'}</div>`;
   // (v1.63) liste accessible : chaque ligne est un élément de liste qui CONTIENT un bouton (le bouton garde son rôle)
-  return `<div class="panel mail-list" role="list">${rows.map(t => `<div role="listitem" class="mail-li"><button type="button" class="mail-row ${t.unread ? 'unread' : ''}" data-act="mailOpen" data-id="${t.id}">
+  return `<div class="panel mail-list" role="list">${rows.map(t => `<div role="listitem" class="mail-li">${caseSelection(t)}<button type="button" class="mail-row ${t.unread ? 'unread' : ''}" data-act="mailOpen" data-id="${t.id}">
       <span class="mail-who">${esc((t.participants || []).slice(0, 3).join(', ') || '—')}${t.message_count > 1 ? ` <span class="count">${t.message_count}</span>` : ''}</span>
       <span class="mail-subj"><b>${esc(t.subject || '(sans objet)')}</b> <span class="muted">${esc(t.snippet || '')}</span></span>
       <span class="mail-meta">${linkBadge(t)}${t.structure_id ? ` <span class="muted">${esc(ctxText(t))}</span>` : ''}
@@ -135,6 +136,6 @@ export function viewMails(){
 function trois(owner){
   const sansBarre = prefsMessagerie().barre === 'masquee';
   return `<div class="mail-3col${sansBarre ? ' sans-barre' : ''}${M.open ? '' : ' sans-lecture'}">${sansBarre ? '' : `<div class="mail-barre-wrap${M.open ? ' cache-mobile' : ''}">${barreMessagerie(owner)}</div>`}
-    <div class="mail-colonne${M.open ? ' cache-mobile' : ''}"><p class="m0"><button class="btn sm ghost" data-act="mailBarre">${sansBarre ? 'Afficher les comptes' : 'Masquer les comptes'}</button></p>${list()}</div>
+    <div class="mail-colonne${M.open ? ' cache-mobile' : ''}"><p class="m0"><button class="btn sm ghost" data-act="mailBarre">${sansBarre ? 'Afficher les comptes' : 'Masquer les comptes'}</button></p>${envoisProgrammesHTML()}${barreGroupeeHTML()}${list()}</div>
     ${M.open ? `<div class="mail-lecture">${reader()}</div>` : ''}</div>`;
 }

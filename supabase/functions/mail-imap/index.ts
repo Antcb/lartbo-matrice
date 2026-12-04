@@ -6,9 +6,17 @@
 //                                                     drapeaux lu / étoilé ; conversations « compte:<id> » sans doublon (Message-ID) ;
 //   { action: 'drapeaux', compte_id, dossier, uid, lu?, etoile? } ; { action: 'deplacer', compte_id, dossier, uid, vers } (jamais d'effacement définitif) ;
 //   { action: 'envoyer', compte_id, identite, to, cc, subject, html, in_reply_to, references } → SMTP, copie dans « Envoyés ».
+// Chantier v2, R33 / R37 / R39 (04/12/2026) :
+//   { action: 'dossiers' } ; { action: 'creer_dossier', nom } ; { action: 'renommer_dossier', dossier, nom } ;
+//   { action: 'supprimer_dossier', dossier } → seulement un dossier VIDE, sans sous-dossier, sans rôle (jamais de message effacé) ;
+//   'drapeaux' et 'deplacer' acceptent uids: [..] (actions groupées, 500 au plus) ;
+//   { action: 'rechercher', dossier?, texte } → UID SEARCH sur le serveur (tout l'historique), conversations importées à la demande ;
+//   { action: 'conversation', thread_id } → contenu complet des messages (texte, HTML, pièces jointes listées), relu sur le serveur.
+// R36 : tâche planifiée (chaque minute, en-tête x-hook-secret = secret serveur « mail_envoi_hook ») : { action: 'envoyer_programmes' } →
+//   envois programmés dus (pris une seule fois par mail_envois_dus), envoyés comme un envoi direct ; état « envoye » ou « erreur » (motif).
 // ⚠ Non déployée, non essayée avec un vrai serveur (A26) : les ports 993 / 465 doivent être joignables depuis les fonctions Supabase.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { adresseSmtp, construireMessage, dossiers, fetchs, pointsSmtp, q } from './regles.ts';
+import { adresseSmtp, analyserMime, construireMessage, corpsFetch, critereRecherche, dossierProtege, dossiers, entetes, fetchs, htmlMessage, indexMessages, nomDossier, pointsSmtp, q, resultatsRecherche, uidSet } from './regles.ts';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const admin = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -28,6 +36,16 @@ class Imap {
     throw new Error('IMAP : réponse trop longue');
   }
   async cmd(c: string) { const tag = 'A' + (++this.n); await this.c.write(enc.encode(`${tag} ${c}\r\n`)); return this.lire(tag); }
+  /** Commande dont la réponse est gardée en OCTETS (contenu d'un message : aucun décodage avant l'analyse MIME) ; 8 Mo au plus */
+  async cmdOctets(c: string): Promise<Uint8Array> {
+    const tag = 'A' + (++this.n); await this.c.write(enc.encode(`${tag} ${c}\r\n`));
+    const buf = new Uint8Array(65536), parts: Uint8Array[] = []; let total = 0, fin = '';
+    for (;;) { const k = await this.c.read(buf); if (k === null) throw new Error('IMAP : connexion fermée'); const b = buf.slice(0, k); parts.push(b); total += k;
+      if (total > 8_000_000) throw new Error('IMAP : message trop volumineux pour être affiché');
+      fin = (fin + dec.decode(b)).slice(-300); if (new RegExp(`(^|\r\n)${tag} (OK|NO|BAD)[^\r\n]*\r\n$`).test(fin)) break; }
+    if (new RegExp(`${tag} (NO|BAD)`).test(fin)) throw new Error('IMAP : lecture du message refusée');
+    const o = new Uint8Array(total); let i = 0; for (const p of parts) { o.set(p, i); i += p.length; } return o;
+  }
   async append(dossier: string, data: string) {
     const octets = enc.encode(data).length, tag = 'A' + (++this.n);
     await this.c.write(enc.encode(`${tag} APPEND ${q(dossier)} (\\Seen) {${octets}}\r\n`));
@@ -49,12 +67,46 @@ async function smtp(h: string, p: number, user: string, pass: string, from: stri
   } finally { try { c.close(); } catch { /* fermée */ } }
 }
 
+/** Envoi SMTP + copie dans « Envoyés » depuis un compte (mot de passe lu dans le coffre) — envoi direct et envoi programmé */
+async function envoyerDepuis(compte: any, b: any): Promise<string> {
+  const { data: pass } = await admin.rpc('import_secret', { k: 'mail_compte:' + compte.id }); if (!pass) throw new Error('SMTP : mot de passe du compte à enregistrer (Réglages › Messagerie)');
+  const user = compte.imap?.utilisateur || compte.adresse;
+  const ident = (compte.identites || []).find((i: any) => i.adresse === b.identite) || { adresse: compte.adresse, nom: compte.nom };
+  const mid = `<${crypto.randomUUID()}@matrice.${String(compte.adresse).split('@')[1]}>`;
+  const data = construireMessage({ from: { nom: ident.nom, adresse: ident.adresse }, to: b.to || [], cc: b.cc || [], subject: String(b.subject || ''), html: String(b.html || ''), in_reply_to: b.in_reply_to, references: b.references, message_id: mid });
+  await smtp(compte.smtp?.hote, Number(compte.smtp?.port || 465), compte.smtp?.utilisateur || user, String(pass), adresseSmtp(ident.adresse), [...(b.to || []), ...(b.cc || []), ...(b.bcc || [])].map(adresseSmtp), data);
+  const imap = new Imap();
+  try { await imap.ouvrir(compte.imap.hote, Number(compte.imap.port || 993)); await imap.cmd(`LOGIN ${q(user)} ${q(String(pass))}`);
+    await imap.append(compte.dossiers?.sent || 'Sent', data); }   // apparition immédiate dans « Envoyés » (copie IMAP, comme Apple Mail)
+  finally { imap.fermer(); }
+  return mid;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ ok: false, error: 'méthode refusée' }, 405);
   let imap: Imap | null = null;
   try {
     const moi = createClient(URL_, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false }, global: { headers: { Authorization: req.headers.get('Authorization') || '' } } });
     const b = await req.json().catch(() => ({}));
+    // R36 : envois programmés, appel de la tâche planifiée seulement (secret serveur dédié, comparé en entier)
+    if (b.action === 'envoyer_programmes') {
+      const { data: sec } = await admin.rpc('import_secret', { k: 'mail_envoi_hook' }); const recu = req.headers.get('x-hook-secret') || '';
+      if (!sec || recu.length !== String(sec).length || recu !== String(sec)) return json({ ok: false, error: 'non autorisé' }, 401);
+      const { data: dus, error } = await admin.rpc('mail_envois_dus', { p_max: 20 }); if (error) throw new Error('lecture des envois programmés impossible');
+      let envoyes = 0;
+      for (const d of dus || []) {
+        try {
+          const { data: cpt } = await admin.from('mail_comptes').select('*').eq('id', d.compte_id).maybeSingle();
+          if (!cpt || !cpt.actif || cpt.fournisseur !== 'imap' || !(cpt.titulaire === d.proprietaire || (cpt.partage_avec || []).includes(d.proprietaire))) throw new Error('compte de messagerie indisponible ou plus autorisé');
+          const mid = await envoyerDepuis(cpt, d.contenu || {});
+          await admin.from('mail_brouillons').update({ envoi_etat: 'envoye', envoye_le: new Date().toISOString(), envoi_erreur: null, contenu: { ...(d.contenu || {}), message_id: mid } }).eq('id', d.id); envoyes++;
+        } catch (e) {
+          await admin.from('mail_brouillons').update({ envoi_etat: 'erreur', envoi_erreur: String((e as Error)?.message || 'erreur').slice(0, 200) }).eq('id', d.id);
+          await admin.rpc('notifier', { p_kind: 'mail', p_cle: 'envoi_programme:' + d.id, p_titre: 'Envoi programmé non parti', p_texte: `${String(d.contenu?.subject || '(sans objet)').slice(0, 120)} — ${String((e as Error)?.message || '').slice(0, 200)}` }).then(() => {}, () => {});
+        }
+      }
+      return json({ ok: true, envoyes, total: (dus || []).length });
+    }
     // le compte n'est lisible (règles de la base) que par son titulaire ou une personne avec qui il est partagé
     const { data: compte } = await moi.from('mail_comptes').select('*').eq('id', String(b.compte_id || '')).maybeSingle();
     if (!compte || compte.fournisseur !== 'imap') return json({ ok: false, error: 'Compte introuvable ou non autorisé' }, 403);
@@ -67,40 +119,84 @@ Deno.serve(async (req) => {
     }
     const { data: pass } = await admin.rpc('import_secret', { k: cle }); if (!pass) return json({ ok: false, error: 'Mot de passe du compte à enregistrer (Réglages › Messagerie)' });
     const user = compte.imap?.utilisateur || compte.adresse;
-    if (b.action === 'envoyer') {
-      const ident = (compte.identites || []).find((i: any) => i.adresse === b.identite) || { adresse: compte.adresse, nom: compte.nom };
-      const mid = `<${crypto.randomUUID()}@matrice.${String(compte.adresse).split('@')[1]}>`;
-      const data = construireMessage({ from: { nom: ident.nom, adresse: ident.adresse }, to: b.to || [], cc: b.cc || [], subject: String(b.subject || ''), html: String(b.html || ''), in_reply_to: b.in_reply_to, references: b.references, message_id: mid });
-      await smtp(compte.smtp?.hote, Number(compte.smtp?.port || 465), compte.smtp?.utilisateur || user, String(pass), adresseSmtp(ident.adresse), [...(b.to || []), ...(b.cc || []), ...(b.bcc || [])].map(adresseSmtp), data);
-      imap = new Imap(); await imap.ouvrir(compte.imap.hote, Number(compte.imap.port || 993)); await imap.cmd(`LOGIN ${q(user)} ${q(String(pass))}`);
-      const envoyes = compte.dossiers?.sent || 'Sent';   // apparition immédiate dans « Envoyés » (copie IMAP, comme Apple Mail)
-      await imap.append(envoyes, data);
-      return json({ ok: true, message_id: mid });
-    }
+    if (b.action === 'envoyer') return json({ ok: true, message_id: await envoyerDepuis(compte, b) });
     imap = new Imap(); await imap.ouvrir(compte.imap.hote, Number(compte.imap.port || 993)); await imap.cmd(`LOGIN ${q(user)} ${q(String(pass))}`);
     if (b.action === 'tester') { const l = await imap.cmd('LIST "" "*"'); return json({ ok: true, dossiers: dossiers(l.split('\r\n')) }); }
     if (b.action === 'drapeaux') { await imap.cmd(`SELECT ${q(b.dossier || 'INBOX')}`);
-      for (const [k, f] of [['lu', '\\Seen'], ['etoile', '\\Flagged']] as const) if (b[k] != null) await imap.cmd(`UID STORE ${Number(b.uid)} ${b[k] ? '+' : '-'}FLAGS (${f})`);
+      const ens = uidSet(b.uids ?? b.uid);   // un message ou une sélection (actions groupées, R33)
+      for (const [k, f] of [['lu', '\\Seen'], ['etoile', '\\Flagged']] as const) if (b[k] != null) await imap.cmd(`UID STORE ${ens} ${b[k] ? '+' : '-'}FLAGS (${f})`);
       return json({ ok: true }); }
     if (b.action === 'deplacer') { await imap.cmd(`SELECT ${q(b.dossier || 'INBOX')}`);
-      try { await imap.cmd(`UID MOVE ${Number(b.uid)} ${q(String(b.vers))}`); } catch { await imap.cmd(`UID COPY ${Number(b.uid)} ${q(String(b.vers))}`); await imap.cmd(`UID STORE ${Number(b.uid)} +FLAGS (\\Deleted)`); }   // jamais EXPUNGE global
+      const ens = uidSet(b.uids ?? b.uid);
+      try { await imap.cmd(`UID MOVE ${ens} ${q(String(b.vers))}`); } catch { await imap.cmd(`UID COPY ${ens} ${q(String(b.vers))}`); await imap.cmd(`UID STORE ${ens} +FLAGS (\\Deleted)`); }   // jamais EXPUNGE global
       return json({ ok: true }); }
+    const liste = async () => dossiers((await imap!.cmd('LIST "" "*"')).split('\r\n'));
+    if (b.action === 'dossiers') return json({ ok: true, dossiers: await liste() });
+    if (b.action === 'creer_dossier') { await imap.cmd(`CREATE ${q(nomDossier(b.nom))}`); return json({ ok: true, dossiers: await liste() }); }
+    if (b.action === 'renommer_dossier') { const l = await liste(), de = String(b.dossier || '');
+      if (!l.some(d => d.nom === de) || dossierProtege(de, l)) return json({ ok: false, error: 'Ce dossier ne se renomme pas (boîte de réception ou dossier à rôle)' });
+      await imap.cmd(`RENAME ${q(de)} ${q(nomDossier(b.nom))}`); return json({ ok: true, dossiers: await liste() }); }
+    if (b.action === 'supprimer_dossier') { const l = await liste(), de = String(b.dossier || '');
+      if (!l.some(d => d.nom === de) || dossierProtege(de, l)) return json({ ok: false, error: 'Ce dossier ne se supprime pas (boîte de réception ou dossier à rôle)' });
+      if (l.some(d => d.nom !== de && (d.nom.startsWith(de + '/') || d.nom.startsWith(de + '.')))) return json({ ok: false, error: 'Dossier non vide : il contient des sous-dossiers' });
+      const st = await imap.cmd(`STATUS ${q(de)} (MESSAGES)`), nb = Number((st.match(/MESSAGES (\d+)/) || [])[1] ?? -1);
+      if (nb !== 0) return json({ ok: false, error: `Dossier non vide (${nb < 0 ? '?' : nb} message(s)) : déplace d'abord ses messages ; aucun message n'est jamais effacé` });
+      await imap.cmd(`DELETE ${q(de)}`); return json({ ok: true, dossiers: await liste() }); }
+    // index des messages d'une conversation et mise à jour de la conversation (synchronisation et recherche)
+    const enregistrer = async (dossier: string, validite: string, ms: ReturnType<typeof fetchs>) => {
+      const parFil = new Map<string, typeof ms>();
+      for (const m of ms) { if (!m.message_id) continue; const cleFil = String(m.references || '').split(/\s+/).filter(Boolean)[0] || m.in_reply_to || m.message_id;
+        parFil.set(cleFil, [...(parFil.get(cleFil) || []), m]); }
+      for (const [cleFil, liste_] of parFil) {
+        const der = liste_[liste_.length - 1];
+        const { data: avant } = await admin.from('mail_threads').select('imap_messages').eq('mailbox', 'compte:' + compte.id).eq('gmail_thread_id', cleFil).maybeSingle();
+        await admin.from('mail_threads').upsert({ mailbox: 'compte:' + compte.id, gmail_thread_id: cleFil, subject: der.subject, last_message_at: der.date,
+          unread: dossier === 'INBOX' && liste_.some(m => !m.flags.includes('\\Seen')), labels: [dossier === 'INBOX' ? 'INBOX' : dossier === (compte.dossiers?.sent || 'Sent') ? 'SENT' : 'DOSSIER:' + dossier, ...(liste_.some(m => m.flags.includes('\\Flagged')) ? ['STARRED'] : [])],
+          participants: [...new Set(liste_.flatMap(m => [m.from, ...m.to, ...m.cc]).filter(Boolean).map((a: any) => a.email).filter((e: string) => e !== String(compte.adresse).toLowerCase()))],
+          imap_messages: indexMessages(avant?.imap_messages, liste_.map(m => ({ dossier, uid: m.uid, validite, message_id: m.message_id!, date: m.date }))) },
+          { onConflict: 'mailbox,gmail_thread_id' });
+      }
+    };
+    const ENTETES = 'UID FLAGS RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCES SUBJECT FROM TO CC DATE)]';
+    if (b.action === 'rechercher') {
+      const dossier = String(b.dossier || 'INBOX'), sel = await imap.cmd(`SELECT ${q(dossier)}`), validite = (sel.match(/UIDVALIDITY (\d+)/) || [])[1] || '';
+      const uids = resultatsRecherche(await imap.cmd(`UID SEARCH ${critereRecherche(String(b.texte || ''))}`));
+      if (!uids.length) return json({ ok: true, trouves: 0, fils: [] });
+      const ms = fetchs(await imap.cmd(`UID FETCH ${uidSet(uids)} (${ENTETES})`));
+      await enregistrer(dossier, validite, ms);
+      const fils = [...new Set(ms.map(m => String(m.references || '').split(/\s+/).filter(Boolean)[0] || m.in_reply_to || m.message_id).filter(Boolean))];
+      return json({ ok: true, trouves: uids.length, fils });
+    }
+    if (b.action === 'conversation') {
+      // la conversation n'est lisible que si la base l'autorise à la personne (même client que l'appel : règles de la base)
+      const { data: fil } = await moi.from('mail_threads').select('id, mailbox, imap_messages').eq('id', String(b.thread_id || '')).maybeSingle();
+      if (!fil || fil.mailbox !== 'compte:' + compte.id) return json({ ok: false, error: 'Conversation introuvable ou non autorisée' }, 403);
+      const messages = [], parDossier = new Map<string, any[]>();
+      for (const x of (fil.imap_messages || []).slice(-30)) parDossier.set(x.dossier, [...(parDossier.get(x.dossier) || []), x]);
+      for (const [dossier, xs] of parDossier) {
+        const sel = await imap.cmd(`EXAMINE ${q(dossier)}`).catch(() => null); if (!sel) continue;   // lecture seule : aucun drapeau changé
+        const validite = (sel.match(/UIDVALIDITY (\d+)/) || [])[1] || '';
+        for (const x of xs) {
+          if (x.validite && x.validite !== validite) { messages.push({ id: x.message_id, perdu: true, date: x.date, html: '<p>Message déplacé ou dossier réorganisé sur le serveur : relancer la synchronisation.</p>' }); continue; }
+          const brut = corpsFetch(await imap.cmdOctets(`UID FETCH ${Number(x.uid)} (BODY.PEEK[])`)); if (!brut) continue;
+          const i = brut.search(/\r?\n\r?\n/), h = entetes(new TextDecoder().decode(Uint8Array.from(brut.slice(0, i < 0 ? brut.length : i), c => c.charCodeAt(0))));
+          const mm = analyserMime(brut), adr = (v: string) => (v || '').split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(t => t.trim()).filter(Boolean).map(t => { const m = t.match(/^(.*)<([^<>]+)>$/); return m ? { name: m[1].trim().replace(/^"|"$/g, ''), email: m[2].trim().toLowerCase() } : { name: '', email: t.toLowerCase() }; });
+          messages.push({ id: x.message_id, uid: x.uid, dossier, date: h['date'] ? new Date(h['date']).toISOString() : x.date, subject: h['subject'] || '', from: adr(h['from'])[0] || null, to: adr(h['to']), cc: adr(h['cc']),
+            html: htmlMessage(mm), attachments: mm.pieces.map(p => ({ name: p.nom, mimeType: p.type, size: p.taille, inline: p.inline })), in_reply_to: h['in-reply-to'] || null, references: h['references'] || null });
+        }
+      }
+      return json({ ok: true, thread: { id: fil.id, messages: messages.sort((a: any, c: any) => String(a.date || '').localeCompare(String(c.date || ''))) } });
+    }
     if (b.action === 'synchroniser') {
       const etat = compte.uid_validity || {}, bilan: Record<string, number> = {};
-      for (const dossier of ['INBOX', compte.dossiers?.sent || 'Sent']) {
+      for (const dossier of [...new Set(['INBOX', compte.dossiers?.sent || 'Sent', ...((compte.dossiers?.suivis || []) as string[])])]) {   // R39 : dossiers personnalisés choisis
         const sel = await imap.cmd(`SELECT ${q(dossier)}`).catch(() => null); if (!sel) continue;
         const validite = (sel.match(/UIDVALIDITY (\d+)/) || [])[1], prec = etat[dossier] || {};
         const depuis = prec.validite === validite ? Number(prec.dernier || 0) + 1 : 1;   // reprise après interruption ; validité changée : relu
-        const t = await imap.cmd(`UID FETCH ${depuis}:* (UID FLAGS RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCES SUBJECT FROM TO CC DATE)])`);
+        const t = await imap.cmd(`UID FETCH ${depuis}:* (${ENTETES})`);
         const ms = fetchs(t).filter(m => m.uid >= depuis).slice(-500); let dernier = Number(prec.dernier || 0);
-        for (const m of ms) {
-          dernier = Math.max(dernier, m.uid); if (!m.message_id) continue;
-          const cleFil = String(m.references || '').split(/\s+/).filter(Boolean)[0] || m.in_reply_to || m.message_id;
-          await admin.from('mail_threads').upsert({ mailbox: 'compte:' + compte.id, gmail_thread_id: cleFil, subject: m.subject, last_message_at: m.date,
-            unread: dossier === 'INBOX' && !m.flags.includes('\\Seen'), labels: [dossier === 'INBOX' ? 'INBOX' : 'SENT', ...(m.flags.includes('\\Flagged') ? ['STARRED'] : [])],
-            participants: [...new Set([m.from, ...m.to, ...m.cc].filter(Boolean).map((a: any) => a.email).filter((e: string) => e !== String(compte.adresse).toLowerCase()))] },
-            { onConflict: 'mailbox,gmail_thread_id' });
-        }
+        for (const m of ms) dernier = Math.max(dernier, m.uid);
+        await enregistrer(dossier, validite || '', ms);
         etat[dossier] = { validite, dernier }; bilan[dossier] = ms.length;
       }
       await admin.from('mail_comptes').update({ uid_validity: etat, dernier_passage: new Date().toISOString(), derniere_erreur: null }).eq('id', compte.id);

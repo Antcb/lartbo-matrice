@@ -1055,6 +1055,12 @@ dialog.mail .mode-note{margin:0}
 .mail-li{display:block;min-width:0}
 .mail-auto-tag{border-color:var(--warn);color:var(--warn)}
 .mail-li>.mail-row{width:100%}
+/* (04/12/2026, R33) comptes IMAP : case de sélection devant la conversation, actions groupées, dossiers, envois programmés */
+.mail-li:has(>.mail-coche){display:flex;align-items:center;gap:var(--sp-1);padding-left:var(--sp-1);border-bottom:1px solid var(--line-2)}
+.mail-li:has(>.mail-coche)>.mail-row{flex:1;min-width:0;border-bottom:0}
+.mail-groupe{flex-wrap:wrap;align-items:center;margin:var(--sp-1) 0}
+.mail-dossiers{display:flex;flex-direction:column;gap:var(--sp-1);margin-top:var(--sp-1)}
+.mail-envois{margin-bottom:var(--sp-2)}
 .mail-err{color:var(--danger);font-weight:600}
 .mail-actions{display:flex;flex-wrap:wrap;gap:var(--sp-1);align-items:center;margin:0 0 var(--sp-2)}
 .mail-title{margin:var(--sp-1) 0 var(--sp-2)}

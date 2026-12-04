@@ -14,6 +14,7 @@ import { TM_ACTIONS } from './tournees.js';
 import { ESP_ACTIONS } from './espaces.js';
 import { SEC_ACTIONS } from './securite.js';
 import { MESS_ACTIONS } from './messagerie-comptes.js';
+import { IMAP_ACTIONS } from './messagerie-imap.js';
 import { CAMP_ACTIONS } from './campagnes.js';
 import { PAIE_ACTIONS } from './paie.js';
 import { afterFeeChange, askConfirmation, becameConfirmed, sendConfirmation, validateTerms } from './confirm-flow.js';
@@ -102,6 +103,7 @@ export const ACTIONS = {
   ...ESP_ACTIONS,
   ...SEC_ACTIONS,
   ...MESS_ACTIONS,
+  ...IMAP_ACTIONS,
   ...CAMP_ACTIONS,
   ...PAIE_ACTIONS,
   fuelPrice: t => majPrixCarburant(t.dataset.fuel, t.value),   // chantier v2, §12 : prix de référence du carburant

@@ -34,6 +34,8 @@ SQL
 for f in v2_04_trajets v2_05_billetterie v2_07_notes_frais v2_08_tournees v2_09_espaces v2_10_securite; do sudo -u postgres $PSQL -f supabase/migrations/2026-12-03_$f.sql >/dev/null 2>&1 || true; done
 sudo -u postgres $PSQL -f supabase/migrations/2026-12-03_v2_12_messagerie_multicomptes.sql 2>&1 | grep -v NOTICE || true
 sudo -u postgres $PSQL -f supabase/migrations/2026-12-03_v2_12_messagerie_multicomptes.sql 2>&1 | grep -v "NOTICE\|already exists\|does not exist" || true
+# v2_17 (04/12/2026, R33–R39) : index des messages IMAP, envoi programmé — appliquée deux fois aussi
+for i in 1 2; do sudo -u postgres $PSQL -f supabase/migrations/2026-12-04_v2_17_messagerie_imap.sql 2>&1 | grep -v "NOTICE\|already exists\|does not exist" || true; done
 sudo -u postgres $PSQL -t -A <<'SQL' 2>&1 | sed 's/^psql:[^:]*:[0-9]*: NOTICE:  /  /' | grep -v '^$'
 create or replace function pg_temp.ok(c boolean, m text) returns void language plpgsql as $f$ begin if c is not true then raise exception 'ÉCHEC : %', m; end if; raise notice 'OK %', m; end $f$;
 grant all on all tables in schema public to authenticated;
@@ -66,5 +68,30 @@ insert into mail_brouillons (cle, contenu) values ('mail:new', '{"to":"a@b.inval
 update mail_brouillons set contenu = '{"to":"c@d.invalid"}', version = 2;
 do $f$ begin update mail_brouillons set contenu = '{"to":"ancien"}', version = 2; raise exception 'ÉCHEC : brouillon écrasé' using errcode = 'Z9999';
 exception when sqlstate '40001' then raise notice 'OK brouillon jamais écrasé par une version plus ancienne'; end $f$;
-select 'BILAN v2_12 : tous les essais sont passés';
+-- v2_17 : envoi programmé (compte IMAP du titulaire) ; états réservés au serveur ; annulation avant l'heure ; un mail parti ne change plus
+reset role; set request.jwt.claims = '';
+select pg_temp.ok((select count(*) = 3 from mail_threads where imap_messages = '[]'::jsonb), 'v2_17 : index des messages vide sur les conversations existantes (aucune donnée modifiée)');
+set request.jwt.claims = '{"email":"anthony@lartboristerie.com"}'; set role authenticated;
+insert into mail_brouillons (id, cle, contenu, compte_id, envoyer_le, envoi_etat) values ('00000000-0000-0000-0000-00000000ee01', 'prog:1', '{"to":["x@y.invalid"]}', '00000000-0000-0000-0000-0000000000e1', now() + interval '1 hour', 'programme');
+select pg_temp.ok((select envoi_etat = 'programme' from mail_brouillons where id = '00000000-0000-0000-0000-00000000ee01'), 'envoi programmé par le titulaire du compte');
+do $f$ begin insert into mail_brouillons (cle, contenu, compte_id, envoyer_le, envoi_etat) values ('prog:2', '{}', '00000000-0000-0000-0000-0000000000e1', now() - interval '1 minute', 'programme');
+  raise exception 'ÉCHEC : heure passée acceptée' using errcode = 'Z9999'; exception when raise_exception then raise notice 'OK heure d''envoi dans le passé : refusée'; end $f$;
+do $f$ begin insert into mail_brouillons (cle, contenu, compte_id, envoyer_le, envoi_etat) values ('prog:3', '{}', '00000000-0000-0000-0000-0000000000e1', now() + interval '1 hour', 'envoye');
+  raise exception 'ÉCHEC : état serveur posé par l''équipe' using errcode = 'Z9999'; exception when raise_exception then raise notice 'OK état « envoyé » réservé au serveur'; end $f$;
+reset role; set request.jwt.claims = '{"email":"production@lartboristerie.com"}'; update mail_comptes set partage_avec = '{}'; set role authenticated;
+do $f$ begin insert into mail_brouillons (cle, contenu, compte_id, envoyer_le, envoi_etat) values ('prog:4', '{}', '00000000-0000-0000-0000-0000000000e1', now() + interval '1 hour', 'programme');
+  raise exception 'ÉCHEC : compte d''un autre' using errcode = 'Z9999'; exception when raise_exception then raise notice 'OK envoi programmé depuis le compte d''un autre (non partagé) : refusé'; end $f$;
+reset role; set request.jwt.claims = '{"email":"anthony@lartboristerie.com"}'; set role authenticated;
+update mail_brouillons set envoi_etat = 'annule', version = version + 1 where id = '00000000-0000-0000-0000-00000000ee01';
+update mail_brouillons set envoi_etat = 'programme', envoyer_le = now() + interval '2 hours', version = version + 1 where id = '00000000-0000-0000-0000-00000000ee01';
+-- le serveur prend l'envoi dû (atomique) puis le marque envoyé ; l'équipe ne peut plus le modifier
+reset role; set request.jwt.claims = ''; update mail_brouillons set envoyer_le = now() - interval '1 second' where id = '00000000-0000-0000-0000-00000000ee01';
+select pg_temp.ok((select count(*) = 1 from public.mail_envois_dus(20)) and (select count(*) = 0 from public.mail_envois_dus(20)), 'envois dus pris une seule fois (aucun envoi en double)');
+update mail_brouillons set envoi_etat = 'envoye', envoye_le = now() where id = '00000000-0000-0000-0000-00000000ee01';
+set request.jwt.claims = '{"email":"anthony@lartboristerie.com"}'; set role authenticated;
+do $f$ begin update mail_brouillons set envoi_etat = 'annule', version = version + 1 where id = '00000000-0000-0000-0000-00000000ee01';
+  raise exception 'ÉCHEC : mail parti modifié' using errcode = 'Z9999'; exception when raise_exception then raise notice 'OK mail parti : plus modifiable'; end $f$;
+do $f$ begin perform public.mail_envois_dus(1); raise exception 'ÉCHEC : prise des envois par l''équipe' using errcode = 'Z9999'; exception when insufficient_privilege then raise notice 'OK prise des envois dus : serveur seulement'; end $f$;
+reset role;
+select 'BILAN v2_12 + v2_17 : tous les essais sont passés';
 SQL
