@@ -22,6 +22,13 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
 
+## V16.2 (04/12/2026) — Accueil : taille du texte
+- Texte courant de l’Accueil à 14 px (`--fs-body`) : intitulés des tâches, relances, dates, billetterie et messages, compteurs et libellés.
+- 13 px (`--fs-list`) réservé aux métadonnées secondaires : projet et pôle, structure et ville, statuts, échéances, heures, mois, notes.
+- Titres et chiffres en vedette inchangés ; chiffres alignés toujours en IBM Plex Mono.
+- Exceptions conservées : jour abrégé sous la date (10 px), valeurs au-dessus des barres des suivis, libellés d’indicateurs sur iPhone (4 sur une ligne), initiales des pastilles.
+- Captures 390 et 901 px, clair et sombre, plus WebKit : `captures/v16-2-accueil-texte/`.
+
 ## V16.1 (04/12/2026) — Accueil : finition
 - Titres de section sans numéro : « À traiter », « Ce qui arrive », « À reprendre ».
 - « Terminées · 30 j » passe en retrait sous la liste des tâches (même taille de texte, chiffre et libellé insécables) : les tâches ouvertes et les relances se lisent en premier.

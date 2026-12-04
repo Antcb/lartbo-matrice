@@ -3503,3 +3503,18 @@ input.input[type=date]::-webkit-datetime-edit{padding:0}
 #main .page-tableau-de-bord .rem-foot>.rem::before,#main .page-tableau-de-bord .rem-foot>.rem::after{content:none}
 #main .page-tableau-de-bord .rem-foot .rem-n{font-family:var(--font-mono);font-size:var(--fs-list);font-weight:500;color:var(--c-ink-2)}
 #main .page-tableau-de-bord .rem-foot .rem-l{font-family:var(--font-ui);font-size:var(--fs-list);color:var(--c-ink-2)}
+
+/* ═════════════════ V16.2 — Accueil : texte courant à 14 px, métadonnées à 13 px ═════════════════
+   14 px (--fs-body) : ce qu'on lit — intitulés de tâches, relances, dates, billetterie, messages, compteurs et libellés d'indicateurs.
+   13 px (--fs-list) : métadonnées secondaires — projet et pôle, structure et ville, statuts, échéances, heures, mois.
+   Titres et chiffres en vedette inchangés ; chiffres alignés toujours en IBM Plex Mono. */
+#main .page-tableau-de-bord.page :is(.tk-t,.rl-b>b,.tl-a,.tix-a,.mx-f,.mx-s,.pipe-cap,.hk-lf,.hk-ls,.rem-l,.rem-p,.mxt-l,.hero-top h2,.hero-meta,.tl-more){font-size:var(--fs-body)}
+#main .page-tableau-de-bord.page :is(.rem-n,.mxt-n,.tix-p){font-size:var(--fs-body)}
+#main .page-tableau-de-bord.page :is(.tk-m,.tk-st,.rl-m,.rl-d,.tl-s,.tl-p,.tl-mn,.tl-mc,.tix-w,.tix-b,.tix-s,.mx-o,.mx-at,.mx-p,.bar-l,.fin-k,.fin-s,.ft-l,.ft-n,.hk-n,.card-head .count,.seg.per span){font-size:var(--fs-list)}
+#main .page-tableau-de-bord.page :is(.tix-n,.fin-d){font-size:var(--fs-list)}
+#main .page-tableau-de-bord .tl-mn{letter-spacing:.02em}
+#main .page-tableau-de-bord.page .rem-foot :is(.rem-n,.rem-l){font-size:var(--fs-body)}
+#main .page-tableau-de-bord .rl-b>b{font-weight:600}
+@container page (max-width: 640px){
+  #main .page-tableau-de-bord.page .hero-kpis :is(.hk-lf,.hk-ls){font-size:inherit}
+}
