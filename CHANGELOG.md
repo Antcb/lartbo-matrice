@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.98.0 — 04/12/2026
+- Budgets et billetterie : coût des déplacements de tournée au budget de la date desservie, break calculé dans Ticketing, résultats prévisionnel / actualisé / réel, catégories tarifaires des dates en cession ; paie : sélection depuis une tournée ; projet de registre RGPD (R14, R15, R24, R26, R28, R78)
+
+
 ## 1.97.0 — 04/12/2026
 - Tour Management : documents (événements, journées, hébergements, matériel, carnets ATA), contacts locaux et étapes de transport dans la feuille de route ; factures de prestataires rattachées à une tournée et à une ligne de budget, report du HT en réel sur demande (R51–R57, R68)
 

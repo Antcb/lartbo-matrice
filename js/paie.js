@@ -14,12 +14,17 @@ import { confirmAsk, copyText } from './ui/dialog.js';
 import { downloadCSV, esc, eur2, fmtDate, parseCSV, today, toast } from './utils.js';
 import { render } from './app.js';
 
-const recap = () => recapitulatif({shows: (S.db.shows || []).filter(s => s.date && !s.archived_at && s.prod_mode !== 'booking' && s.date >= String(Number(today().slice(0, 4)) - 1) + '-01-01'),
-  lignes: S.db.budget_lines || [], employes: S.db.employees || [], champs: RH_FIELDS});
+/** R78 (04/12/2026) : sélection depuis une tournée — seules les dates de la tournée choisie (S.paieTournee) ; l'import des coûts
+ *  définitifs reste sur toutes les dates (une référence d'une autre date n'est jamais refusée à cause du filtre) */
+const tourneeChoisie = () => S.paieTournee ? (S.db.tournees || []).find(t => t.id === S.paieTournee) || null : null;
+const recap = (filtre = true) => { const t = filtre ? tourneeChoisie() : null, ids = t ? new Set(t.show_ids || []) : null;
+  return recapitulatif({shows: (S.db.shows || []).filter(s => s.date && !s.archived_at && s.prod_mode !== 'booking' && (ids ? ids.has(s.id) : s.date >= String(Number(today().slice(0, 4)) - 1) + '-01-01')),
+    lignes: S.db.budget_lines || [], employes: S.db.employees || [], champs: RH_FIELDS}); };
 export function paieHTML(){
   const r = recap(), aFaire = r.filter(x => !x.facture && x.statut === 'a_embaucher').length;
   return `<div class="vh-actions mb-sm"><button class="btn sm" data-act="paieExport">Export pour Movinmotion</button><label class="btn sm file-btn">Importer les coûts définitifs<input type="file" class="file-input" accept=".csv,text/csv" data-change="paieImport"></label>
-    <button class="btn sm ghost" data-act="paieMessage">Message à Movinmotion (matrice d’import)</button></div>
+    <button class="btn sm ghost" data-act="paieMessage">Message à Movinmotion (matrice d’import)</button>
+    <label class="small">Tournée <select data-change="paieTournee" aria-label="Sélection depuis une tournée"><option value="">Toutes les dates</option>${(S.db.tournees || []).filter(t => !t.archived_at).sort((a, b) => String(b.debut || '').localeCompare(String(a.debut || ''))).map(t => `<option value="${t.id}"${t.id === S.paieTournee ? ' selected' : ''}>${esc(t.nom)} · ${esc(projName(t.project_id))}</option>`).join('')}</select></label></div>
     <p class="m0">${aFaire} embauche(s) à faire · ${r.filter(x => x.manque.length).length} ligne(s) incomplète(s)</p>
     <div class="tbl-wrap"><table data-paie><thead><tr><th>Date</th><th>Salarié</th><th>Poste</th><th>Rémunération</th><th class="num">Brut</th><th class="num">Coût prév.</th><th class="num">Coût définitif</th><th>Suivi</th><th>Manquant</th><th></th></tr></thead><tbody>${r.map(x => `<tr data-paie-ligne="${x.ligne_id}">
       <td class="nowrap">${fmtDate(x.show.date)}<br><span class="small">${esc(projName(x.show.project_id))} · ${esc(x.show.venue || '')}</span></td><td>${x.employe ? esc(`${x.employe.first_name || ''} ${x.employe.last_name || ''}`) : '<span class="warn-txt">—</span>'}</td><td>${esc(x.poste)}</td>
@@ -36,13 +41,14 @@ export const PAIE_ACTIONS = {
         {k: 'paie_taux', label: 'Montant brut unitaire', type: 'number'}, {k: 'remuneration_brute', label: 'Ou brut total saisi', type: 'number'}],
       onSave: async v => save('budget_lines', l.id, {paie_type: v.paie_type, paie_unites: v.paie_unites, paie_taux: v.paie_taux, remuneration_brute: v.remuneration_brute})});
   },
-  paieExport: () => { const r = recap(), inc = r.filter(x => !x.facture && x.manque.length).length;
-    downloadCSV(`Embauches MATRICE ${today()}`, [COLONNES_EXPORT, ...lignesExport(r, projName)]);
+  paieTournee: el => { S.paieTournee = el.value || null; render(); },
+  paieExport: () => { const r = recap(), inc = r.filter(x => !x.facture && x.manque.length).length, t = tourneeChoisie();
+    downloadCSV(`Embauches MATRICE ${t ? t.nom + ' ' : ''}${today()}`, [COLONNES_EXPORT, ...lignesExport(r, projName)]);
     if (inc) toast(`${inc} ligne(s) exportée(s) avec des informations manquantes (colonne « Manquant »)`, true); },
   paieImport: async el => { const f = el.files?.[0]; el.value = ''; if (!f) return;
     const [tete = [], ...rows] = parseCSV(await f.text()), col = k => tete.findIndex(x => new RegExp(k, 'i').test(x));
     const ref = col('r[ée]f'), cout = col('co[uû]t'); if (ref < 0 || cout < 0) return toast('Colonnes « Référence » et « Coût » introuvables dans le fichier', true);
-    const {maj, refus} = importCouts(rows.map(x => ({reference: x[ref], cout: x[cout]})), recap());
+    const {maj, refus} = importCouts(rows.map(x => ({reference: x[ref], cout: x[cout]})), recap(false));
     if (!maj.length) return toast(`Aucun coût à mettre à jour${refus.length ? ` · ${refus.length} ligne(s) refusée(s) : ${refus.slice(0, 3).map(x => `ligne ${x.ligne} ${x.motif}`).join(' ; ')}` : ''}`, !!refus.length);
     if (!(await confirmAsk('Coûts employeurs définitifs', `${maj.length} ligne(s) de budget mises à jour${refus.length ? `, ${refus.length} refusée(s) (${refus.slice(0, 3).map(x => `ligne ${x.ligne} : ${x.motif}`).join(' ; ')})` : ''}.`, 'Mettre à jour'))) return;
     for (const m of maj) await save('budget_lines', m.ligne_id, {amount: m.amount}, {rerender: false}); toast('Budgets actualisés'); render(); },

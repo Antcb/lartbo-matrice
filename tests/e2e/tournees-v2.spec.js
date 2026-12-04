@@ -227,3 +227,28 @@ test('Documents d’un hébergement (ajout puis retrait de la liste), étapes d�
   await expect.poll(async () => (await db(page, 'tournee_evenements')).find(e => e.id === 'ev-1')?.contacts).toEqual([{ nom: 'Régie Fictive', fonction: 'régie', telephone: '0600000000' }]);
   expectClean(ctx);
 });
+
+test('R14 : coût d’un déplacement reporté au budget de la date desservie (recalculé, jamais additionné) ; relié à un trajet → non reporté', async ({ page }) => {
+  const ctx = await openApp(page);
+  await seed(page);
+  await page.evaluate(async y => { const { S, touch } = await import('./js/state.js');
+    const put = (t, r) => { window.__DB[t].push(structuredClone(r)); S.db[t].push(structuredClone(r)); };
+    put('tournees', { id: 'to-1', project_id: 'art-a', nom: 'Tournée fictive', show_ids: ['tm-s1', 'tm-s2'], debut: `${y}-03-13`, fin: `${y}-03-14`, isolee: false, jours: {}, sequences: [], materiel: [] });
+    put('trajets', { id: 'tj-1', project_id: 'art-a', label: 'Trajet estimé', show_ids: ['tm-s2'], vehicules: [], frais: [] });
+    ['tournees', 'trajets'].forEach(touch);
+    S.tourneePage = 'to-1'; S.tab['tm:to-1'] = 'transports'; (await import('./js/app.js')).go('tournees'); }, Y);
+  const m = page.locator('#modal'), lignes = async () => (await db(page, 'budget_lines')).filter(l => l.tournee_cle?.startsWith('transport:'));
+  await page.getByRole('button', { name: 'Ajouter un déplacement' }).click();
+  await m.locator('[name=date]').selectOption(`${Y}-03-14`); await m.locator('[name=libelle]').fill('Train'); await m.locator('[name=cout]').fill('120');
+  await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
+  await expect.poll(async () => (await lignes()).map(l => [l.show_id, l.amount, l.category])).toEqual([['tm-s2', 120, 'VHR']]);
+  // coût modifié : la même ligne est recalculée
+  await page.locator('[data-transport] [data-act="tmTransport"]').click();
+  await m.locator('[name=cout]').fill('150'); await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
+  await expect.poll(async () => (await lignes()).map(l => l.amount)).toEqual([150]);
+  // relié au trajet estimé : le trajet porte le coût, la ligne revient à zéro (jamais supprimée)
+  await page.locator('[data-transport] [data-act="tmTransport"]').click();
+  await m.locator('[name=trajet_id]').selectOption('tj-1'); await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
+  await expect.poll(async () => (await lignes()).map(l => l.amount)).toEqual([0]);
+  expectClean(ctx);
+});

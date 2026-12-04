@@ -153,6 +153,7 @@ function repasHTML(t, ctx){
 function transportsHTML(t, ctx){
   const places = nomV => vehicules().find(v => v.nom === nomV || v.id === nomV)?.places;
   return `<div class="vh-actions mb-sm"><button class="btn sm primary" data-act="tmTransport" data-t="${t.id}">Ajouter un déplacement</button></div>
+    <p class="help">Le coût d’un déplacement va au budget de la date de concert du jour d’arrivée (sinon la suivante), sur une ligne « Déplacement » recalculée. Un déplacement relié à un trajet estimé n’est pas reporté : le trajet porte déjà ce coût. Un billet aussi remboursé en note de frais ne se saisit qu’à un seul endroit.</p>
     ${ctx.transports.length ? `<div class="tbl-wrap"><table data-transports><thead><tr><th>Date</th><th>Type</th><th>Trajet</th><th>Horaires</th><th>Chauffeur / passagers</th><th class="num">Coût</th><th>Contrôles</th><th></th></tr></thead><tbody>${ctx.transports.sort((a, b) => String(a.date).localeCompare(String(b.date)) || (num(a.depart) ?? 0) - (num(b.depart) ?? 0)).map(x => { const ko = controleTransport(x, {places: places(x.vehicule), evts: ctx.evts.filter(e => e.date === (x.date_arrivee || x.date)), membres: ctx.membres});
       return `<tr data-transport="${x.id}"><td>${fmtDate(x.date)}</td><td>${esc(labelDe(TRANSPORTS, x.type))}${x.libelle ? ' · ' + esc(x.libelle) : ''}</td><td class="small">${esc(x.lieu_depart || '?')} → ${esc(x.lieu_arrivee || '?')}${x.reference ? ' · ' + esc(x.reference) : ''}</td>
         <td class="nowrap">${hm(num(x.depart))} → ${num(x.arrivee) == null ? '?' : hm(num(x.arrivee))}</td><td class="small">${x.chauffeur ? '🚐 ' + esc(nomM(x.chauffeur)) + ' · ' : ''}${(x.passagers || []).map(nomM).map(esc).join(', ')}</td>
@@ -296,6 +297,18 @@ async function upsertBudget(t, s, cle, label, montant, category){
   if (l){ if (Number(l.amount) !== montant) await save('budget_lines', l.id, {amount: montant}, {rerender: false}); return; }
   if (!montant) return;
   await insert('budget_lines', {project_id: s.project_id, show_id: s.id, category, label, amount: montant, vat_rate: null, payer: 'artbo', tournee_id: t.id, tournee_cle: cle});
+}
+
+/** R14 (04/12/2026) : coût d'un déplacement de tournée → budget de la date desservie (date de concert du jour d'arrivée, sinon la
+ *  suivante — même règle que les hébergements), une ligne « Déplacement : … » recalculée, jamais additionnée. Un déplacement relié à
+ *  un trajet estimé n'est pas reporté (le trajet porte déjà le coût : pas de double compte) ; coût retiré → ligne remise à zéro. */
+async function transportBudget(t, x){
+  const jour = x.date_arrivee || x.date, s = showDuJour(t, jour) || showsDe(t).find(y => y.date >= (jour || ''));
+  const m = x.trajet_id ? 0 : (num(x.cout) ?? 0), cle = 'transport:' + x.id;
+  const existe = tbl('budget_lines').find(l => l.tournee_id === t.id && l.tournee_cle === cle);
+  if (existe && (!s || existe.show_id !== s.id)) await save('budget_lines', existe.id, {amount: 0}, {rerender: false});   // date desservie changée
+  if (!s){ if (m) toast('Coût non reporté : aucune date de concert pour ce déplacement', true); return; }
+  await upsertBudget(t, s, cle, `Déplacement : ${x.libelle || labelDe(TRANSPORTS, x.type)} ${x.lieu_depart || ''} → ${x.lieu_arrivee || ''}`.trim(), m, 'VHR');
 }
 
 /** Documents d'une fiche du Tour Management (R51–R53, R57 ; 04/12/2026) : rangés dans le stockage privé de l'équipe (« suivi »,
@@ -519,7 +532,7 @@ export const TM_ACTIONS = {
         {k: 'reference', label: 'Réservation / n° de vol ou de train'}, {k: 'cout', label: 'Coût', type: 'number'}, {k: 'payeur', label: 'Payé par'},
         {k: 'trajet_id', label: 'Trajet estimé (budget)', type: 'select', options: (S.db.trajets || []).filter(y => (y.show_ids || []).some(id => (t.show_ids || []).includes(id))).map(y => [y.id, y.label])},
         {k: 'billets', label: 'Billets et justificatifs', type: 'files'}],
-      onDelete: x ? async () => remove('tournee_transports', x.id) : null, deleteAsk: 'Supprimer ce déplacement ?',
+      onDelete: x ? async () => { await transportBudget(t, {...x, cout: null}); return remove('tournee_transports', x.id); } : null, deleteAsk: 'Supprimer ce déplacement ? Sa ligne de budget est remise à zéro (jamais supprimée).',
       onSave: async v => { const dep = parseHm(v.depart), arr = parseHm(v.arrivee); if (v.depart && dep == null || v.arrivee && arr == null) return toast('Heure au format HH:MM', true), false;
         const row = {type: v.type, libelle: v.libelle || null, date: v.date, depart: dep, date_arrivee: v.date_arrivee || null, arrivee: arr != null && dep != null && !v.date_arrivee && arr < dep ? arr + 1440 : arr, tz: v.tz,
           lieu_depart: v.lieu_depart || null, lieu_arrivee: v.lieu_arrivee || null, vehicule: v.vehicule || null, chauffeur: v.chauffeur || null, passagers: v.passagers || [], reference: v.reference || null,
@@ -529,6 +542,7 @@ export const TM_ACTIONS = {
         for (const f of v.billets || []){ const path = `tournees/${t.id}/transports/${r.id}/${Date.now()}-${f.name.replace(/[^\w.\-]+/g, '_')}`;
           const {error} = await sb.storage.from('suivi').upload(path, f, {contentType: f.type || 'application/octet-stream'}); if (error) toast('Fichier non enregistré : ' + error.message, true); else docs.push({path, name: f.name}); }
         if (docs.length !== (r.billets || []).length) await save('tournee_transports', r.id, {billets: docs}, {rerender: false});
+        await transportBudget(t, byId('tournee_transports', r.id) || r);
         render(); return true; }});
   },
   tmMateriel: async b => { const pid = b.dataset.p, m = b.dataset.id ? byId('materiel', b.dataset.id) : null;

@@ -12,7 +12,9 @@
 import { S } from './state.js';
 import { insert, save } from './data.js';
 import { byId } from './selectors.js';
-import { isProductionShow, prodOf } from './production-budget.js';
+import { isProductionShow, prodOf, productionBudget } from './production-budget.js';
+import { allocate, breakRetenu } from './break.js';
+import { missingCostLines } from './budget.js';
 import { evolution, indicateurs, num, planImport, prixMoyenPrevu, recetteReleve } from './ticketing-regles.js';
 import { openModal } from './ui/modal.js';
 import { askText, confirmAsk } from './ui/dialog.js';
@@ -22,10 +24,61 @@ import { render } from './app.js';
 
 export const relevesDe = showId => (S.db.ticket_releves || []).filter(r => r.show_id === showId);
 /** Tarifs d'une date : ceux du budget de production (clé = rang), sinon aucun (relevés globaux) */
-export const tarifsDe = s => isProductionShow(s) ? prodOf(s).tickets.map((t, i) => ({...t, key: String(i)})) : [];
 const cfgDe = s => s?.billetterie && typeof s.billetterie === 'object' ? s.billetterie : {};
+/** Tarifs d'une date : budget de production pour une date produite ; sinon (R24, 04/12/2026) catégories saisies dans la billetterie
+ *  de la date (information seulement : en cession, aucune recette n'entre dans les comptes de L'ArtBo) */
+export const tarifsDe = s => isProductionShow(s) ? prodOf(s).tickets.map((t, i) => ({...t, key: String(i)}))
+  : (Array.isArray(cfgDe(s).tarifs) ? cfgDe(s).tarifs : []).map((t, i) => ({...t, key: t.key || 'c' + i}));   // clé stable (relevés ventilés)
+/** « libellé ; prix TTC ; quantité ; TVA % ; frais par billet » (une catégorie par ligne) → [{label, price, qty, vat, frais}] ou {erreur} */
+export function lireCategories(texte){
+  const out = [];
+  for (const [i, ligne] of String(texte || '').split('\n').map(x => x.trim()).filter(Boolean).entries()){
+    const [label, ...nums] = ligne.split(';').map(x => x.trim()), v = nums.map(x => x === '' ? null : num(x.replace(',', '.').replace(/\s|€|%/g, '')));
+    if (!label) return {erreur: `Ligne ${i + 1} : libellé manquant`};
+    if (v.some((x, j) => nums[j] !== '' && (x == null || Number.isNaN(x) || x < 0))) return {erreur: `Ligne ${i + 1} : nombres positifs attendus (prix ; quantité ; TVA ; frais)`};
+    if (v[1] != null && !Number.isInteger(v[1])) return {erreur: `Ligne ${i + 1} : quantité entière attendue`};
+    if (v[2] != null && v[2] > 100) return {erreur: `Ligne ${i + 1} : TVA entre 0 et 100 %`};
+    out.push({label, price: v[0] ?? 0, qty: v[1] ?? null, vat: v[2] ?? null, frais: v[3] ?? null});
+  }
+  return out;
+}
 export const indicateursDe = s => { const p = isProductionShow(s) ? prodOf(s) : null;
-  return indicateurs({capacity: s.capacity, tarifs: tarifsDe(s), invitationsPrevues: p ? num(p.invitations) ?? 0 : 0, releves: relevesDe(s.id), cfg: cfgDe(s), breakBillets: num(s.break_even)}); };
+  return indicateurs({capacity: s.capacity, tarifs: tarifsDe(s), invitationsPrevues: p ? num(p.invitations) ?? 0 : 0, releves: relevesDe(s.id), cfg: cfgDe(s), breakBillets: breakRetenu(s)?.n ?? null}); };
+
+/** R26 (04/12/2026) : résultats de la date dans l'écran Ticketing (date produite seulement), SANS nouveau calcul — même budget que
+ *  Production › Budget, lecture « résultat partagé » en coproduction (ou part de L'ArtBo < 100 %), « résultat de la date » sinon :
+ *   - prévisionnel : budget prévu ;
+ *   - actualisé : budget prévu dont les billets prévus sont remplacés par les billets VENDUS (dernier relevé : par tarif s'il est
+ *     ventilé, sinon total réparti selon les quotas prévus) — les coûts restent ceux du prévu ;
+ *   - réel : budget réel, seulement quand il est complet (billets vendus de chaque tarif et aucun coût seulement prévu).
+ *  Budget prévu incomplet (coûts inconnus) : signalé, jamais présenté comme fiable. */
+export function resultatsBilletterie(s){
+  if (!isProductionShow(s)) return null;
+  const p = prodOf(s), coprod = s.contract_type === 'Co-Production' || (num(p.artbo_share) ?? 100) < 100;
+  const lire = b => coprod ? b.shared : b.resultDl;
+  const prev = lire(productionBudget(s)), incomplet = missingCostLines(s.id).length > 0;
+  const k = indicateursDe(s), dernier = k.dernier, ventile = p.tickets.some(t => num(t.real_qty) != null);
+  let actualise = null;
+  if (ventile || dernier){
+    const q = ventile ? p.tickets.map(t => num(t.real_qty) ?? 0)
+      : allocate(p.tickets.map(t => ({q: Math.max(0, Math.floor(num(t.qty) || 0)), w: 0, unit: num(t.price) || 0})), Math.floor(num(dernier.total_vendus) || 0), 'mix');
+    actualise = lire(productionBudget({...s, production: {...(s.production || {}), artbo_share: p.artbo_share, tickets: p.tickets.map((t, i) => ({...t, qty: q[i]}))}}));
+  }
+  const reelComplet = p.tickets.length && p.tickets.every(t => num(t.real_qty) != null)
+    && !(S.db.budget_lines || []).some(l => l.show_id === s.id && !l.auto && (l.amount == null || l.amount === '') && num(l.forecast) != null);
+  return {coprod, incomplet, previsionnel: prev, actualise, actualiseEstime: !ventile && !!dernier, reel: reelComplet ? lire(productionBudget(s, true)) : null};
+}
+
+function resultatsHTML(s){
+  const r = resultatsBilletterie(s); if (!r) return '';
+  const v = x => x == null ? '—' : eur2(x), t = (lab, val, sub) => `<div class="bil-tuile"><span class="small muted">${lab}</span><b>${val}</b><span class="small muted">${sub}</span></div>`;
+  return `<div class="bil-tuiles" data-resultats>
+      ${t('Résultat prévisionnel', v(r.previsionnel), 'budget prévu')}
+      ${t('Résultat actualisé', v(r.actualise), r.actualise == null ? 'aucun relevé' : r.actualiseEstime ? 'billets vendus répartis selon les quotas' : 'billets vendus, coûts prévus')}
+      ${t('Résultat réel', v(r.reel), r.reel == null ? 'budget réel incomplet' : 'budget réel')}
+    </div>
+    <p class="small muted">${r.coprod ? 'Résultat partagé de la coproduction' : 'Résultat de la date'}, calculé comme dans Production › Budget.${r.incomplet ? ' <span class="warn-txt">Budget incomplet : des coûts ne sont pas renseignés (comptés 0 €).</span>' : ''}</p>`;
+}
 
 /** Courbe des ventes (SVG, couleurs par classes) */
 function courbe(ev){
@@ -50,8 +103,9 @@ export function billetterieHTML(s){
       ${tuile(k.estimee ? 'Recette brute estimée' : 'Recette brute', k.brut == null ? '—' : eur2(k.brut), k.estimee ? 'au prix moyen prévisionnel' : 'TTC')}
       ${tuile('Recette nette', k.net == null ? '—' : eur2(k.net), `frais ${eur2(k.frais)}${k.fraisPublic ? ' (payés par le public)' : ''}`)}
       ${tuile('Encaissé', eur2(k.encaisse), k.aRecevoir == null ? '' : `reste à recevoir ${eur2(k.aRecevoir)}`)}
-      ${tuile('Reste pour le break', k.resteBreak == null ? '—' : k.resteBreak === 0 ? 'Atteint' : k.resteBreak, k.breakBillets != null ? `break ${k.breakBillets} billets` : 'break à renseigner')}
+      ${tuile('Reste pour le break', k.resteBreak == null ? '—' : k.resteBreak === 0 ? 'Atteint' : k.resteBreak, k.breakBillets != null ? `break ${k.breakBillets} billets${s.break_even == null ? ' (calculé)' : ''}` : 'break à renseigner')}
     </div>
+    ${resultatsHTML(s)}
     ${k.estimee ? '<p class="small warn-txt">Recette ESTIMÉE (relevé global sans détail par tarif) : remplace-la par une ventilation réelle dès qu’elle est connue.</p>' : ''}
     ${k.ecartVentilation ? `<p class="small warn-txt">Le détail par tarif ne correspond pas au total (${k.ecartVentilation > 0 ? '+' : ''}${k.ecartVentilation}).</p>` : ''}
     ${courbe(ev)}
@@ -63,7 +117,8 @@ export function billetterieHTML(s){
         <td class="nowrap"><button class="btn sm" data-act="releveEdit" data-show="${s.id}" data-id="${r.id}">Corriger</button> <button class="btn sm ghost danger" data-act="releveAnnuler" data-id="${r.id}">Annuler</button></td></tr>`; }).join('')}
       </tbody></table></div>` : ''}
     <div class="vh-actions mt-sm"><button class="btn sm primary" data-act="releveEdit" data-show="${s.id}">Nouveau relevé</button>
-      <button class="btn sm" data-act="billetterieFrais" data-show="${s.id}">Frais et encaissements</button></div>
+      <button class="btn sm" data-act="billetterieFrais" data-show="${s.id}">Frais et encaissements</button>${isProductionShow(s) ? '' : `<button class="btn sm" data-act="billetterieCategories" data-show="${s.id}">Catégories tarifaires</button>`}</div>
+    ${!isProductionShow(s) && tarifs.length ? `<p class="small" data-categories>Catégories : ${tarifs.map(t => `${esc(t.label)} ${eur2(t.price)} TTC${t.qty != null ? ` × ${t.qty}` : ''}`).join(' · ')} <span class="muted">— information : date non produite, aucune recette dans les comptes de L’ArtBoristerie.</span></p>` : ''}
     ${(cfg.encaissements || []).length ? `<p class="small">Encaissements : ${(cfg.encaissements || []).map(e => `${fmtDate(e.date)} ${eur2(e.montant)}${e.origine ? ' (' + esc(e.origine) + ')' : ''}`).join(' · ')}</p>` : ''}
   </div>`;
 }
@@ -124,8 +179,20 @@ export const BILLETTERIE_ACTIONS = {
         for (const k of ['frais_fixe', 'frais_pct', 'frais_forfait', 'remboursements', 'enc_montant']) if (v[k] != null && !(Number(v[k]) >= 0)){ toast('Montants : 0 ou plus', true); return false; }
         if (v.frais_pct != null && v.frais_pct > 100){ toast('Pourcentage entre 0 et 100', true); return false; }
         const enc = [...(c.encaissements || [])]; if (v.enc_montant) enc.push({date: v.enc_date || today(), montant: v.enc_montant, origine: v.enc_origine || null, par: S.user?.email || null});
-        return save('shows', s.id, {billetterie: {frais_fixe: v.frais_fixe, frais_pct: v.frais_pct, frais_forfait: v.frais_forfait, frais_a_charge: v.frais_a_charge, remboursements: v.remboursements, encaissements: enc}});
+        return save('shows', s.id, {billetterie: {...c, frais_fixe: v.frais_fixe, frais_pct: v.frais_pct, frais_forfait: v.frais_forfait, frais_a_charge: v.frais_a_charge, remboursements: v.remboursements, encaissements: enc}});
       }});
+  },
+  billetterieCategories: async t => {
+    const s = byId('shows', t.dataset.show); if (!s || isProductionShow(s)) return; const c = cfgDe(s);
+    const texte = (c.tarifs || []).map(x => [x.label, x.price ?? '', x.qty ?? '', x.vat ?? '', x.frais ?? ''].join(' ; ')).join('\n');
+    await openModal({title: 'Catégories tarifaires de la date', saveLabel: 'Enregistrer', values: {categories: texte},
+      fields: [{k: 'categories', label: 'Une catégorie par ligne : libellé ; prix TTC ; quantité prévue ; TVA % ; frais par billet', type: 'textarea', rows: 6, full: true,
+        placeholder: 'Plein tarif ; 25 ; 200 ; 5,5 ; 1\nTarif réduit ; 18 ; 80\nPrévente ; 22\nSur place ; 28\nInvitations ; 0 ; 20'},
+        {k: '_h', type: 'html', full: true, html: '<p class="help m0">Date non produite (cession…) : les catégories servent à ventiler les relevés et à estimer la recette de l’organisateur. Rien n’entre dans les comptes de L’ArtBoristerie. Une catégorie garde son identifiant tant que son libellé ne change pas ; renommée ou retirée, le détail des anciens relevés pour elle n’est plus affiché (les relevés eux-mêmes restent).</p>'}],
+      onSave: async v => { const r = lireCategories(v.categories); if (!Array.isArray(r)) return toast(r.erreur, true), false;
+        const avant = c.tarifs || [], pris = new Set(avant.map(x => x.key).filter(Boolean));
+        for (const x of r){ const old = avant.find(y => y.key && y.label === x.label); x.key = old ? old.key : (() => { let k, n = avant.length; do k = 'c' + n++; while (pris.has(k)); pris.add(k); return k; })(); }
+        return save('shows', s.id, {billetterie: {...c, tarifs: r}}); }});
   },
   relevesImport: async () => {
     const inp = Object.assign(document.createElement('input'), {type: 'file', accept: '.csv,.txt,.xlsx'});

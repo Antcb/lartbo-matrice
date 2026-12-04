@@ -81,3 +81,62 @@ test('Frais et encaissements : vendu ≠ encaissé ; annulation d’un relevé a
   await expect.poll(async () => (await db(page, 'ticket_releves')).filter(r => r.source === 'import').map(r => r.total_vendus)).toEqual([210]);
   expectClean(ctx);
 });
+
+test('R26 / R28 : sans break du contrat, break calculé (répartition prévue) signalé « calculé » ; résultats prévisionnel, actualisé, réel repris du budget', async ({ page }) => {
+  const ctx = await openApp(page);
+  await page.evaluate(async s => { const { S, touch } = await import('./js/state.js');
+    const sh = {...structuredClone(s), break_even: null}; window.__DB.shows.push(structuredClone(sh)); S.db.shows.push(sh);
+    const l = { id: 'bl-bt', show_id: 'bt-1', project_id: 'art-a', category: 'Salle', label: 'Location fictive', forecast: 3000 };
+    window.__DB.budget_lines.push(structuredClone(l)); S.db.budget_lines.push(l); touch('shows'); touch('budget_lines');
+    const app = await import('./js/app.js'); app.go('ticketing'); S.tab['fold:bil-bt-1'] = true; app.render(); }, SHOW);
+  const attendu = await page.evaluate(async () => { const { breakRetenu } = await import('./js/break.js'); const { byId } = await import('./js/selectors.js');
+    const { resultatsBilletterie } = await import('./js/billetterie.js'); const s = byId('shows', 'bt-1'); return { b: breakRetenu(s), r: resultatsBilletterie(s) }; });
+  expect(attendu.b.calcule).toBe(true); expect(attendu.b.n).toBeGreaterThan(0); expect(attendu.b.n).toBeLessThanOrEqual(300);
+  await expect(page.locator('[data-break-calcule]')).toHaveText(`calculé : ${attendu.b.n}`);
+  const res = bloc(page).locator('[data-resultats]');
+  await expect(res).toContainText('Résultat prévisionnel'); expect(attendu.r.previsionnel).not.toBeNull();
+  await expect(res).toContainText('aucun relevé'); await expect(res).toContainText('budget réel incomplet');
+  expect(attendu.r.actualise).toBeNull(); expect(attendu.r.reel).toBeNull();
+  // relevé global de 150 billets : actualisé = prévu avec 150 billets répartis selon les quotas (coûts prévus)
+  const act = await page.evaluate(async () => { const { S } = await import('./js/state.js'); const { byId } = await import('./js/selectors.js');
+    const { resultatsBilletterie } = await import('./js/billetterie.js'); const { productionBudget } = await import('./js/production-budget.js');
+    S.db.ticket_releves.push({ id: 'rl-x', show_id: 'bt-1', releve_le: new Date().toISOString().slice(0, 10), total_vendus: 150, invitations: 0 });
+    const s = byId('shows', 'bt-1'), r = resultatsBilletterie(s);
+    const q = productionBudget({...s, production: {...s.production, tickets: [{ label: 'Plein tarif', qty: 100, price: 25 }, { label: 'Tarif réduit', qty: 50, price: 15 }]}}).resultDl;
+    (await import('./js/app.js')).render(); return { r, q }; });
+  expect(act.r.actualiseEstime).toBe(true); expect(act.r.actualise).toBe(act.q);
+  await expect(res).toContainText('billets vendus répartis selon les quotas');
+  // break du contrat saisi : prioritaire, la mention « calculé » disparaît
+  await page.evaluate(async () => { const { S } = await import('./js/state.js'); S.db.shows.find(s => s.id === 'bt-1').break_even = 150; (await import('./js/app.js')).render(); });
+  await expect(page.locator('[data-break-calcule]')).toHaveCount(0);
+  expectClean(ctx);
+});
+
+test('R24 : catégories tarifaires d’une date en cession (information seulement) ; relevé ventilé par catégorie, recette de l’organisateur', async ({ page }) => {
+  const ctx = await openApp(page);
+  await page.evaluate(async s => { const { S, touch } = await import('./js/state.js');
+    const sh = {...structuredClone(s), contract_type: 'Cession', production: null, break_even: null}; window.__DB.shows.push(structuredClone(sh)); S.db.shows.push(sh); touch('shows');
+    const app = await import('./js/app.js'); app.go('ticketing'); S.tab['fold:bil-bt-1'] = true; app.render(); }, SHOW);
+  const m = page.locator('#modal');
+  await bloc(page).getByRole('button', { name: 'Catégories tarifaires' }).click();
+  await m.locator('[name=categories]').fill('Plein tarif ; 25 ; 200\nTarif réduit ; abc');
+  await m.locator('button[type=submit]').click(); await expect(page.locator('.toast').last()).toContainText('Ligne 2');
+  await m.locator('[name=categories]').fill('Plein tarif ; 25 ; 200 ; 5,5\nTarif réduit ; 15 ; 100\nInvitations ; 0 ; 20');
+  await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
+  await expect.poll(async () => (await db(page, 'shows')).find(s => s.id === 'bt-1').billetterie?.tarifs?.map(t => [t.label, t.price, t.qty, t.key]))
+    .toEqual([['Plein tarif', 25, 200, 'c0'], ['Tarif réduit', 15, 100, 'c1'], ['Invitations', 0, 20, 'c2']]);
+  await expect(bloc(page).locator('[data-categories]')).toContainText('aucune recette dans les comptes');
+  await bloc(page).getByRole('button', { name: 'Nouveau relevé' }).click();
+  await jour(m, `01/12/${Y}`); await m.locator('[name=total_vendus]').fill('30');
+  await m.locator('[name=t_c0]').fill('20'); await m.locator('[name=t_c1]').fill('10');
+  await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
+  await expect.poll(async () => (await db(page, 'ticket_releves'))[0]?.par_tarif).toEqual({ c0: 20, c1: 10 });
+  await expect(bloc(page)).toContainText('650,00');   // 20 × 25 + 10 × 15, sans estimation
+  await expect(bloc(page).locator('[data-resultats]')).toHaveCount(0);   // pas de résultat L'ArtBo pour une cession
+  // renommer une autre catégorie garde la clé des catégories inchangées
+  await bloc(page).getByRole('button', { name: 'Catégories tarifaires' }).click();
+  await m.locator('[name=categories]').fill('Tarif réduit ; 15 ; 100\nPlein tarif ; 25 ; 200\nPrévente ; 22');
+  await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
+  await expect.poll(async () => (await db(page, 'shows')).find(s => s.id === 'bt-1').billetterie?.tarifs?.map(t => t.key)).toEqual(['c1', 'c0', 'c3']);
+  expectClean(ctx);
+});

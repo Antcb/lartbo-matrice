@@ -63,13 +63,14 @@ function firstPositive(Q, value){
 }
 
 /** Production / coproduction : lectures et scénarios (null si la date n'est pas concernée) */
-export function productionBreaks(s){
+export function productionBreaks(s, {seul} = {}){
   if (!isProductionShow(s)) return null;
   const p = prodOf(s);
   const tiers = p.tickets.map(t => ({q: Math.max(0, Math.floor(num(t.qty) || 0)), w: Math.max(0, num(t.real_qty) || 0), unit: (num(t.price) || 0) + (num(t.dl_prod) || 0)}));
   const Q = tiers.reduce((a, t) => a + t.q, 0), sold = tiers.reduce((a, t) => a + t.w, 0);
   // l'absence de ventes ne bloque jamais le prévisionnel ; avec des ventes, un second calcul « selon les ventes saisies »
-  const scs = sold > 0 && tiers.length > 1 ? [SCENARIOS[0], [SALES[0], `${SALES[1]} (${sold} billets vendus)`], ...SCENARIOS.slice(1)] : SCENARIOS;
+  const tous = sold > 0 && tiers.length > 1 ? [SCENARIOS[0], [SALES[0], `${SALES[1]} (${sold} billets vendus)`], ...SCENARIOS.slice(1)] : SCENARIOS;
+  const scs = seul ? tous.filter(([sc]) => sc === seul) : tous;
   // partage du résultat (coproduction, ou part de L'ArtBo < 100 %) : trois lectures ; sinon une seule
   const coprod = s.contract_type === 'Co-Production' || (num(p.artbo_share) ?? 100) < 100;
   const base = {coprod, quota: Q, sold, scenarios: scs};
@@ -149,4 +150,18 @@ export function coreaBreaks(s){
   return {...res, costs, mg, charges, capacity, byScenario, mixSource, mixUnit: mixUnit == null ? null : r2(mixUnit), cnmVar,
     salesUnit: salesUnit == null ? null : r2(salesUnit), sold: ws, planned: wp, scenarios,
     coveredByMg: mg >= costs && !cnmVar};
+}
+
+/** R28 (04/12/2026) : break retenu par l'écran Ticketing. Le break contractuel saisi sur la date reste prioritaire (décision du
+ *  04/11/2026) ; à défaut, pour une date produite (production, coproduction), le break CALCULÉ du budget prévu, scénario
+ *  « répartition prévue (quotas) », lecture « résultat partagé » en coproduction, « résultat de la date » sinon. Jamais en cession,
+ *  coréalisation (break du contrat à part) ou date « booking » ; budget incomplet ou équilibre non atteint → aucun break.
+ *  Renvoie {n, calcule} ou null. */
+export function breakRetenu(s){
+  const saisi = num(s?.break_even);
+  if (saisi != null) return {n: saisi, calcule: false};
+  if (!s || isCorea(s) || s.prod_mode === 'booking') return null;
+  const k = productionBreaks(s, {seul: 'mix'}); if (!k || k.missing || !k.readings) return null;
+  const r = k.readings.find(x => x.key === (k.coprod ? 'shared' : 'global'))?.byScenario?.mix;
+  return r && r.n != null ? {n: r.n, calcule: true} : null;
 }
