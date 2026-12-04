@@ -1,6 +1,6 @@
 ---
 title: "MATRICE — livret des règles métier"
-subtitle: "Version 1.98.0 (branche dev/v2-evolutions-globales) — état vérifié dans le code le 04/12/2026"
+subtitle: "Version 1.99.0 (branche dev/v2-evolutions-globales) — état vérifié dans le code le 04/12/2026"
 ---
 
 # Lire ce livret
@@ -9,12 +9,12 @@ Chaque règle est écrite simplement : **quand** elle s’applique, **ce qui est
 
 | Statut | Signification | Nombre |
 |---|---|---|
-| Appliquée | règle en place, conforme au code | 87 |
+| Appliquée | règle en place, conforme au code | 89 |
 | Corrigée | règle qui ne l’était pas, corrigée depuis | 6 |
 | Anomalie restante | le code ne respecte pas encore la règle décidée | 4 |
 | Décision en attente | la règle attend un arbitrage d’Anthony | 2 |
 | Obsolète | règle remplacée, ne plus appliquer | 3 |
-| **Total** | | **102** |
+| **Total** | | **104** |
 
 **Les 38 incohérences du livret précédent** : 6 corrigées, 31 restantes, 1 en attente de décision (détail au chapitre « Incohérences »). Le chiffre « 4 rattachements douteux sur 92 » de l’ancien livret est remplacé par **34 conversations sur 96 demandes analysées** (15 erreurs certaines, 19 suspicions, tableau privé séparé).
 
@@ -1114,6 +1114,30 @@ Les conventions de développement (format du code, base de données, architectur
 | Conséquences | Un brouillon plus récent n’est jamais écrasé. |
 | Exemple | — |
 
+### M02 — Comptes IMAP : dossiers, actions groupées, recherche, contenu
+
+**Statut : Appliquée**
+
+| | |
+|:----|:-----------------------|
+| Quand | Compte IMAP / SMTP (OVH et fournisseurs standards). |
+| Calcul / décision | Contenu complet relu sur le serveur à l’ouverture (aucun corps de mail copié dans la base). Dossiers : création, renommage, suppression seulement d’un dossier vide sans rôle ; actions groupées (lu, étoile, déplacer, rattacher) ; recherche dans tout l’historique d’un dossier. |
+| Exceptions | Jamais de message effacé : déplacement seulement. Boîte de réception et dossiers à rôle (Envoyés, Corbeille…) ni renommés ni supprimés. |
+| Conséquences | Pièces jointes non encore prises en charge à l’envoi : l’envoi est refusé avec un message (rien ne part). |
+| Exemple | Dossier « Festivals » avec 3 messages : suppression refusée. |
+
+### M03 — Envoi programmé
+
+**Statut : Appliquée**
+
+| | |
+|:----|:-----------------------|
+| Quand | Mail écrit depuis un compte IMAP / SMTP. |
+| Calcul / décision | Jour et heure de Paris ; enregistré, puis envoyé par le serveur (tâche planifiée chaque minute) ; chaque envoi n’est pris qu’une fois. |
+| Exceptions | Au moins une minute à l’avance ; annulable jusqu’à l’heure d’envoi ; un mail parti ne se modifie plus. Gmail : utiliser « Programmer l’envoi » de Gmail. |
+| Conséquences | Échec : état « non parti » avec le motif et une notification. |
+| Exemple | 15/01 à 09:30 (heure d’hiver) = 08:30 UTC. |
+
 ## Campagnes Brevo
 
 ### B01 — Sélection et envoi
@@ -1325,9 +1349,9 @@ Les conventions de développement (format du code, base de données, architectur
 ## Anomalies restantes (le code ne respecte pas encore la règle)
 
 - **F16 — Mode booking ou production d’une date** : ANOMALIE RESTANTE : la base fait encore suivre les dates PASSÉES non engagées (seules les dates engagées et manuelles sont protégées).
+- **K15 — Paiement d’une ligne hors calcul après clôture** : Anomalie connue depuis la v1.51 ; correction à décider.
 - **X07 — Liens directs, filtres persistants, ordre des dates, recherche par contact** : Non réalisé : incohérences I18, I20, I21, I22.
 - **X08 — Pôles par identifiant permanent** : Incohérence I31.
-- **K15 — Paiement d’une ligne hors calcul après clôture** : Anomalie connue depuis la v1.51 ; correction à décider.
 
 ## Décisions en attente
 
@@ -1408,22 +1432,26 @@ Les 38 incohérences du livret précédent (écarts relevés dans CONVENTIONS.md
 | F08 | Montant d’une facture émise = montant réellement facturé | freezeOnEmit, figerMontant (js) ; show_payments_freeze (SQL) — §6.4 lot D1 ; R10 (v1.84). |
 | F09 | Déverrouiller pour corriger une facture émise | canFixInvoice, fixInvoice (js) ; facture_corriger, facture_corrections (SQL) — v1.68 ; régime de TVA v1.84. |
 | F10 | Jamais de seconde facture pour une ligne déjà émise | isInvoiced (js) ; pennylane action invoice (« emise ») — corrigé v1.45.2. |
+| F14 | Avoirs Pennylane | pennylane_avoirs (SQL) ; fonction pennylane sync — v1.69 (L1), v1.71 (L2b). |
+| F15 | Paiement repris de Pennylane | fonction pennylane (regles.ts) — §6.23, §6.24. |
+| K10 | Rattachements manuels et virements groupés | §6.25 (v1.71). |
 | F11 | Changement du cachet | afterFeeChange (js/actions.js, crochet change:shows.fee_ht) — anomalie « le tableau Production remet à zéro » de §6.5 : corrigée. |
 | F12 | Compte d’encaissement « Non renseigné » | accountOf (js/budget.js, unassignedDone / unassignedTodo) ; écran Factures « Non renseigné » — anomalie §6.6 corrigée. |
 | F13 | Encaissements et remboursements réels | reglements, reglement_annuler (SQL) ; mouvementsOf, resteDu (js) — v1.70 (L2a). |
-| F14 | Avoirs Pennylane | pennylane_avoirs (SQL) ; fonction pennylane sync — v1.69 (L1), v1.71 (L2b). |
-| F15 | Paiement repris de Pennylane | fonction pennylane (regles.ts) — §6.23, §6.24. |
 | F16 | Mode booking ou production d’une date | project_mode_to_shows (SQL, migration v1.42) — §6.7, décision Q10 ; correction à faire dans un chantier autorisé. |
 | F17 | Booking : L’ArtBoristerie n’est qu’agent | tracked (js) — §6.7 lot C1. |
 | F18 | Production L’ArtBo : contrats Production et Co-Production | isProductionShow (js/production-budget.js) — §6.7 Q11. |
 | F19 | Trois indicateurs financiers jamais additionnés | financeOf (js) — §6.11. |
 | F20 | Rémunération et commission en coréalisation | corea.js, commissionBase (js) ; payment_amount_for (SQL) ; baseCommission (pennylane) — §6.12. |
 | F21 | Coproduction : résultat partagé et clôture | productionBudget, coprodSplit, coprodClose (js) ; close_result, reopen_result (SQL) — §6.12, §6.19. |
+| K14 | Recettes complémentaires de coproduction | §6.12 (28/10/2026). |
+| K15 | Paiement d’une ligne hors calcul après clôture | §6.12 anomalie 2. |
 | F22 | Taxe CNM | cnmDue, cnmRate (js) — §6.13. |
 | G01 | Annuler une date engagée | annulations, annulations_journal (SQL) ; annulation-regles.js — §6.26 (v1.72, L3). |
 | G02 | Suivi et clôture des régularisations | annulation_cloturer, annulation_suivi (SQL) — §6.27 (v1.73). |
 | G03 | Commission et indemnité d’une date annulée | §6.28, §6.29 (v1.74, L5, L6). |
 | G04 | Coproduction ou coréalisation annulée | §6.31 (v1.74, L8). |
+| K11 | Avenant d’annulation | §6.32 (v1.74, L9). |
 | G05 | Reporter une date | shows_report_guard (SQL) — §6.30 (v1.74, L7). |
 | G06 | Délais des rappels et relances | DELAY_RULES, WEEKEND_RULES (js/reminders.js) ; delais_dossier, reminder_candidates (SQL) — v1.64 ; ancienne anomalie « 10 jours en dur à 4 endroits » : corrigée. |
 | G07 | Factures à envoyer et impayées | sendDue, paidTitle (js) ; generate_reminders (SQL) — §6.8. |
@@ -1431,6 +1459,10 @@ Les 38 incohérences du livret précédent (écarts relevés dans CONVENTIONS.md
 | G09 | Dépenses réelles et fichier COST€ | §6.9, Q8, Q9. |
 | G10 | Coût à renseigner | isMissingCost, missingCostLines (js/budget.js) — 07/11/2026. |
 | G11 | Reports automatiques vers les budgets (sans double compte) | trajets.js, tournees.js (transportBudget, upsertBudget), ndf.js (reporterBudget), espaces.js (espRattacher) — R14, R68 (04/12/2026). |
+| K04 | Budget type d’une date | §6.18. |
+| K05 | Tarif selon la jauge ouverte (petite jauge ≤ 300 places) | §6.18 ; décision du 04/11 (point 10 des 23 demandes). |
+| K06 | Cachet ou facture, frais de bulletin | §6.18 v1.67. |
+| K07 | CNM à renseigner | §6.18 (25/11/2026). |
 | G12 | Break retenu | breakRetenu, productionBreaks (js/break.js) — R28 (04/12/2026) ; §6.19. |
 | G13 | Relevés des ventes et recettes | ticketing-regles.js, billetterie.js — R23–R27 (v1.86). |
 | G14 | Résultats prévisionnel, actualisé et réel | resultatsBilletterie (js/billetterie.js) — R26 (04/12/2026). |
@@ -1449,6 +1481,7 @@ Les 38 incohérences du livret précédent (écarts relevés dans CONVENTIONS.md
 | H08 | Destinataires, copies et interlocuteur | recipients.js — §6.16, §6.17. |
 | H09 | Rattachement des mails aux dossiers | mail_link_thread (SQL) — R38 (v1.85) ; tableau privé 08. |
 | H10 | Vérification des liens avant l’envoi | §6.35 (v1.78). |
+| K12 | Boîte anthony@ réservée à son titulaire | §6.22. |
 | H11 | MATRICE fait référence pour Brevo | brevo-sync/regles.ts — §6.15 (16/11/2026). |
 | H12 | Lecture des agendas des artistes | cal-sync — §6.21. |
 | H13 | Écriture dans les agendas des artistes | agenda-ecrire/regles.ts, AgendaEcriture.gs — R20–R22 (v1.91), A32 (v1.96). |
@@ -1473,6 +1506,8 @@ Les 38 incohérences du livret précédent (écarts relevés dans CONVENTIONS.md
 | P01 | Récapitulatif des embauches | paie-regles.js — R76–R80 (v1.94, v1.98). |
 | P02 | Échanges avec Movinmotion | R79. |
 | M01 | Comptes et confidentialité | R31–R39 (v1.92). |
+| M02 | Comptes IMAP : dossiers, actions groupées, recherche, contenu | mail-imap (index.ts, regles.ts) ; messagerie-imap.js ; v2_17 — R33, R37, R39 (v1.99.0). |
+| M03 | Envoi programmé | mail_brouillons, mail_envois_dus (SQL v2_17) — R36 (v1.99.0). |
 | B01 | Sélection et envoi | R41–R47 (v1.93). |
 | O01 | Canaux, fréquences et catégories | R82, R83 (v1.86, v1.95, v1.96). |
 | X01 | Heure de référence : Paris | today() (js/utils.js) — §1.2. |
@@ -1486,15 +1521,6 @@ Les 38 incohérences du livret précédent (écarts relevés dans CONVENTIONS.md
 | K01 | Dates « Option Artiste » et « Confirmée Artiste » | viaArtbo (js/constants.js) — §6.14. |
 | K02 | Dates en option dans Production | §6.18 v1.67. |
 | K03 | Spectacles d’un artiste | defaultSpectacleId (js/selectors.js) — §6.18. |
-| K04 | Budget type d’une date | §6.18. |
-| K05 | Tarif selon la jauge ouverte (petite jauge ≤ 300 places) | §6.18 ; décision du 04/11 (point 10 des 23 demandes). |
-| K06 | Cachet ou facture, frais de bulletin | §6.18 v1.67. |
-| K07 | CNM à renseigner | §6.18 (25/11/2026). |
 | K08 | Export Excel des suivis | §6.33 (v1.75). |
 | K09 | Export des dates | §6.34 (v1.76). |
-| K10 | Rattachements manuels et virements groupés | §6.25 (v1.71). |
-| K11 | Avenant d’annulation | §6.32 (v1.74, L9). |
-| K12 | Boîte anthony@ réservée à son titulaire | §6.22. |
 | K13 | Boucle communication | §6.8 (v1.56.8). |
-| K14 | Recettes complémentaires de coproduction | §6.12 (28/10/2026). |
-| K15 | Paiement d’une ligne hors calcul après clôture | §6.12 anomalie 2. |

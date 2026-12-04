@@ -17,7 +17,7 @@ de donnée existante. Toutes ont été appliquées deux fois de suite sur une ba
 | v2_12 messagerie | `mail_comptes`, `mail_rattachements`, `mail_brouillons` |
 | v2_13 campagnes | `campagnes_selections`, `campagnes_lettres` |
 
-v2_01, v2_02, v2_03, v2_06, v2_14, v2_15, v2_16 : colonnes ajoutées (vides) et fonctions redéfinies seulement. v2_16 attribue en plus le profil « Administrateur » aux comptes de l'équipe existants (accès inchangé ; tout nouveau compte sans profil n'a aucun droit).
+v2_01, v2_02, v2_03, v2_06, v2_14, v2_15, v2_16, v2_17 : colonnes ajoutées (vides) et fonctions redéfinies seulement. v2_16 attribue en plus le profil « Administrateur » aux comptes de l'équipe existants (accès inchangé ; tout nouveau compte sans profil n'a aucun droit).
 
 ## Ordre
 1. Vérifier la sauvegarde de la nuit (dépôt `lartbo-matrice-backup`) : récente et complète (CONVENTIONS §7.6).
@@ -26,15 +26,16 @@ v2_01, v2_02, v2_03, v2_06, v2_14, v2_15, v2_16 : colonnes ajoutées (vides) et 
    `v2_01_lieux` → `v2_02_tva` (gardes v1.71 / v1.74) → `v2_03_rattachement_mails` (garde v1.61) → `v2_04_trajets` →
    `v2_05_billetterie` → `v2_06_notifications_canaux` → `v2_07_notes_frais` → `v2_08_tournees` → `v2_09_espaces` →
    `v2_10_securite` → `v2_11_agenda_ecriture` → `v2_12_messagerie_multicomptes` → `v2_13_campagnes` → `v2_14_paie` →
-   `v2_15_notifications_modules` → `v2_16_droits_decisions` (2026-12-04). Après chacune : requête de contrôle (tables / colonnes présentes, fonctions à jour, aucune
+   `v2_15_notifications_modules` → `v2_16_droits_decisions` → `v2_17_messagerie_imap` (2026-12-04). Après chacune : requête de contrôle (tables / colonnes présentes, fonctions à jour, aucune
    ligne existante modifiée).
    - **v2_10 (sécurité)** : sans réglage `securite_2fa`, `is_team()` reste identique.
    - **v2_16 (droits)** : appliquer **dans la même opération** que v2_10 ; les deux comptes reçoivent le profil Administrateur.
      Contrôle immédiat : les deux comptes voient toujours toutes les données ; un compte ajouté sans profil ne voit rien.
 4. Fonctions serveur (contenu complet du fichier, puis vérifier que la version en ligne = dépôt) :
    - redéployer : `pennylane`, `backup-export` (nouvelles tables) ;
-   - nouvelles : `agenda-ecrire`, `brevo-campagnes`, `espace-inviter`, `mail-imap`, `sauvegarde-lancer`.
-5. Secrets du coffre (saisis par Anthony, jamais par Claude) : jeton GitHub de lancement de sauvegarde (`sauvegarde-lancer`) ;
+   - nouvelles : `agenda-ecrire`, `brevo-campagnes`, `espace-inviter`, `mail-imap`, `sauvegarde-lancer` ;
+   - envois programmés (v2_17) : adresse de `mail-imap` dans `private.sync_urls` (clé « mail-imap »), secret serveur `mail_envoi_hook` (saisi par Anthony) ; la tâche planifiée « mail-envois » ne fait rien sans eux.
+5. Secrets du coffre (saisis par Anthony, jamais par Claude) : jeton GitHub de lancement de sauvegarde (`sauvegarde-lancer`) ; secret `mail_envoi_hook` (envois programmés) ;
    mots de passe des boîtes mail ajoutés depuis Réglages › Messagerie (enregistrés côté serveur).
 6. Fusion = publication GitHub Pages ; vérifier `APP_VERSION` en ligne et `main^{tree}` = arbre du commit relu.
 7. Scripts Google :

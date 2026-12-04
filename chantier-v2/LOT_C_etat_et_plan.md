@@ -1,5 +1,8 @@
 # Lot C — chantiers non développés dans cette session : état réel et plan (03/12/2026)
 
+> **Document périmé (04/12/2026)** : ces chantiers ont été développés depuis (versions 1.88.0 à 1.99.0). État à jour : `SUIVI.md` et `analyse/02_demandes_partielles.md`. Gardé pour l’historique.
+
+
 Ces demandes n'ont **pas** été développées dans la branche. Elles ne sont pas présentées comme faites. Pour chacune : ce qui existe
 déjà dans la Matrice (lecture du code), ce qui manque, ce qui bloque, l'ordre proposé. Statut dans `SUIVI.md` : « À faire »
 ou « En attente d'une décision métier ».

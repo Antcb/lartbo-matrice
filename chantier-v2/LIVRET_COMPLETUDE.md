@@ -1,5 +1,8 @@
 # Contrôle de complétude du livret et du guide (cahier §97) — 03/12/2026, version 1.95.1 (branche)
 
+> **Document périmé (04/12/2026)** : le guide et le livret de la version 1.95.1 ont été refusés et refaits (manuel complet, livret `LIVRET_REGLES_v2.md` vérifié dans le code). Gardé pour l’historique.
+
+
 Méthode : liste de tout ce que l'on voit dans MATRICE (14 onglets de `VIEWS`, js/constants.js ; 23 panneaux des Réglages,
 titres `panel-title` de js/ ; 5 pages envoyées par lien) comparée au texte du guide et du livret générés.
 Livret : 114 règles (sections de CONVENTIONS.md + 37 règles du chantier v2) et 38 incohérences ou écarts.
