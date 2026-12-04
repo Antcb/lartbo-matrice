@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.99.1 — 04/12/2026
+- Corrections de la relecture : feuilles de route publiées, liens, disponibilités, agendas, campagnes et notifications soumis aux droits des profils ; aucune dépense ajoutée à la note d’une autre personne ou à une note transmise ; déplacement de tournée au budget seulement s’il est payé par L’ArtBoristerie (jamais en double avec la note de frais) ; envoi programmé interrompu signalé ; droits Messagerie vérifiés par le serveur
+
+
 ## 1.99.0 — 04/12/2026
 - Messagerie IMAP : contenu complet des messages relu sur le serveur, dossiers personnalisés (création, renommage, suppression d’un dossier vide), actions groupées, recherche dans tout l’historique du serveur, envoi programmé annulable ; pièces jointes refusées clairement pour un compte IMAP (R33, R36, R37, R39)
 

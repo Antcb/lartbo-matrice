@@ -84,7 +84,7 @@ async function envoyerDepuis(compte: any, b: any): Promise<string> {
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ ok: false, error: 'méthode refusée' }, 405);
-  let imap: Imap | null = null;
+  let imap: Imap | null = null, compteId = '';   // compte de l'appel : erreur de connexion notée sur ce compte
   try {
     const moi = createClient(URL_, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false }, global: { headers: { Authorization: req.headers.get('Authorization') || '' } } });
     const b = await req.json().catch(() => ({}));
@@ -110,6 +110,10 @@ Deno.serve(async (req) => {
     // le compte n'est lisible (règles de la base) que par son titulaire ou une personne avec qui il est partagé
     const { data: compte } = await moi.from('mail_comptes').select('*').eq('id', String(b.compte_id || '')).maybeSingle();
     if (!compte || compte.fournisseur !== 'imap') return json({ ok: false, error: 'Compte introuvable ou non autorisé' }, 403);
+    compteId = compte.id;
+    // (relecture du 04/12) droits du profil : Messagerie › consulter ; écrire / envoyer / ranger : Messagerie › modifier (mot de passe : titulaire seul, plus bas)
+    const besoin = ['tester', 'dossiers', 'synchroniser', 'rechercher', 'conversation'].includes(b.action) ? 'consultation' : 'modification';
+    if (b.action !== 'secret') { const { data: ok } = await moi.rpc('droit', { p_module: 'mails', p_action: besoin }); if (ok !== true) return json({ ok: false, error: 'Droit « Messagerie » insuffisant' }, 403); }
     const cle = 'mail_compte:' + compte.id;
     if (b.action === 'secret') {
       const { data: titulaire } = await moi.rpc('is_team'); const { data: u } = await moi.auth.getUser();
@@ -205,7 +209,7 @@ Deno.serve(async (req) => {
     return json({ ok: false, error: 'action inconnue' }, 400);
   } catch (err) {
     const m = String((err as Error)?.message || 'erreur').slice(0, 200);
-    if (/^(IMAP|SMTP)/.test(m)) { try { await admin.from('mail_comptes').update({ derniere_erreur: m }).eq('id', String((await req.clone().json().catch(() => ({})))?.compte_id || '')); } catch { /* journal seul */ } }
+    if (/^(IMAP|SMTP)/.test(m)) { try { await admin.from('mail_comptes').update({ derniere_erreur: m }).eq('id', compteId); } catch { /* journal seul */ } }
     console.error('mail-imap', m);
     return json({ ok: false, error: /^(IMAP|SMTP)/.test(m) ? m : 'Connexion au serveur de messagerie impossible' }, 502);
   } finally { imap?.fermer(); }

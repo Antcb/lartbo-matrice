@@ -228,7 +228,7 @@ test('Documents d’un hébergement (ajout puis retrait de la liste), étapes d�
   expectClean(ctx);
 });
 
-test('R14 : coût d’un déplacement reporté au budget de la date desservie (recalculé, jamais additionné) ; relié à un trajet → non reporté', async ({ page }) => {
+test('R14 : coût d’un déplacement payé par L’ArtBo reporté au budget de la date desservie (recalculé, jamais additionné) ; remboursé par note de frais ou relié à un trajet → non reporté', async ({ page }) => {
   const ctx = await openApp(page);
   await seed(page);
   await page.evaluate(async y => { const { S, touch } = await import('./js/state.js');
@@ -245,6 +245,13 @@ test('R14 : coût d’un déplacement reporté au budget de la date desservie (r
   // coût modifié : la même ligne est recalculée
   await page.locator('[data-transport] [data-act="tmTransport"]').click();
   await m.locator('[name=cout]').fill('150'); await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
+  await expect.poll(async () => (await lignes()).map(l => l.amount)).toEqual([150]);
+  // (relecture du 04/12) payé par un membre et remboursé par note de frais : la note de frais porte le coût, la ligne revient à zéro
+  await page.locator('[data-transport] [data-act="tmTransport"]').click();
+  await m.locator('[name=payeur]').selectOption('note_de_frais'); await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
+  await expect.poll(async () => (await lignes()).map(l => l.amount)).toEqual([0]);
+  await page.locator('[data-transport] [data-act="tmTransport"]').click();
+  await m.locator('[name=payeur]').selectOption('artbo'); await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
   await expect.poll(async () => (await lignes()).map(l => l.amount)).toEqual([150]);
   // relié au trajet estimé : le trajet porte le coût, la ligne revient à zéro (jamais supprimée)
   await page.locator('[data-transport] [data-act="tmTransport"]').click();
