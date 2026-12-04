@@ -1,7 +1,7 @@
-# MATRICE — aperçu du prototype UX/UI (16)
+# MATRICE — aperçu du prototype UX/UI (16.1)
 
 Aperçu statique, lisible sans JavaScript : captures Mac (1440 × 900) et iPhone (393 × 852) de chaque écran, puis le texte affiché.
-Données fictives. Branche `ux/refonte-uxui`, commit `babf2b7`, généré le 03/12/2026 20:20:30.
+Données fictives. Branche `ux/refonte-uxui`, commit `6ef81f6`, généré le 04/12/2026 18:14:58.
 Prototype interactif : https://claude.ai/artifact/4bEGUsBscbkLQj9jM5CMpE · Code : https://github.com/Antcb/lartbo-matrice/tree/ux/refonte-uxui/prototype-ux
 
 ## Écrans
@@ -51,7 +51,6 @@ relances ouvertes
 Cachets confirmés
 10 200€
 HT
-01
 À traiter
 Tâches
 To Do
@@ -61,9 +60,6 @@ En retard
 Aujourd’hui
 4
 À venir
-6
-Terminées · 30 j
-ces 30 derniers jours
 Relancer le contrat signé — Théâtre du Rempart
 Nadia Ferrant Trio · Production
 En retard · 3 j
@@ -76,6 +72,11 @@ Aujourd’hui
 Valider la feuille de route — Le Hangar Bleu
 Lune Ardente · Production
 Aujourd’hui
+
+6
+Terminées · 30 j
+ces 30 derniers jours
+
 Relances prioritaires
 3
 Suivi
@@ -88,7 +89,6 @@ Jeu. 03/12
 Opéra de Limoges
 Orchestre de Minuit · Limoges · Intérêt
 Lun. 07/12
-02
 Ce qui arrive
 Prochaines dates
 8
@@ -160,7 +160,6 @@ Frères Cobalt
 6 févr. · Lille
 Break : 240
 Manque 118
-03
 À reprendre
 Messagerie
 Mails
