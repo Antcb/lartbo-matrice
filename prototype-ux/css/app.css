@@ -3436,7 +3436,6 @@ input.input[type=date]::-webkit-datetime-edit{padding:0}
 #main .page-tableau-de-bord .bento .col{gap:0;background:none;border-radius:0;box-shadow:none;overflow:visible}
 #main .page-tableau-de-bord .dsec{display:flex;align-items:baseline;gap:12px;padding:0 0 12px;border-bottom:2px solid var(--c-ink)}
 #main .page-tableau-de-bord .dsec h2{margin:0;font-family:var(--font-display);font-size:calc(1.6rem * var(--ts));font-weight:600;letter-spacing:-.025em;line-height:1.1;color:var(--c-ink)}
-#main .page-tableau-de-bord .dsec-n{font-family:var(--font-mono);font-size:calc(.8125rem * var(--ts));font-weight:500;color:var(--c-ink-2)}
 #main .page-tableau-de-bord .bento .col>.card{padding:14px 0 16px;margin:0;border-radius:0;box-shadow:none;background:none;overflow:visible}
 #main .page-tableau-de-bord .bento .col>.card+.card{border-top:1px solid var(--hair-strong);margin-top:0;padding-top:16px}
 /* en-têtes de bloc : titre en Space Grotesk, plus de pictogramme, compteur discret */
@@ -3497,3 +3496,10 @@ input.input[type=date]::-webkit-datetime-edit{padding:0}
   #main .page-tableau-de-bord .mx-tiles{padding-bottom:4px}
   #main .page-tableau-de-bord .hk-l{font-size:var(--fs-small)}
 }
+
+/* V16.1 — « Terminées · 30 j » en retrait sous la liste des tâches ; libellé et chiffre insécables, même taille de texte */
+#main .page-tableau-de-bord .rem-foot{margin:8px 0 0;padding:8px 0 0;border-top:1px solid var(--hair)}
+#main .page-tableau-de-bord .rem-foot>.rem{display:inline-flex;flex-direction:row;align-items:baseline;gap:6px;padding:0;border:0;background:none;box-shadow:none;white-space:nowrap;min-height:0}
+#main .page-tableau-de-bord .rem-foot>.rem::before,#main .page-tableau-de-bord .rem-foot>.rem::after{content:none}
+#main .page-tableau-de-bord .rem-foot .rem-n{font-family:var(--font-mono);font-size:var(--fs-list);font-weight:500;color:var(--c-ink-2)}
+#main .page-tableau-de-bord .rem-foot .rem-l{font-family:var(--font-ui);font-size:var(--fs-list);color:var(--c-ink-2)}

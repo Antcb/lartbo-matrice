@@ -224,7 +224,7 @@
   const SECTIONS = ['À traiter', 'Ce qui arrive', 'À reprendre'];
   const colOf = b => P.blockCol[b] ?? COL[b];
   const col = (blocks, c) => { const list = blocks.filter(b => colOf(b) === c); if (!list.length) return '';
-    return `<div class="col col-${c}" role="region" aria-labelledby="hs-${c}"><header class="dsec"><span class="dsec-n" aria-hidden="true">0${c + 1}</span><h2 id="hs-${c}">${esc(SECTIONS[c])}</h2></header>${list.map(b => `<section class="card blk blk-${b}" aria-labelledby="h-${b}">${BLOCK[b]()}</section>`).join('')}</div>`; };
+    return `<div class="col col-${c}" role="region" aria-labelledby="hs-${c}"><header class="dsec"><h2 id="hs-${c}">${esc(SECTIONS[c])}</h2></header>${list.map(b => `<section class="card blk blk-${b}" aria-labelledby="h-${b}">${BLOCK[b]()}</section>`).join('')}</div>`; };
   // Marqueur de section : pictogramme linéaire sur un petit support teinté par la palette
   const MARK = { dates: 'calendar-days', billetterie: 'ticket', taches: 'circle-check', relances: 'refresh-cw', pipeline: 'chart-column', finances: 'chart-spline', messages: 'mail' };
   const cardHead = (id, title, count, tools = '') => `<div class="card-head">${MARK[id] ? `<span class="sec-mk" aria-hidden="true">${icon(MARK[id])}</span>` : ''}<h3 id="h-${id}">${esc(title)}</h3>${count != null ? `<span class="count">${count}</span>` : ''}<span class="grow"></span>${tools}</div>`;
@@ -302,13 +302,16 @@
     const tiles = [['late', 'En retard', 'triangle-alert'], ['today', 'Aujourd’hui', 'sun'], ['next', 'À venir', 'calendar-clock'], ['done', 'Terminées', 'check']];
     const prio = open.sort((a, b) => a.due.localeCompare(b.due)).slice(0, 4);
     return cardHead('taches', 'Tâches', null, goBtn('todo', 'To Do'))
-      + `<div class="rem-grid">${tiles.map(([k, l, ic]) => `<div class="rem rem-${k}"><span class="rem-ico" aria-hidden="true">${icon(ic)}</span><span class="rem-n">${c[k]}</span>
+      // V16.1 : tâches ouvertes d'abord ; « Terminées · 30 j » passe en retrait, sous la liste
+      + `<div class="rem-grid">${tiles.filter(([k]) => k !== 'done').map(([k, l, ic]) => `<div class="rem rem-${k}"><span class="rem-ico" aria-hidden="true">${icon(ic)}</span><span class="rem-n">${c[k]}</span>
           <span class="rem-l">${esc(l)}${k === 'done' ? '<span class="rem-p"> · 30 j</span><span class="sr"> ces 30 derniers jours</span>' : ''}</span></div>`).join('')}</div>`
       + (prio.length ? `<ul class="tasks" aria-label="À traiter en priorité">${prio.map(x => { const d = daysFrom(x.due);
           const st = d < 0 ? ['late', `En retard · ${-d} j`] : d === 0 ? ['today', 'Aujourd’hui'] : ['next', dDay(x.due)];
           return `<li class="tk-row"><label class="tick-w"><input type="checkbox" class="tick" data-tick="${x.i}" aria-label="Marquer comme faite : ${esc(x.t)}"></label>
             <span class="tk-b"><span class="tk-t">${esc(x.t)}</span><span class="tk-m">${esc(x.proj)} · ${esc(x.pole)}</span></span><span class="tk-st st-${st[0]}">${d < 0 ? icon('triangle-alert', 'sm') : ''}${esc(st[1])}</span></li>`; }).join('')}</ul>`
-        : '<p class="empty">Aucune tâche ouverte.</p>');
+        : '<p class="empty">Aucune tâche ouverte.</p>')
+      + `<p class="rem-foot"><span class="rem rem-done"><span class="rem-ico" aria-hidden="true">${icon('check')}</span><span class="rem-n">${c.done}</span>
+          <span class="rem-l">Terminées<span class="rem-p"> · 30 j</span><span class="sr"> ces 30 derniers jours</span></span></span></p>`;
   }
 
   // 3.4 Finances — chiffre d'affaires HT de la période, courbe réalisé / prévisionnel, encaissements TTC

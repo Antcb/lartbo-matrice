@@ -22,6 +22,11 @@ https://antcb.github.io/matrice-prototype/ — dépôt public `Antcb/matrice-pro
 - Préférences gardées dans le stockage local du navigateur, sous une clé propre (`matrice-proto.prefs.v1`), conformément à l'arbitrage A12.
 - GitHub Pages ne publie que `main` : ce dossier n'est pas en ligne depuis le dépôt. La démonstration est hébergée à part (lien transmis dans le compte rendu).
 
+## V16.1 (04/12/2026) — Accueil : finition
+- Titres de section sans numéro : « À traiter », « Ce qui arrive », « À reprendre ».
+- « Terminées · 30 j » passe en retrait sous la liste des tâches (même taille de texte, chiffre et libellé insécables) : les tâches ouvertes et les relances se lisent en premier.
+- Correctif `rln-*` des Structures conservé. Captures et comparaisons mises à jour dans `captures/v16-accueil/` (plus deux captures WebKit, 901 et 390 px).
+
 ## V16 (03/12/2026) — Accueil : à traiter, ce qui arrive, à reprendre
 - Trois sections nommées et numérotées (Space Grotesk) : **01 À traiter** (Tâches, Relances prioritaires), **02 Ce qui arrive** (Prochaines dates, Billetterie), **03 À reprendre** (Messagerie, Suivis actifs, Finances). Ce sont les trois colonnes existantes, renommées : la personnalisation (ordre, colonne, blocs masqués, réinitialisation) est inchangée ; un ordre personnalisé est conservé, l’ancien ordre par défaut passe au nouveau.
 - Blocs sans cadre, séparés par des filets ; titres de bloc en Space Grotesk, pictogrammes de bloc masqués.
