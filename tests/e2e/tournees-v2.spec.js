@@ -189,3 +189,41 @@ test('Matériel affecté et liste de chargement, carnet ATA préparatoire (manqu
   await expect(page.locator('[data-feuille]')).toContainText('Salle Exemple');
   expectClean(ctx);
 });
+
+// R51–R57 (04/12/2026) : documents (stockage privé de l'équipe), étapes d'un transport, contacts d'un événement
+test('Documents d’un hébergement (ajout puis retrait de la liste), étapes d’un transport, contacts d’un événement', async ({ page }) => {
+  const ctx = await openApp(page);
+  await seed(page);
+  await page.evaluate(async y => { const { S, touch } = await import('./js/state.js');
+    const put = (t, r) => { window.__DB[t].push(structuredClone(r)); S.db[t].push(structuredClone(r)); };
+    put('tournees', { id: 'to-1', project_id: 'art-a', nom: 'Tournée fictive', show_ids: ['tm-s1', 'tm-s2'], debut: `${y}-03-13`, fin: `${y}-03-14`, isolee: false, jours: {}, sequences: [], materiel: [] });
+    put('tournee_membres', { id: 'mb-1', tournee_id: 'to-1', nom: 'Alex Fictif', postes: ['musicien'], periodes: [], absences: [], droits: {} });
+    put('tournee_evenements', { id: 'ev-1', tournee_id: 'to-1', date: `${y}-03-13`, type: 'concert', debut: 1260, fin: 1350, tz: 'Europe/Paris', participants: [], visibilite: {} });
+    ['tournees', 'tournee_membres', 'tournee_evenements'].forEach(touch);
+    S.tourneePage = 'to-1'; (await import('./js/app.js')).go('tournees'); }, Y);
+  const m = page.locator('#modal');
+  await tab(page, 'Hébergements');
+  await page.getByRole('button', { name: 'Ajouter un hébergement' }).click();
+  await m.locator('[name=nom]').fill('Hôtel Fictif');
+  await m.locator('input[name=docs_ajout]').setInputFiles({ name: 'Réservation hôtel.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 fictif') });
+  await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
+  await expect.poll(async () => (await db(page, 'tournee_hebergements'))[0]?.documents?.map(d => [d.name, d.path.startsWith('tournees/to-1/hebergements/')])).toEqual([['Réservation hôtel.pdf', true]]);
+  await page.locator('[data-act="tmHeb"][data-id]').first().click();
+  await expect(m.locator('[data-act="tmDocOuvrir"]')).toHaveText('Réservation hôtel.pdf');
+  await m.locator('input[name=docs_retrait]').first().check({ force: true });
+  await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
+  await expect.poll(async () => (await db(page, 'tournee_hebergements'))[0]?.documents).toEqual([]);
+  expect(await page.evaluate(() => window.__calls.filter(c => c.storageRemove).length), 'retrait de la liste : aucun fichier effacé').toBe(0);
+  await tab(page, 'Transports');
+  await page.getByRole('button', { name: /Nouveau déplacement|Ajouter un déplacement/ }).first().click();
+  await m.locator('[name=libelle]').fill('Camion'); await m.locator('[name=depart]').fill('09:00');
+  await m.locator('[name=etapes]').fill('Aire Fictive ; 11:00\nRelais Test');
+  await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
+  await expect.poll(async () => (await db(page, 'tournee_transports'))[0]?.etapes).toEqual([{ lieu: 'Aire Fictive', heure: '11:00' }, { lieu: 'Relais Test', heure: null }]);
+  await tab(page, 'Planning');
+  await page.locator('[data-act="tmEvt"][data-id="ev-1"]').click();
+  await m.locator('[name=contacts]').fill('Régie Fictive ; régie ; 0600000000');
+  await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
+  await expect.poll(async () => (await db(page, 'tournee_evenements')).find(e => e.id === 'ev-1')?.contacts).toEqual([{ nom: 'Régie Fictive', fonction: 'régie', telephone: '0600000000' }]);
+  expectClean(ctx);
+});

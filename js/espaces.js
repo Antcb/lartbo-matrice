@@ -53,8 +53,9 @@ export function viewEspaces(){
         <td class="small">${f.show_id ? esc(showLabel(byId('shows', f.show_id))) : esc(projName(f.project_id) || '—')}</td><td class="num">${eur2(f.montant_ttc)}</td>
         <td>${esc(labelDe(STATUTS_FACTURE, f.statut))}${f.reglee_le ? ' le ' + fmtDate(f.reglee_le) : ''}${f.motif ? ` <span class="small">« ${esc(f.motif)} »</span>` : ''}</td>
         <td class="nowrap">${transitionFacture(f.statut, 'validee') ? `<button class="btn sm primary" data-act="espFacture" data-id="${f.id}" data-statut="validee">Valider</button><button class="btn sm ghost" data-act="espFacture" data-id="${f.id}" data-statut="refusee">Refuser</button>` : ''}
-          ${transitionFacture(f.statut, 'reglee') ? `<button class="btn sm" data-act="espFacture" data-id="${f.id}" data-statut="reglee">Noter le règlement</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aucune facture déposée.</p>'}
-      <p class="help">La facture validée se reporte au budget de la date par le circuit habituel (Production › Budget) : rien n’est créé automatiquement.</p></section>`
+          ${transitionFacture(f.statut, 'reglee') ? `<button class="btn sm" data-act="espFacture" data-id="${f.id}" data-statut="reglee">Noter le règlement</button>` : ''}
+          <button class="btn sm ghost" data-act="espRattacher" data-id="${f.id}">Rattacher</button>${f.tournee_id || f.budget_line_id ? `<div class="small muted">${[f.tournee_id ? 'tournée : ' + esc(byId('tournees', f.tournee_id)?.nom || '?') : '', f.budget_line_id ? 'ligne : ' + esc(byId('budget_lines', f.budget_line_id)?.label || '?') : ''].filter(Boolean).join(' · ')}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aucune facture déposée.</p>'}
+      <p class="help">« Rattacher » : tournée et ligne de budget de la facture (R68). Le montant HT d’une facture validée peut être reporté en réel sur la ligne, à ta demande seulement : rien n’est reporté automatiquement, et un montant réel déjà saisi n’est remplacé qu’après confirmation.</p></section>`
     + `<section class="group"><div class="group-head"><h2>Demandes de disponibilité</h2><span class="count">${demandes.filter(d => !d.cloturee).length}</span></div>${demandes.map(d => { const rs = tbl('dispo_reponses').filter(r => r.demande_id === d.id);
       return `<section class="panel pad mb-sm" data-dispo-demande="${d.id}"><p class="m0"><b>${esc(d.message || 'Demande')}</b> · ${esc(projName(d.project_id) || '')} · ${[...(d.dates || []), ...(d.show_ids || []).map(id => byId('shows', id)?.date).filter(Boolean)].map(fmtDate).join(', ')}${d.cloturee ? ' · <span class="badge">close</span>' : ''}</p>
         <p class="small m0">${(d.destinataires || []).map(e => { const r = rs.find(x => x.email === e); return `${esc(nomCompte(e))} : <b>${r ? esc(labelDe(REPONSES, r.reponse)) : 'pas de réponse'}</b>${r?.note ? ' (' + esc(r.note) + ')' : ''}`; }).join(' · ')}</p>
@@ -105,6 +106,23 @@ export const ESP_ACTIONS = {
       onSave: async v => !!(await insert('espace_modifs', {email: c.email, employee_id: c.employee_id || null, champ: v.champ, sens: 'administration', statut: 'a_corriger', motif: v.motif || null, created_by: S.user?.email || null}))});
   },
   espFichier: b => { const f = byId('prestataire_factures', b.dataset.id); if (f?.fichier_path) openStored(f.fichier_path); },
+  /** R68 (04/12/2026) : rattacher une facture de prestataire à une tournée et à une ligne de budget ; report du HT en réel sur demande */
+  espRattacher: async b => { const f = byId('prestataire_factures', b.dataset.id); if (!f) return;
+    const tournees = tbl('tournees').filter(t => !f.project_id || t.project_id === f.project_id);
+    const shows = (S.db.shows || []).filter(s => !f.project_id || s.project_id === f.project_id), ids = new Set(shows.map(s => s.id));
+    const lignes = (S.db.budget_lines || []).filter(l => !l.auto && (ids.has(l.show_id) || (!l.show_id && f.project_id && l.project_id === f.project_id))).map(l => [l.id, `${l.show_id ? showLabel(byId('shows', l.show_id)) : 'Hors date'} · ${l.label || l.category || 'ligne'}`]);
+    await openModal({title: `Rattacher la facture ${f.numero || ''}`.trim(), wide: true, values: {tournee_id: f.tournee_id || '', budget_line_id: f.budget_line_id || '', reporter: false},
+      fields: [{k: 'tournee_id', label: 'Tournée', type: 'select', options: tournees.map(t => [t.id, t.nom])}, {k: 'budget_line_id', label: 'Ligne de budget', type: 'select', full: true, options: lignes},
+        ...(f.statut === 'validee' || f.statut === 'reglee' ? [{k: 'reporter', label: `Reporter le montant HT (${f.montant_ht == null ? 'non indiqué' : eur2(f.montant_ht)}) en réel sur la ligne`, type: 'checkbox'}] : [])],
+      onSave: async v => { const l = v.budget_line_id ? byId('budget_lines', v.budget_line_id) : null;
+        if (!(await save('prestataire_factures', f.id, {tournee_id: v.tournee_id || null, budget_line_id: v.budget_line_id || null, ...(l?.show_id ? {show_id: l.show_id} : {})}, {rerender: false}))) return false;
+        if (v.reporter && l){
+          if (f.montant_ht == null) return toast('Montant HT de la facture non indiqué : rien n’est reporté', true), false;
+          if (l.amount != null && Number(l.amount) !== Number(f.montant_ht) && !(await confirmAsk('Remplacer le réel ?', `La ligne a déjà un réel de ${eur2(l.amount)}. Le remplacer par ${eur2(f.montant_ht)} ?`, 'Remplacer'))) return false;
+          if (!(await save('budget_lines', l.id, {amount: Number(f.montant_ht)}, {rerender: false}))) return false;
+        }
+        render(); return true; }});
+  },
   espFacture: async b => { const f = byId('prestataire_factures', b.dataset.id); if (!f) return; const st = b.dataset.statut;
     if (st === 'refusee'){ const motif = await askText({title: 'Refuser la facture', label: 'Motif (communiqué au prestataire)'}); if (!motif) return; return save('prestataire_factures', f.id, {statut: st, motif}); }
     if (st === 'reglee') return openModal({title: 'Règlement de la facture', values: {reglee_le: ''}, fields: [{k: 'reglee_le', label: 'Réglée le', type: 'date'}, {k: 'reference_reglement', label: 'Référence du virement'}],

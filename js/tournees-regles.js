@@ -325,7 +325,8 @@ export function feuilleDeRoute(ctx, m = null, rubriquesChoisies = null){
     const evts = (ctx.evts || []).filter(e => e.date === j.date).filter(e => !m || visible(e, m, {concerne: participants(e, membres).some(p => p.id === m.id)}))
       .sort((a, b) => (h.get(a.id)?.debut ?? 1e9) - (h.get(b.id)?.debut ?? 1e9))
       .map(e => ({nom: e.nom || typeLabel(e.type), type: e.type, debut: hm(h.get(e.id)?.debut), fin: h.get(e.id)?.fin == null ? null : hm(h.get(e.id).fin), tz: e.tz && e.tz !== 'Europe/Paris' ? e.tz : null,
-        lieu: e.lieu || null, consignes: e.consignes || null, responsable: nom(e.responsable), participants: (e.participants || []).length ? e.participants.map(nom).filter(Boolean) : null}));
+        lieu: e.lieu || null, consignes: e.consignes || null, responsable: nom(e.responsable), participants: (e.participants || []).length ? e.participants.map(nom).filter(Boolean) : null,
+        contacts: ok('contacts_locaux') && (e.contacts || []).length ? e.contacts : null, documents: ok('documents') && (e.documents || []).length ? e.documents.map(d => d.name) : null}));
     const out = {date: j.date, titre: j.titre || null};
     if (ok('concert') && j.show) out.concert = j.show;
     if (ok('lieu') && j.lieu) out.lieu = j.lieu;
@@ -334,6 +335,7 @@ export function feuilleDeRoute(ctx, m = null, rubriquesChoisies = null){
     if (ok('transports')) out.transports = (ctx.transports || []).filter(t => t.date === j.date && (!m || visible(t, m, {defaut: droits.general ? 'tous' : 'concernes', concerne: (t.passagers || []).includes(m.id) || t.chauffeur === m.id})))
       .map(t => ({type: t.type, libelle: t.libelle || null, depart: t.lieu_depart || null, arrivee: t.lieu_arrivee || null, heure_depart: hm(num(t.depart)), heure_arrivee: num(t.arrivee) == null ? null : hm(num(t.arrivee)),
         reference: t.reference || null, vehicule: t.vehicule || null, chauffeur: nom(t.chauffeur), passagers: (t.passagers || []).map(nom).filter(Boolean),
+        etapes: (t.etapes || []).length ? t.etapes.map(x => ({lieu: x.lieu, heure: x.heure || null})) : null,
         ...(ok('finances') ? {cout: num(t.cout), payeur: t.payeur || null} : {})}));
     if (ok('acces') && j.acces) out.acces = j.acces;
     if (ok('technique') && j.technique) out.technique = j.technique;
@@ -342,10 +344,10 @@ export function feuilleDeRoute(ctx, m = null, rubriquesChoisies = null){
     if (ok('hebergement')) out.hebergement = (ctx.hebergements || []).filter(x => nuits(x).includes(j.date) || x.arrivee === j.date)
       .filter(x => !m || visible(x, m, {defaut: droits.general ? 'tous' : 'concernes', concerne: (x.chambres || []).some(c => (c.occupants || []).includes(m.id))}))
       .map(x => ({nom: x.nom, adresse: x.adresse || null, telephone: x.telephone || null, arrivee: x.heure_arrivee || null, depart: x.heure_depart || null, petit_dejeuner: x.petit_dejeuner || null,
-        parking: x.parking || null, infos: x.infos || null, reservation: x.reservation || null,
+        parking: x.parking || null, infos: x.infos || null, reservation: x.reservation || null, documents: ok('documents') && (x.documents || []).length ? x.documents.map(d => d.name) : null,
         chambres: (x.chambres || []).filter(c => !m || (c.occupants || []).includes(m.id) || droits.general).map(c => ({type: c.type, numero: c.numero || null, occupants: (c.occupants || []).map(nom).filter(Boolean)})),
         ...(ok('finances') ? {prise_en_charge: x.prise_en_charge || null, cout_prevu: num(x.cout_prevu), cout_reel: num(x.cout_reel)} : {})}));
-    if (ok('documents') && j.documents?.length) out.documents = j.documents.filter(d => !m || visible(d, m));
+    if (ok('documents') && j.documents?.length) out.documents = j.documents.filter(d => !m || visible(d, m)).map(d => typeof d === 'string' ? d : d.name || d.nom || '');
     if (ok('consignes') && j.consignes) out.consignes = j.consignes;
     if (ok('suivant')){ const n = arr[i + 1]; if (n) out.suivant = {date: n.date, lieu: n.lieu?.nom || n.titre || null, ville: n.lieu?.ville || null, km: j.vers_suivant?.km ?? null, duree: j.vers_suivant?.duree ?? null}; }
     if (ok('finances') && j.finances) out.finances = j.finances;

@@ -93,3 +93,28 @@ test('Page personnelle sans session : connexion par adresse puis code (aucun mot
   await expect(page.locator('#e-code')).toBeVisible();
   expectClean(ctx);
 });
+
+test('R68 : facture de prestataire rattachée à une tournée et à une ligne de budget ; report du HT en réel seulement sur demande, réel existant remplacé après confirmation', async ({ page }) => {
+  const ctx = await openApp(page);
+  await page.evaluate(async () => { const { S, touch } = await import('./js/state.js');
+    const put = (t, r) => { window.__DB[t].push(structuredClone(r)); S.db[t].push(structuredClone(r)); };
+    put('prestataire_factures', { id: 'pf-2', email: 'alex@exemple.invalid', project_id: 'art-a', numero: 'F-FICTIVE-2', montant_ht: 250, montant_ttc: 300, statut: 'validee', created_at: new Date().toISOString() });
+    put('tournees', { id: 'to-r', project_id: 'art-a', nom: 'Tournée R68', show_ids: ['sh-1'], debut: null, fin: null, isolee: false, jours: {}, sequences: [], materiel: [] });
+    put('budget_lines', { id: 'bl-r', show_id: 'sh-1', label: 'Régie fictive', category: 'Technique', forecast: 200, amount: 180 });
+    ['prestataire_factures', 'tournees', 'budget_lines'].forEach(touch);
+    (await import('./js/app.js')).go('espaces'); });
+  const m = page.locator('#modal'), f = page.locator('[data-facture="pf-2"]');
+  // rattachement seul : aucun report
+  await f.getByRole('button', { name: 'Rattacher' }).click();
+  await m.locator('[name=tournee_id]').selectOption('to-r'); await m.locator('[name=budget_line_id]').selectOption('bl-r');
+  await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
+  await expect.poll(async () => (await db(page, 'prestataire_factures'))[0]).toMatchObject({ tournee_id: 'to-r', budget_line_id: 'bl-r', show_id: 'sh-1' });
+  expect((await db(page, 'budget_lines')).find(l => l.id === 'bl-r').amount).toBe(180);
+  await expect(f).toContainText('tournée : Tournée R68');
+  // report demandé : réel déjà saisi → confirmation
+  await f.getByRole('button', { name: 'Rattacher' }).click();
+  await m.locator('input[name=reporter]').check({ force: true }); await m.locator('button[type=submit]').click();
+  await page.locator('dialog.ask button', { hasText: 'Remplacer' }).click();
+  await expect.poll(async () => (await db(page, 'budget_lines')).find(l => l.id === 'bl-r').amount).toBe(250);
+  expectClean(ctx);
+});

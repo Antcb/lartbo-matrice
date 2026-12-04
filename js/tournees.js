@@ -6,7 +6,7 @@
  * seuls les compléments propres à la tournée sont enregistrés (tournees.jours).
  */
 import { S, touch } from './state.js';
-import { insert, remove, save, sb } from './data.js';
+import { insert, openStored, remove, save, sb } from './data.js';
 import { byId, linksOfStructure, linkRole, projName, publicLink, setting, showCoords, showLabel } from './selectors.js';
 import { isProductionShow, prodOf } from './production-budget.js';
 import { coutVehicule } from './trajets-regles.js';
@@ -298,7 +298,30 @@ async function upsertBudget(t, s, cle, label, montant, category){
   await insert('budget_lines', {project_id: s.project_id, show_id: s.id, category, label, amount: montant, vat_rate: null, payer: 'artbo', tournee_id: t.id, tournee_cle: cle});
 }
 
+/** Documents d'une fiche du Tour Management (R51–R53, R57 ; 04/12/2026) : rangés dans le stockage privé de l'équipe (« suivi »,
+ *  dossier tournees/…), jamais dans Drive ; une pièce retirée de la liste reste dans le stockage (aucune suppression de fichier). */
+const docsChamps = (docs = []) => [{k: '_docs', type: 'html', full: true, html: `<p class="m0"><b>Documents</b></p>${docs.length
+    ? `<ul class="tm-docs">${docs.map((d, i) => `<li><button type="button" class="btn sm ghost" data-act="tmDocOuvrir" data-path="${esc(d.path)}">${esc(d.name)}</button></li>`).join('')}</ul>`
+    : '<p class="help m0">Aucun document.</p>'}`},
+  {k: 'docs_ajout', label: 'Ajouter des documents (PDF, images…)', type: 'files'},
+  ...(docs.length ? [{k: 'docs_retrait', label: 'Retirer de la liste', type: 'checks', full: true, options: docs.map(d => [d.path, d.name])}] : [])];
+async function deposer(files, dossier){
+  const out = [];
+  for (const f of files || []){ const path = `${dossier}/${Date.now()}-${f.name.replace(/[^\w.\-]+/g, '_')}`;
+    const {error} = await sb.storage.from('suivi').upload(path, f, {contentType: f.type || 'application/octet-stream'});
+    if (error) toast(`« ${f.name} » non enregistré : ${error.message}`, true); else out.push({path, name: f.name}); }
+  return out;
+}
+/** liste mise à jour : retraits cochés, puis fichiers ajoutés */
+const docsApres = async (avant, v, dossier) => [...(avant || []).filter(d => !(v.docs_retrait || []).includes(d.path)), ...(await deposer(v.docs_ajout, dossier))];
+const docsChanges = (avant, apres) => JSON.stringify(avant || []) !== JSON.stringify(apres);
+/** « Lieu ; heure » par ligne (étapes d'un transport, R55) */
+const lignesEtapes = txt => String(txt || '').split('\n').map(l => l.split(';').map(x => x.trim())).filter(x => x[0]).map(([lieu, heure]) => ({lieu, heure: heure || null}));
+const lignesContacts = txt => String(txt || '').split('\n').map(l => l.split(';').map(x => x.trim())).filter(x => x[0]).map(([nom, fonction, telephone]) => ({nom, fonction: fonction || null, telephone: telephone || null}));
+const texteContacts = cs => (cs || []).map(x => `${x.nom} ; ${x.fonction || ''} ; ${x.telephone || ''}`).join('\n');
+
 export const TM_ACTIONS = {
+  tmDocOuvrir: b => openStored(b.dataset.path),
   tmPour: el => { S.tmPour = el.value || null; render(); },
   tmApercuSel: el => { S.tmApercu = el.value || null; render(); },
   tmRubriqueSel: () => { const c = [...document.querySelectorAll('input[data-change="tmRubriqueSel"]')]; S.tmRubriques = c.every(x => x.checked) ? null : c.filter(x => x.checked).map(x => x.value); render(); },
@@ -384,7 +407,7 @@ export const TM_ACTIONS = {
     await openModal({title: e ? 'Modifier l’événement' : 'Nouvel événement', wide: true,
       values: {date: e?.date || b.dataset.date || '', type: e?.type || 'autre', nom: e?.nom || '', debut: e?.debut == null ? '' : hm(e.debut).replace(/ \(.*\)/, ''), fin: e?.fin == null ? '' : hm(e.fin).replace(/ \(.*\)/, ''),
         tz: e?.tz || tz(), ref: e?.rel?.ref || '', bord: e?.rel?.bord || 'debut', ecart: e?.rel?.ecart ?? '', lieu: e?.lieu || '', participants: e?.participants || [], responsable: e?.responsable || '',
-        consignes: e?.consignes || '', vis: e?.visibilite?.mode || 'tous', vis_postes: e?.visibilite?.postes || [], vis_personnes: e?.visibilite?.personnes || [], parallele: !!e?.parallele},
+        consignes: e?.consignes || '', vis: e?.visibilite?.mode || 'tous', vis_postes: e?.visibilite?.postes || [], vis_personnes: e?.visibilite?.personnes || [], parallele: !!e?.parallele, contacts: texteContacts(e?.contacts)},
       fields: [{k: 'date', label: 'Jour', type: 'select', blank: false, options: joursOpts(t)}, {k: 'type', label: 'Type', type: 'select', blank: false, options: TYPES_EVT}, {k: 'nom', label: 'Nom (vide = type)'},
         {k: 'debut', label: 'Début (HH:MM ; après minuit : 01:30 se place au lendemain)', placeholder: '21:00'}, {k: 'fin', label: 'Fin', placeholder: '22:30'},
         {k: 'tz', label: 'Fuseau horaire', type: 'select', blank: false, options: ['Europe/Paris', 'Europe/London', 'Europe/Lisbon', 'America/Montreal', 'America/New_York', 'Atlantic/Reunion', 'America/Martinique', 'Pacific/Noumea', 'Asia/Tokyo']},
@@ -394,7 +417,8 @@ export const TM_ACTIONS = {
         {k: 'responsable', label: 'Responsable', type: 'select', options: optsMembres(t)}, {k: 'consignes', label: 'Consignes', type: 'textarea', full: true, rows: 2},
         {k: 'vis', label: 'Visible par', type: 'select', blank: false, options: [['tous', 'toute l’équipe'], ['concernes', 'les participants'], ['postes', 'certains postes'], ['personnes', 'certaines personnes']]},
         {k: 'vis_postes', label: 'Postes', type: 'checks', full: true, options: POSTES}, {k: 'vis_personnes', label: 'Personnes', type: 'checks', full: true, options: optsMembres(t)},
-        {k: 'parallele', label: 'Compatible avec les événements simultanés (pas d’alerte de conflit)', type: 'checkbox'}],
+        {k: 'parallele', label: 'Compatible avec les événements simultanés (pas d’alerte de conflit)', type: 'checkbox'},
+        {k: 'contacts', label: 'Contacts de l’événement (un par ligne : nom ; fonction ; téléphone)', type: 'textarea', rows: 2, full: true}, ...docsChamps(e?.documents)],
       onDelete: e ? async () => { const dep = autres.filter(x => x.rel?.ref === e.id); for (const x of dep) await save('tournee_evenements', x.id, {rel: null, debut: h.get(x.id)?.debut ?? null, fin: h.get(x.id)?.fin ?? null}, {rerender: false}); return remove('tournee_evenements', e.id); } : null,
       deleteAsk: 'Supprimer cet événement ? Les événements relatifs gardent leur horaire actuel.',
       onSave: async v => { const ref = de('tournee_evenements', t.id).find(x => x.id === v.ref), base = ref ? h.get(ref.id)?.debut : null;
@@ -402,10 +426,12 @@ export const TM_ACTIONS = {
         if (v.debut && debut == null || v.fin && fin == null) return toast('Heure au format HH:MM', true), false;
         if (v.debut && debut < 360 && (base ?? 0) >= 720) debut += 1440;   // 01:30 après un concert du soir : nuit suivante
         const row = {date: v.date, type: v.type, nom: v.nom || null, debut, fin, tz: v.tz, rel: v.ref ? {ref: v.ref, bord: v.bord, ecart: num(v.ecart) ?? 0} : null, lieu: v.lieu || null,
-          participants: v.participants || [], responsable: v.responsable || null, consignes: v.consignes || null, parallele: !!v.parallele,
+          participants: v.participants || [], responsable: v.responsable || null, consignes: v.consignes || null, parallele: !!v.parallele, contacts: lignesContacts(v.contacts),
           visibilite: {mode: v.vis, postes: v.vis === 'postes' ? v.vis_postes || [] : [], personnes: v.vis === 'personnes' ? v.vis_personnes || [] : []}};
         const essai = resoudre([...autres, {...row, id: e?.id || 'nouveau'}]); if (essai.get(e?.id || 'nouveau')?.erreur === 'horaires relatifs en boucle') return toast('Horaires relatifs en boucle', true), false;
-        return e ? save('tournee_evenements', e.id, row) : !!(await insert('tournee_evenements', {tournee_id: t.id, ...row})); }});
+        const r = e ? (await save('tournee_evenements', e.id, row, {rerender: false}) && byId('tournee_evenements', e.id)) : await insert('tournee_evenements', {tournee_id: t.id, ...row}); if (!r) return false;
+        const docs = await docsApres(r.documents, v, `tournees/${t.id}/evenements/${r.id}`); if (docsChanges(r.documents, docs)) await save('tournee_evenements', r.id, {documents: docs}, {rerender: false});
+        render(); return true; }});
   },
   tmDecaler: async b => { const t = byId('tournees', b.dataset.t); if (!t) return; const evts = de('tournee_evenements', t.id).filter(e => e.date === b.dataset.date);
     if (!evts.length) return toast('Aucun événement ce jour-là', true);
@@ -433,9 +459,9 @@ export const TM_ACTIONS = {
       fields: [{k: '_i', type: 'html', full: true, html: '<p class="help m0">Les informations du concert, du lieu et des contacts de la structure sont reprises automatiquement ; ce qui est saisi ici complète la feuille de route.</p>'},
         {k: 'titre', label: 'Titre du jour (voyage, repos…)'}, {k: 'lieu', label: 'Lieu (jour sans concert)'}, {k: 'acces', label: 'Stationnement et accès livraison', type: 'textarea', rows: 2, full: true},
         {k: 'technique', label: 'Informations techniques', type: 'textarea', rows: 2, full: true}, {k: 'consignes', label: 'Consignes particulières', type: 'textarea', rows: 2, full: true},
-        {k: 'contacts', label: 'Autres contacts locaux (un par ligne : nom ; fonction ; téléphone)', type: 'textarea', rows: 2, full: true}],
+        {k: 'contacts', label: 'Autres contacts locaux (un par ligne : nom ; fonction ; téléphone)', type: 'textarea', rows: 2, full: true}, ...docsChamps(c.documents)],
       onSave: async v => majJours(t, b.dataset.date, {titre: v.titre || null, lieu: v.lieu || null, acces: v.acces || null, technique: v.technique || null, consignes: v.consignes || null,
-        contacts_locaux: String(v.contacts || '').split('\n').map(l => l.split(';').map(x => x.trim())).filter(x => x[0]).map(([nom, fonction, telephone]) => ({nom, fonction: fonction || null, telephone: telephone || null}))})});
+        contacts_locaux: lignesContacts(v.contacts), documents: await docsApres(c.documents, v, `tournees/${t.id}/jours/${b.dataset.date}`)})});
   },
   tmHeb: async b => { const t = byId('tournees', b.dataset.t), h = b.dataset.id ? byId('tournee_hebergements', b.dataset.id) : null; if (!t) return;
     await openModal({title: h ? 'Modifier l’hébergement' : 'Nouvel hébergement', wide: true, values: {...(h || {}), adresse: h?.adresse || ''},
@@ -443,7 +469,7 @@ export const TM_ACTIONS = {
         {k: 'arrivee', label: 'Arrivée le', type: 'date'}, {k: 'depart', label: 'Départ le', type: 'date'}, {k: 'heure_arrivee', label: 'Heure d’arrivée'}, {k: 'heure_depart', label: 'Heure de départ'},
         {k: 'reservation', label: 'Réservation (référence)'}, {k: 'petit_dejeuner', label: 'Petit-déjeuner'}, {k: 'parking', label: 'Parking'}, {k: 'infos', label: 'Informations pratiques', type: 'textarea', rows: 2, full: true},
         {k: 'prise_en_charge', label: 'Prise en charge', type: 'select', options: [['organisateur', 'Organisateur'], ['production', 'Production'], ['autre', 'Autre']]},
-        {k: 'cout_prevu', label: 'Coût prévu', type: 'number'}, {k: 'cout_reel', label: 'Coût réel', type: 'number'}],
+        {k: 'cout_prevu', label: 'Coût prévu', type: 'number'}, {k: 'cout_reel', label: 'Coût réel', type: 'number'}, ...docsChamps(h?.documents)],
       onDelete: h ? async () => remove('tournee_hebergements', h.id) : null, deleteAsk: 'Supprimer cet hébergement et sa répartition des chambres ?',
       onSave: async v => { if (!v.nom) return toast('Indique le nom', true), false;
         const g = v.adresse && v.adresse !== h?.adresse ? await geocode(v.adresse).catch(() => null) : null;
@@ -452,6 +478,7 @@ export const TM_ACTIONS = {
           petit_dejeuner: v.petit_dejeuner || null, parking: v.parking || null, infos: v.infos || null, prise_en_charge: v.prise_en_charge || null, cout_prevu: num(v.cout_prevu), cout_reel: num(v.cout_reel)};
         const r = h ? (await save('tournee_hebergements', h.id, row, {rerender: false}) && byId('tournee_hebergements', h.id)) : await insert('tournee_hebergements', {tournee_id: t.id, chambres: [], ...row});
         if (!r) return false;
+        const docs = await docsApres(r.documents, v, `tournees/${t.id}/hebergements/${r.id}`); if (docsChanges(r.documents, docs)) await save('tournee_hebergements', r.id, {documents: docs}, {rerender: false});
         if (row.prise_en_charge === 'production'){ const s = showDuJour(t, row.arrivee) || showsDe(t).find(x => x.date >= (row.arrivee || '')); const m = num(row.cout_reel) ?? num(row.cout_prevu) ?? 0;
           if (s) await upsertBudget(t, s, 'hebergement:' + r.id, `Hébergement : ${row.nom}`, m, 'Accueil'); else toast('Coût non reporté : aucune date de concert pour cet hébergement', true); }
         render(); return true; }});
@@ -482,11 +509,12 @@ export const TM_ACTIONS = {
   },
   tmTransport: async b => { const t = byId('tournees', b.dataset.t), x = b.dataset.id ? byId('tournee_transports', b.dataset.id) : null; if (!t) return;
     await openModal({title: x ? 'Modifier le déplacement' : 'Nouveau déplacement', wide: true,
-      values: {...(x || {}), depart: x?.depart == null ? '' : hm(x.depart).replace(/ \(.*\)/, ''), arrivee: x?.arrivee == null ? '' : hm(x.arrivee).replace(/ \(.*\)/, ''), passagers: x?.passagers || [], tz: x?.tz || tz(), type: x?.type || 'vehicule'},
+      values: {...(x || {}), etapes: (x?.etapes || []).map(e => `${e.lieu} ; ${e.heure || ''}`).join('\n'), depart: x?.depart == null ? '' : hm(x.depart).replace(/ \(.*\)/, ''), arrivee: x?.arrivee == null ? '' : hm(x.arrivee).replace(/ \(.*\)/, ''), passagers: x?.passagers || [], tz: x?.tz || tz(), type: x?.type || 'vehicule'},
       fields: [{k: 'type', label: 'Type', type: 'select', blank: false, options: TRANSPORTS}, {k: 'libelle', label: 'Libellé (vol, train, groupe…)'}, {k: 'date', label: 'Jour', type: 'select', blank: false, options: joursOpts(t)},
         {k: 'depart', label: 'Heure de départ', placeholder: '09:00'}, {k: 'date_arrivee', label: 'Arrivée le (si autre jour)', type: 'date'}, {k: 'arrivee', label: 'Heure d’arrivée', placeholder: '13:30'},
         {k: 'tz', label: 'Fuseau du départ', type: 'select', blank: false, options: ['Europe/Paris', 'Europe/London', 'Europe/Lisbon', 'America/Montreal', 'America/New_York', 'Atlantic/Reunion']},
-        {k: 'lieu_depart', label: 'Départ de'}, {k: 'lieu_arrivee', label: 'Arrivée à'}, {k: 'vehicule', label: 'Véhicule', type: 'select', options: vehicules().map(v => [v.nom, v.nom])},
+        {k: 'lieu_depart', label: 'Départ de'}, {k: 'lieu_arrivee', label: 'Arrivée à'},
+        {k: 'etapes', label: 'Étapes intermédiaires (une par ligne : lieu ; heure)', type: 'textarea', rows: 2, full: true}, {k: 'vehicule', label: 'Véhicule', type: 'select', options: vehicules().map(v => [v.nom, v.nom])},
         {k: 'chauffeur', label: 'Chauffeur', type: 'select', options: optsMembres(t)}, {k: 'passagers', label: 'Passagers', type: 'checks', full: true, options: optsMembres(t)},
         {k: 'reference', label: 'Réservation / n° de vol ou de train'}, {k: 'cout', label: 'Coût', type: 'number'}, {k: 'payeur', label: 'Payé par'},
         {k: 'trajet_id', label: 'Trajet estimé (budget)', type: 'select', options: (S.db.trajets || []).filter(y => (y.show_ids || []).some(id => (t.show_ids || []).includes(id))).map(y => [y.id, y.label])},
@@ -495,7 +523,7 @@ export const TM_ACTIONS = {
       onSave: async v => { const dep = parseHm(v.depart), arr = parseHm(v.arrivee); if (v.depart && dep == null || v.arrivee && arr == null) return toast('Heure au format HH:MM', true), false;
         const row = {type: v.type, libelle: v.libelle || null, date: v.date, depart: dep, date_arrivee: v.date_arrivee || null, arrivee: arr != null && dep != null && !v.date_arrivee && arr < dep ? arr + 1440 : arr, tz: v.tz,
           lieu_depart: v.lieu_depart || null, lieu_arrivee: v.lieu_arrivee || null, vehicule: v.vehicule || null, chauffeur: v.chauffeur || null, passagers: v.passagers || [], reference: v.reference || null,
-          cout: num(v.cout), payeur: v.payeur || null, trajet_id: v.trajet_id || null};
+          cout: num(v.cout), payeur: v.payeur || null, trajet_id: v.trajet_id || null, etapes: lignesEtapes(v.etapes)};
         const r = x ? (await save('tournee_transports', x.id, row, {rerender: false}) && byId('tournee_transports', x.id)) : await insert('tournee_transports', {tournee_id: t.id, ...row}); if (!r) return false;
         const docs = [...(r.billets || [])];
         for (const f of v.billets || []){ const path = `tournees/${t.id}/transports/${r.id}/${Date.now()}-${f.name.replace(/[^\w.\-]+/g, '_')}`;
@@ -509,12 +537,14 @@ export const TM_ACTIONS = {
         {k: 'identiques', label: 'Articles identiques (regroupables sur une ligne ATA)', type: 'checkbox'}, {k: 'provenance', label: 'Provenance', type: 'select', blank: false, options: PROVENANCES},
         {k: 'proprietaire', label: 'Propriétaire'}, {k: 'reference', label: 'Référence'}, {k: 'numero_serie', label: 'Numéro de série'}, {k: 'valeur', label: 'Valeur (neuf : prix ; usagé : remplacement)', type: 'number'},
         {k: 'devise', label: 'Devise', type: 'select', blank: false, options: ['EUR', 'CHF', 'GBP', 'USD', 'CAD']}, {k: 'poids', label: 'Poids total (kg)', type: 'number'}, {k: 'origine', label: 'Pays d’origine'},
-        {k: 'etat', label: 'État', type: 'select', options: ETATS_MATERIEL}, {k: 'cout_location', label: 'Coût de location', type: 'number'}],
+        {k: 'etat', label: 'État', type: 'select', options: ETATS_MATERIEL}, {k: 'cout_location', label: 'Coût de location', type: 'number'}, ...docsChamps(m?.documents)],
       onDelete: m ? async () => save('materiel', m.id, {actif: false}) : null, deleteAsk: 'Retirer ce matériel de l’inventaire (gardé dans les carnets ATA déjà préparés) ?',
       onSave: async v => { if (!v.designation) return toast('Indique la désignation', true), false;
         const row = {designation: v.designation, marque: v.marque || null, modele: v.modele || null, categorie: v.categorie || null, quantite: Math.max(1, num(v.quantite) ?? 1), identiques: !!v.identiques, provenance: v.provenance,
           proprietaire: v.proprietaire || null, reference: v.reference || null, numero_serie: v.numero_serie || null, valeur: num(v.valeur), devise: v.devise, poids: num(v.poids), origine: v.origine || null, etat: v.etat || null, cout_location: num(v.cout_location)};
-        return m ? save('materiel', m.id, row) : !!(await insert('materiel', {project_id: pid, ...row})); }});
+        const r = m ? (await save('materiel', m.id, row, {rerender: false}) && byId('materiel', m.id)) : await insert('materiel', {project_id: pid, ...row}); if (!r) return false;
+        const docs = await docsApres(r.documents, v, `tournees/materiel/${pid}/${r.id}`); if (docsChanges(r.documents, docs)) await save('materiel', r.id, {documents: docs}, {rerender: false});
+        render(); return true; }});
   },
   tmInventaireCsv: b => downloadCSV(`Inventaire ${projName(b.dataset.p) || ''}`.trim(), [['Désignation', 'Marque', 'Modèle', 'Catégorie', 'Quantité', 'Provenance', 'Propriétaire', 'Référence', 'N° de série', 'Valeur', 'Devise', 'Poids (kg)', 'Origine', 'État'],
     ...materielDe(b.dataset.p).map(m => [m.designation, m.marque, m.modele, m.categorie, m.quantite, labelDe(PROVENANCES, m.provenance), m.proprietaire, m.reference, m.numero_serie, m.valeur, m.devise, m.poids, m.origine, labelDe(ETATS_MATERIEL, m.etat)])]),
@@ -535,11 +565,13 @@ export const TM_ACTIONS = {
       fields: [{k: '_i', type: 'html', full: true, html: '<p class="help m0">Liste générale : n° d’ordre, désignation commerciale (marque, modèle, numéro de série ou « NSN »), nombre de pièces, poids, valeur, pays d’origine. Validité : 12 mois au plus, date portée par le carnet délivré.</p>'},
         {k: 'numero', label: 'Numéro du carnet'}, {k: 'organisme', label: 'Organisme émetteur'}, {k: 'titulaire', label: 'Titulaire'}, {k: 'pays', label: 'Pays visités (séparés par des virgules)'},
         {k: 'delivre_le', label: 'Délivré le', type: 'date'}, {k: 'valide_jusqu', label: 'Valable jusqu’au', type: 'date'}, {k: 'retour_prevu', label: 'Retour prévu le', type: 'date'}, {k: 'restitue_le', label: 'Restitué le', type: 'date'},
-        {k: 'selection', label: 'Matériel du voyage', type: 'checks', full: true, options: ms.map(m => [m.id, `${m.designation} (${m.quantite})`])}, {k: 'notes', label: 'Notes', type: 'textarea', rows: 2, full: true}],
+        {k: 'selection', label: 'Matériel du voyage', type: 'checks', full: true, options: ms.map(m => [m.id, `${m.designation} (${m.quantite})`])}, {k: 'notes', label: 'Notes', type: 'textarea', rows: 2, full: true}, ...docsChamps(c?.documents)],
       onSave: async v => { const row = {numero: v.numero || null, organisme: v.organisme || null, titulaire: v.titulaire || null, pays: String(v.pays || '').split(',').map(x => x.trim()).filter(Boolean),
           delivre_le: v.delivre_le || null, valide_jusqu: v.valide_jusqu || null, retour_prevu: v.retour_prevu || null, restitue_le: v.restitue_le || null, notes: v.notes || null,
           selection: (v.selection || []).map(id => (c?.selection || []).find(s => s.materiel_id === id) || {materiel_id: id})};
-        return c ? save('ata_carnets', c.id, row) : !!(await insert('ata_carnets', {project_id: t.project_id, tournee_id: t.id, passages: [], ...row})); }});
+        const r = c ? (await save('ata_carnets', c.id, row, {rerender: false}) && byId('ata_carnets', c.id)) : await insert('ata_carnets', {project_id: t.project_id, tournee_id: t.id, passages: [], ...row}); if (!r) return false;
+        const docs = await docsApres(r.documents, v, `tournees/${t.id}/ata/${r.id}`); if (docsChanges(r.documents, docs)) await save('ata_carnets', r.id, {documents: docs}, {rerender: false});
+        render(); return true; }});
   },
   tmAtaPassage: async b => { const c = byId('ata_carnets', b.dataset.id); if (!c) return;
     await openModal({title: 'Passage en douane', values: {date: today(), type: 'sortie'}, fields: [{k: 'date', label: 'Date', type: 'date'}, {k: 'type', label: 'Opération', type: 'select', blank: false,

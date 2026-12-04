@@ -109,4 +109,13 @@ eq(T.destinataires({type: 'hebergement', ref: 'h2'}, ctx), ['m1'], 'personnes lo
 eq(T.destinataires({type: 'date', ref: '2026-07-01'}, ctx), ['m1'], 'présents sur une date');
 eq(T.destinataires({type: 'postes', ids: ['technicien']}, ctx), ['m2'], 'groupe par poste');
 eq(T.prochainsDeparts([{id: 'v', type: 'vol', date: '2026-07-01', debut: 600}], [], T.instant('2026-07-01', 300), 24).map(x => x.id), ['v'], 'rappel de départ');
+// R51–R57 (04/12/2026) : contacts et documents d'un événement, étapes d'un transport, documents d'un hébergement et d'une journée
+{ const c2 = {tournee: {nom: 'T'}, membres, evts: [{id: 'e1', date: '2026-07-01', type: 'concert', debut: 1260, contacts: [{nom: 'Régie Fictive', fonction: 'régie', telephone: '0600000000'}], documents: [{path: 'tournees/x/a.pdf', name: 'Plan de scène.pdf'}]}],
+    jours: [{date: '2026-07-01', documents: [{path: 'tournees/x/j.pdf', name: 'Accès.pdf'}]}], hebergements: [{id: 'h', nom: 'Hôtel Fictif', arrivee: '2026-07-01', depart: '2026-07-02', chambres: [], documents: [{path: 'p', name: 'Réservation.pdf'}]}],
+    repas: [], transports: [{id: 't', date: '2026-07-01', type: 'vehicule', depart: 540, etapes: [{lieu: 'Aire Fictive', heure: '11:00'}]}]};
+  const f = T.feuilleDeRoute(c2, null);
+  eq([f.jours[0].planning[0].contacts[0].nom, f.jours[0].planning[0].documents, f.jours[0].transports[0].etapes, f.jours[0].hebergement[0].documents, f.jours[0].documents],
+    ['Régie Fictive', ['Plan de scène.pdf'], [{lieu: 'Aire Fictive', heure: '11:00'}], ['Réservation.pdf'], ['Accès.pdf']], 'feuille : contacts et documents des événements, étapes, documents (noms seulement, jamais le chemin)');
+  const fs = T.feuilleDeRoute(c2, null, ['planning']);
+  eq([fs.jours[0].planning[0].contacts, fs.jours[0].planning[0].documents], [null, null], 'rubriques non choisies : ni contacts ni documents'); }
 console.log(`tournees-regles : ${n}/${n} essais passés`);

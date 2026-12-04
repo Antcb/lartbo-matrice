@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.97.0 — 04/12/2026
+- Tour Management : documents (événements, journées, hébergements, matériel, carnets ATA), contacts locaux et étapes de transport dans la feuille de route ; factures de prestataires rattachées à une tournée et à une ligne de budget, report du HT en réel sur demande (R51–R57, R68)
+
+
 ## 1.96.0 — 04/12/2026
 - décisions A30 à A34 : nouveaux comptes sans droits implicites (profil Administrateur explicite pour les comptes existants), éléments sans projet, confirmation d'une date sans accès financier, agendas partagés entre projets, montants des notes de frais protégés, paramètres opérationnels
 
