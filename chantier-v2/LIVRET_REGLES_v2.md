@@ -1,6 +1,6 @@
 ---
 title: "MATRICE — livret des règles métier"
-subtitle: "Version 1.99.1 (branche dev/v2-evolutions-globales) — état vérifié dans le code le 04/12/2026"
+subtitle: "Version 1.100.1 (branche dev/v2-evolutions-globales) — état vérifié dans le code le 05/12/2026"
 ---
 
 # Lire ce livret
@@ -9,14 +9,14 @@ Chaque règle est écrite simplement : **quand** elle s’applique, **ce qui est
 
 | Statut | Signification | Nombre |
 |---|---|---|
-| Appliquée | règle en place, conforme au code | 89 |
-| Corrigée | règle qui ne l’était pas, corrigée depuis | 6 |
-| Anomalie restante | le code ne respecte pas encore la règle décidée | 4 |
-| Décision en attente | la règle attend un arbitrage d’Anthony | 2 |
+| Appliquée | règle en place, conforme au code | 96 |
+| Corrigée | règle qui ne l’était pas, corrigée depuis | 11 |
+| Anomalie restante | le code ne respecte pas encore la règle décidée | 3 |
+| Décision en attente | la règle attend un arbitrage d’Anthony | 6 |
 | Obsolète | règle remplacée, ne plus appliquer | 3 |
-| **Total** | | **104** |
+| **Total** | | **119** |
 
-**Les 38 incohérences du livret précédent** : 6 corrigées, 31 restantes, 1 en attente de décision (détail au chapitre « Incohérences »). Le chiffre « 4 rattachements douteux sur 92 » de l’ancien livret est remplacé par **34 conversations sur 96 demandes analysées** (15 erreurs certaines, 19 suspicions, tableau privé séparé).
+**Les 38 incohérences du livret précédent** : 7 corrigées, 30 restantes, 1 en attente de décision (détail au chapitre « Incohérences »). Le chiffre « 4 rattachements douteux sur 92 » de l’ancien livret est remplacé par **34 conversations sur 96 demandes analysées** (15 erreurs certaines, 19 suspicions, tableau privé séparé).
 
 Le registre Excel joint contient exactement les mêmes règles, dans le même ordre, avec les mêmes textes.
 
@@ -254,15 +254,15 @@ Les conventions de développement (format du code, base de données, architectur
 
 ### F16 — Mode booking ou production d’une date
 
-**Statut : Anomalie restante**
+**Statut : Corrigée**
 
 | | |
 |:----|:-----------------------|
 | Quand | Chaque date a un mode fixé à sa création depuis le mode de l’artiste. |
-| Calcul / décision | Mode changé à la main sur une date : marqué « manuel », plus jamais modifié automatiquement. Quand l’artiste change de mode, seules les dates futures, sans facture émise ni comptabilisée et non manuelles, doivent suivre. |
-| Exceptions | Date engagée (une ligne envoyée, payée, numérotée ou liée à Pennylane) : son mode ne change plus, ni directement ni par l’artiste. |
-| Conséquences | ANOMALIE RESTANTE : la base fait encore suivre les dates PASSÉES non engagées (seules les dates engagées et manuelles sont protégées). |
-| Exemple | Artiste passé de booking à production : une date de l’an dernier sans facture passe aussi en production (devrait rester en booking). |
+| Calcul / décision | Mode changé à la main sur une date : marqué « manuel », plus jamais modifié automatiquement. Quand l’artiste change de mode, seules les dates à venir (ou sans jour), sans opération financière enregistrée et non manuelles, suivent ; le message indique combien de dates gardent leur mode. |
+| Exceptions | Date passée, date engagée (une ligne envoyée, payée, numérotée ou liée à Pennylane) ou date réglée à la main : son mode ne change pas. |
+| Conséquences | Corrigé le 05/12/2026 (v1.100.0, migration v2_19, C3) : la base ne fait plus suivre les dates passées. |
+| Exemple | Artiste passé de booking à production : une date de l’an dernier sans facture reste en booking ; une date du mois prochain passe en production. |
 
 ### F17 — Booking : L’ArtBoristerie n’est qu’agent
 
@@ -568,6 +568,30 @@ Les conventions de développement (format du code, base de données, architectur
 | Conséquences | — |
 | Exemple | — |
 
+### V04 — État d’une ligne de budget
+
+**Statut : Décision en attente**
+
+| | |
+|:----|:-----------------------|
+| Quand | Toute ligne de budget d’une date. |
+| Calcul / décision | Payé (date de paiement) ; réalisé (montant réel saisi) ; engagé (pièce numérotée, datée ou jointe, ou facture de prestataire validée, transmise ou réglée) ; prévu (seulement un prévu) ; inconnu (rien). Affiché sur chaque ligne ; aucun calcul ne change. |
+| Exceptions | Une ligne calculée automatiquement suit son propre calcul. |
+| Conséquences | Décision attendue : définition d’« engagé » (bon de commande signé ? devis accepté ?) — proposée ici à partir des pièces existantes. |
+| Exemple | Ligne « Régie » avec facture 250 € validée, sans réel : « engagé ». |
+
+### V05 — Le prévu est conservé au premier réel
+
+**Statut : Appliquée**
+
+| | |
+|:----|:-----------------------|
+| Quand | Première saisie d’un montant réel sur une ligne sans prévu enregistré (ligne non automatique). |
+| Calcul / décision | Le prévu calculé jusque-là est enregistré en même temps : l’écart prévu / réel reste lisible. |
+| Exceptions | Prévu déjà saisi : inchangé. |
+| Conséquences | — |
+| Exemple | Ligne prévue 200 € (calculée), réel saisi 230 € : prévu 200 € gardé. |
+
 ## Billetterie
 
 ### G12 — Break retenu
@@ -602,8 +626,8 @@ Les conventions de développement (format du code, base de données, architectur
 |:----|:-----------------------|
 | Quand | Date produite (Production, Co-Production), écran Ticketing. |
 | Calcul / décision | Prévisionnel = budget prévu. Actualisé = budget prévu avec les billets vendus du dernier relevé (par tarif, sinon répartis selon les quotas), coûts prévus. Réel = budget réel quand il est complet (billets vendus de chaque tarif, aucun coût seulement prévu). |
-| Exceptions | Coproduction : résultat partagé. Budget incomplet signalé. |
-| Conséquences | Aucun nouveau calcul : mêmes formules que Production › Budget. |
+| Exceptions | Coproduction : résultat partagé. Budget incomplet signalé. Frais de billetterie à la charge de l’organisateur : déduits du résultat (ligne « Frais de billetterie » du budget), sauf si une ligne de budget « billetterie » a déjà un montant (jamais deux fois). |
+| Conséquences | Mêmes formules que Production › Budget ; frais de billetterie ajoutés le 05/12/2026 (A12, v1.100.0) et figés à la clôture. |
 | Exemple | — |
 
 ### G15 — Catégories tarifaires d’une date non produite
@@ -643,6 +667,18 @@ Les conventions de développement (format du code, base de données, architectur
 | Exceptions | Jamais sur le nom ou le 0 % seul. |
 | Conséquences | Aucune donnée corrigée sans accord (A1, A2). |
 | Exemple | — |
+
+### V03 — Taux de TVA vide sur une date
+
+**Statut : Décision en attente**
+
+| | |
+|:----|:-----------------------|
+| Quand | Date dont le taux de TVA n’est pas renseigné. |
+| Calcul / décision | Le calcul applique 5,5 % (comportement existant, inchangé) et l’écran l’indique : badge « TVA par défaut 5,5 % ». |
+| Exceptions | Dates non soumises à la TVA (ex. point 11 des 23 demandes) : à corriger une par une, sur accord. |
+| Conséquences | Décision attendue : garder 5,5 % par défaut, ou exiger un taux avant toute facture (document des décisions, point « TVA par défaut »). |
+| Exemple | 4 dates confirmées d’un artiste non soumis à la TVA : calculées à 5,5 % tant que le taux est vide. |
 
 ## Trajets
 
@@ -808,6 +844,18 @@ Les conventions de développement (format du code, base de données, architectur
 | Conséquences | Gmail fait référence (libellés, lu / non lu, archive). |
 | Exemple | — |
 
+### V14 — Correction des rattachements historiques
+
+**Statut : Décision en attente**
+
+| | |
+|:----|:-----------------------|
+| Quand | Conversations rattachées avant la v2 au mauvais suivi (liste privée). |
+| Calcul / décision | Procédure prête : état avant relevé, conversation déplacée vers le bon suivi ou remise « à rattacher », entrées du journal déplacées ou masquées (jamais effacées) ; retour arrière exact. |
+| Exceptions | Rien n’est exécuté sans accord, conversation par conversation. |
+| Conséquences | Décision A29. |
+| Exemple | — |
+
 ## Brevo
 
 ### H11 — MATRICE fait référence pour Brevo
@@ -948,6 +996,18 @@ Les conventions de développement (format du code, base de données, architectur
 | Conséquences | — |
 | Exemple | — |
 
+### V11 — Régisseur sans accès financier
+
+**Statut : Appliquée**
+
+| | |
+|:----|:-----------------------|
+| Quand | Compte avec le module Tour Management, sans accès financier. |
+| Calcul / décision | Logistique entièrement consultable et modifiable (planning, équipe, hébergements, repas, déplacements, matériel, feuilles de route) ; publication possible ; versions publiées lues SANS rubriques financières ; liens privés par personne. |
+| Exceptions | Montants (coûts, per diem, cachet) : ni affichés, ni lisibles, ni modifiables (table séparée réservée à l’accès financier) ; lien « vision générale » réservé à l’accès financier ; budgets non alimentés par ce compte. |
+| Conséquences | Une publication faite par ce compte ne contient pas de montants. |
+| Exemple | — |
+
 ## Tour Management
 
 ### T01 — Journées, horaires et fuseaux
@@ -1000,13 +1060,25 @@ Les conventions de développement (format du code, base de données, architectur
 
 ### T05 — Repas, hébergements et déplacements vers les budgets
 
+**Statut : Corrigée**
+
+| | |
+|:----|:-----------------------|
+| Quand | Voir G11. Date desservie : date de concert du jour d’arrivée, sinon la suivante. |
+| Calcul / décision | Une ligne par nature et par date, recalculée (jamais additionnée). Hébergement pris en charge par la production : coût prévu → prévu, coût réel → réel. Déplacement : payé par L’ArtBoristerie → son coût ; payé par un membre et remboursé par note de frais → le total des dépenses de NOTES VALIDÉES reliées à ce déplacement ; relié à un trajet estimé → 0 (le trajet porte le coût) ; organisateur / autre → hors budget. |
+| Exceptions | Coût inconnu : réel « à renseigner » (vide), jamais 0 €. Une dépense de note de frais ne peut être reliée qu’à un déplacement « payé par note de frais » ; ce choix ne peut plus changer tant qu’une dépense y est reliée. |
+| Conséquences | Corrigé le 05/12/2026 (C2) : plus de double compte tournée + note de frais ; prévu et réel des hébergements séparés. |
+| Exemple | Train payé par un membre, note de 96 € validée : réel 96 € sur la date desservie, une seule fois. |
+
+### V12 — Annonce et rappel par mail
+
 **Statut : Appliquée**
 
 | | |
 |:----|:-----------------------|
-| Quand | Voir G11. |
-| Calcul / décision | Une ligne par nature et par date, recalculée. |
-| Exceptions | Aucun barème inventé. |
+| Quand | Nouvelle annonce cochée « Préparer aussi un mail », ou « Rappel par mail aux non-lecteurs ». |
+| Calcul / décision | Fenêtre de rédaction ouverte PRÉREMPLIE (destinataires en copie cachée, objet, texte) ; l’envoi reste fait par la personne. |
+| Exceptions | Personne sans adresse : signalée. Envoi entièrement automatique : décision A18. |
 | Conséquences | — |
 | Exemple | — |
 
@@ -1026,15 +1098,15 @@ Les conventions de développement (format du code, base de données, architectur
 
 ### E02 — Factures des prestataires
 
-**Statut : Appliquée**
+**Statut : Corrigée**
 
 | | |
 |:----|:-----------------------|
 | Quand | Facture déposée par un prestataire. |
-| Calcul / décision | Déposée → transmise → validée / refusée → réglée. Rattachement par l’équipe à une tournée et à une ligne de budget ; report du HT en réel seulement à la demande. |
-| Exceptions | Aucun paiement automatique. Un réel déjà saisi n’est remplacé qu’après confirmation. |
-| Conséquences | — |
-| Exemple | Facture 250 € HT rattachée à « Régie » (réel 180 €) : après confirmation, réel 250 €. |
+| Calcul / décision | Déposée → transmise → validée / refusée → réglée. Rattachement par l’équipe à une tournée et à une ligne de budget ; « Ajouter au réel » AJOUTE le HT de la facture au réel de la ligne (jamais un remplacement), une seule fois, après confirmation montrant le calcul ; « Retirer le report » le soustrait (ligne vide avant le report : redevient vide). |
+| Exceptions | Seulement une facture validée dont le HT est connu, avec l’accès financier. Tant que le report existe, ni la ligne ni le HT ne changent. Aucun paiement automatique. |
+| Conséquences | Corrigé le 05/12/2026 (C1) : avant, le HT REMPLAÇAIT le réel déjà saisi. |
+| Exemple | Ligne « Régie » réel 180 € + facture 250 € HT = 430 € ; retrait du report : 180 €. |
 
 ## Notes de frais
 
@@ -1073,6 +1145,18 @@ Les conventions de développement (format du code, base de données, architectur
 | Exceptions | Note validée : non supprimable ; ses dépenses ne changent plus (sauf valideur). |
 | Conséquences | Dépenses validées reportées au budget des dates (G11). |
 | Exemple | — |
+
+### V06 — Note de frais en un seul PDF
+
+**Statut : Appliquée**
+
+| | |
+|:----|:-----------------------|
+| Quand | Bouton « PDF complet » d’une note. |
+| Calcul / décision | Page de la note (identification, période, tableau numéroté HT / TVA / TTC / retenu, totaux, avances, validation), puis les justificatifs dans l’ordre EXACT des lignes, chacun titré « Ligne n ». PDF repris page à page ; photo JPG / PNG sur une page. |
+| Exceptions | Format non intégrable (HEIC, WEBP…), PDF protégé ou illisible : page « Ligne n » qui le signale, jamais omis en silence. |
+| Conséquences | — |
+| Exemple | Note de 3 dépenses dont une photo HEIC : 1 page de note + justificatifs 1 et 3 + page « Ligne 2 : format HEIC non intégrable ». |
 
 ## Paie
 
@@ -1138,6 +1222,54 @@ Les conventions de développement (format du code, base de données, architectur
 | Conséquences | Échec : état « non parti » avec le motif et une notification. |
 | Exemple | 15/01 à 09:30 (heure d’hiver) = 08:30 UTC. |
 
+### V07 — Pièces jointes et transferts depuis un compte IMAP
+
+**Statut : Appliquée**
+
+| | |
+|:----|:-----------------------|
+| Quand | Mail envoyé depuis un compte ajouté (IMAP / SMTP) : nouveau, réponse ou transfert. |
+| Calcul / décision | Pièces jointes envoyées réellement (fichier du poste, de MATRICE ou de Drive, 30 pièces et 25 Mo au plus) ; transfert : pièces d’origine reprises ; copie dans « Envoyés » ; noms accentués conservés. |
+| Exceptions | Au-delà des limites : refus expliqué AVANT l’envoi. |
+| Conséquences | Le refus pur et simple d’une pièce jointe n’existe plus. |
+| Exemple | Réponse avec un PDF de 2 Mo : envoyée avec la pièce, copie dans « Envoyés ». |
+
+### V08 — Plusieurs rédactions et brouillons
+
+**Statut : Appliquée**
+
+| | |
+|:----|:-----------------------|
+| Quand | Rédaction d’un mail. |
+| Calcul / décision | Plusieurs fenêtres ouvertes en même temps, chacune avec son brouillon ; brouillon gardé aussi sur le serveur (repris sur un autre appareil) ; compte IMAP : brouillon copié dans « Brouillons » et retiré à l’envoi. Liste « Brouillons » : reprendre ou supprimer. |
+| Exceptions | Seuls les brouillons créés par MATRICE sont retirés du serveur mail. |
+| Conséquences | — |
+| Exemple | — |
+
+### V09 — Déplacer un mail par glisser-déposer
+
+**Statut : Appliquée**
+
+| | |
+|:----|:-----------------------|
+| Quand | Compte IMAP, ordinateur. |
+| Calcul / décision | Un mail glissé sur un dossier y est déplacé (même action que « Déplacer… »). |
+| Exceptions | Téléphone : « Déplacer… ». |
+| Conséquences | — |
+| Exemple | — |
+
+### V10 — Réponse croisée (fil d’un compte, envoi depuis l’autre boîte)
+
+**Statut : Appliquée**
+
+| | |
+|:----|:-----------------------|
+| Quand | Réponse à une conversation IMAP envoyée avec l’identité de la boîte Gmail (ou l’inverse). |
+| Calcul / décision | Le mail part comme une réponse (en-têtes de réponse repris) et la conversation reste reliée au même suivi. |
+| Exceptions | Script Google v2.0.0 à redéployer. |
+| Conséquences | — |
+| Exemple | — |
+
 ## Campagnes Brevo
 
 ### B01 — Sélection et envoi
@@ -1150,6 +1282,18 @@ Les conventions de développement (format du code, base de données, architectur
 | Calcul / décision | Critères (fonctions, étiquettes, localisation, jauges, projets, statuts) + inclusions / exclusions ; une adresse = un envoi ; exclusions expliquées. Envoi par Brevo seulement après saisie de « ENVOYER ». |
 | Exceptions | Un modèle Brevo existant n’est jamais écrasé (copie). Listes Brevo depuis une sélection : désactivé (A27). |
 | Conséquences | Désabonnements appliqués par Brevo. |
+| Exemple | — |
+
+### V13 — Sélection MATRICE vers Brevo
+
+**Statut : Décision en attente**
+
+| | |
+|:----|:-----------------------|
+| Quand | Sélection de destinataires dans Communication. |
+| Calcul / décision | Export CSV de la sélection (aucun transfert) ; « Créer une liste Brevo » : nouvelle liste créée par le serveur avec les adresses retenues. |
+| Exceptions | Création de liste refusée tant que le réglage brevo_listes_campagnes n’est pas activé : elle ajoute des contacts existants à une liste Brevo. |
+| Conséquences | Décision A27. |
 | Exemple | — |
 
 ## Notifications
@@ -1344,19 +1488,64 @@ Les conventions de développement (format du code, base de données, architectur
 | Conséquences | — |
 | Exemple | — |
 
+## Montants inconnus
+
+### V01 — Cachet inconnu : aucun montant calculé à 0 €
+
+**Statut : Corrigée**
+
+| | |
+|:----|:-----------------------|
+| Quand | Ligne de facturation dont le montant dépend du cachet (acompte ou solde en %, commission de L’ArtBo, part du partenaire) alors que le cachet est vide. |
+| Calcul / décision | Montant « à renseigner » (vide), jamais 0 € ; avertissement sous les lignes de la date. La taxe CNM sans base reste « à renseigner ». |
+| Exceptions | Montant saisi à la main : gardé tel quel. Pennylane refuse de créer une facture d’un montant inconnu. |
+| Conséquences | Corrigé le 05/12/2026 (C5) : avant, un acompte de 30 % d’un cachet vide valait 0 €. |
+| Exemple | Cachet vide, acompte 30 % : « à renseigner » ; cachet saisi 3 000 € : 900 €. |
+
+## Montants figés
+
+### V02 — Ligne hors résultat dont le montant est figé
+
+**Statut : Corrigée**
+
+| | |
+|:----|:-----------------------|
+| Quand | Résultat clôturé ; ligne de facturation marquée « hors résultat » ou « encaissée ailleurs ». |
+| Calcul / décision | Le montant calculé peut être figé (enregistré à l’identique) même résultat clôturé ; toute autre modification reste refusée. |
+| Exceptions | Montant différent du calcul : refusé. |
+| Conséquences | Corrigé le 05/12/2026 (C4) : avant, figer ce montant était refusé après clôture. |
+| Exemple | — |
+
+## Interface
+
+### V15 — Barre d’onglets qui défile
+
+**Statut : Appliquée**
+
+| | |
+|:----|:-----------------------|
+| Quand | Écran trop étroit pour tous les onglets. |
+| Calcul / décision | Flèches ‹ › nommées pour faire défiler ; l’onglet actif est toujours ramené à l’écran. |
+| Exceptions | — |
+| Conséquences | — |
+| Exemple | — |
+
 # Ce qui reste à faire
 
 ## Anomalies restantes (le code ne respecte pas encore la règle)
 
-- **F16 — Mode booking ou production d’une date** : ANOMALIE RESTANTE : la base fait encore suivre les dates PASSÉES non engagées (seules les dates engagées et manuelles sont protégées).
 - **K15 — Paiement d’une ligne hors calcul après clôture** : Anomalie connue depuis la v1.51 ; correction à décider.
 - **X07 — Liens directs, filtres persistants, ordre des dates, recherche par contact** : Non réalisé : incohérences I18, I20, I21, I22.
 - **X08 — Pôles par identifiant permanent** : Incohérence I31.
 
 ## Décisions en attente
 
+- **V04 — État d’une ligne de budget** : Décision attendue : définition d’« engagé » (bon de commande signé ? devis accepté ?) — proposée ici à partir des pièces existantes.
 - **G17 — Corrections historiques de TVA (autoliquidation « L’ArtBo → Ricardo »)** : Aucune donnée corrigée sans accord (A1, A2).
+- **V03 — Taux de TVA vide sur une date** : Décision attendue : garder 5,5 % par défaut, ou exiger un taux avant toute facture (document des décisions, point « TVA par défaut »).
 - **G19 — Prix du carburant automatique et HT / TTC** : Décisions A7 (HT ou TTC) et A8 (source automatique).
+- **V14 — Correction des rattachements historiques** : Décision A29.
+- **V13 — Sélection MATRICE vers Brevo** : Décision A27.
 
 ## Règles obsolètes (ne plus appliquer)
 
@@ -1397,7 +1586,7 @@ Les 38 incohérences du livret précédent (écarts relevés dans CONVENTIONS.md
 | I25 | Acompte après solde envoyé | Un acompte pouvait être modifié après l’envoi du solde. | Corrigée | Corrigé v1.61.1 (changeBlocked : retrait seulement). | F07 |
 | I26 | Cachet changé dans le tableau | Le tableau Production remettait à zéro les montants saisis. | Corrigée | Corrigé (afterFeeChange : question conserver / recalculer). | F11 |
 | I27 | Compte d’encaissement vide | Affiché « L’ArtBo » et compté sur le compte dédié. | Corrigée | Corrigé (« Non renseigné », compté à part). | F12 |
-| I28 | Mode des dates passées | Le changement de mode de l’artiste fait suivre toutes les dates non manuelles. | Anomalie restante | Partiellement corrigé : dates engagées protégées (v1.42) ; dates passées non engagées suivent encore. | F16 |
+| I28 | Mode des dates passées | Le changement de mode de l’artiste fait suivre toutes les dates non manuelles. | Corrigée | Corrigé le 05/12/2026 (v1.100.0, v2_19 C3) : seules les dates à venir non engagées et non manuelles suivent. | F16 |
 | I29 | Délais en dur | 10 jours écrits en dur à 4 endroits. | Corrigée | Corrigé v1.64 (délais réglables). | G06 |
 | I30 | Pôles | Pôle reconnu par son nom (« Booking »). | Anomalie restante | Toujours présent : ne pas renommer « Booking ». | X08 |
 | I31 | Clés étrangères | 8 liens sans clé étrangère dans la base. | Anomalie restante | Toujours présent ; migration à valider (§7.8). |  |
@@ -1415,6 +1604,75 @@ Les 38 incohérences du livret précédent (écarts relevés dans CONVENTIONS.md
 | V5 | Inventaire des 23 demandes | Déclaré introuvable par erreur. | Corrigée | Retrouvé dans les pièces jointes ; contrôle fait (R07). |  |
 | V6 | Comptes sans profil | « Sans profil = tous les droits ». | Corrigée | Décision du 04/12 : aucun droit sans profil ; comptes existants : profil Administrateur (v1.96). | S01 |
 | V7 | Agendas partagés | Deux projets sur un même agenda pouvaient modifier les événements l’un de l’autre. | Corrigée | Corrigé v1.96 (marque du projet, A32). | H13 |
+
+# Carte de couverture : demandes du cahier → règles
+
+Chaque demande citée par au moins une règle, avec les règles qui la décrivent. Une demande absente de cette carte n’a pas de règle métier propre (fonction d’interface, document, essai) : voir le tableau de suivi des 96 demandes.
+
+| Demande | Règles |
+|---|---|
+| R08 | H04 |
+| R10 | F08, G16 |
+| R11 | G18 |
+| R12 | G18 |
+| R13 | G18 |
+| R14 | G11, G18, T05 |
+| R15 | S06 |
+| R16 | S06 |
+| R17 | S06, X05 |
+| R18 | S06 |
+| R19 | S06 |
+| R20 | H13 |
+| R21 | H13 |
+| R22 | H13 |
+| R23 | G13 |
+| R24 | G13, G15 |
+| R25 | G13 |
+| R26 | G13, G14 |
+| R27 | G13, G14 |
+| R28 | G12 |
+| R31 | M01 |
+| R32 | M01 |
+| R33 | M01, M02 |
+| R34 | M01 |
+| R35 | M01 |
+| R36 | M01, M03 |
+| R37 | M01, M02 |
+| R38 | H09, M01 |
+| R39 | M01, M02 |
+| R40 | H04 |
+| R41 | B01 |
+| R42 | B01 |
+| R43 | B01 |
+| R44 | B01 |
+| R45 | B01 |
+| R46 | B01 |
+| R47 | B01 |
+| R49 | T01 |
+| R50 | T02 |
+| R51 | T03 |
+| R52 | T03 |
+| R53 | T03 |
+| R54 | T03 |
+| R55 | T03, T05 |
+| R56 | T03 |
+| R57 | T03 |
+| R60 | T04 |
+| R64 | E01 |
+| R65 | E01 |
+| R66 | E01 |
+| R68 | G11, E02 |
+| R69 | N01 |
+| R70 | N01 |
+| R72 | N02 |
+| R73 | N03 |
+| R76 | P01 |
+| R77 | P01 |
+| R78 | P01 |
+| R79 | P01, P02 |
+| R80 | P01 |
+| R82 | O01 |
+| R83 | O01 |
 
 # Annexe — références techniques
 
@@ -1438,7 +1696,7 @@ Les 38 incohérences du livret précédent (écarts relevés dans CONVENTIONS.md
 | F11 | Changement du cachet | afterFeeChange (js/actions.js, crochet change:shows.fee_ht) — anomalie « le tableau Production remet à zéro » de §6.5 : corrigée. |
 | F12 | Compte d’encaissement « Non renseigné » | accountOf (js/budget.js, unassignedDone / unassignedTodo) ; écran Factures « Non renseigné » — anomalie §6.6 corrigée. |
 | F13 | Encaissements et remboursements réels | reglements, reglement_annuler (SQL) ; mouvementsOf, resteDu (js) — v1.70 (L2a). |
-| F16 | Mode booking ou production d’une date | project_mode_to_shows (SQL, migration v1.42) — §6.7, décision Q10 ; correction à faire dans un chantier autorisé. |
+| F16 | Mode booking ou production d’une date | project_mode_to_shows (SQL, v2_19) ; message « N dates gardent leur mode » (js/forms.js) — §6.7, décision Q10 ; essai tests/outils/risques-v219-pg.sh (C3). |
 | F17 | Booking : L’ArtBoristerie n’est qu’agent | tracked (js) — §6.7 lot C1. |
 | F18 | Production L’ArtBo : contrats Production et Co-Production | isProductionShow (js/production-budget.js) — §6.7 Q11. |
 | F19 | Trois indicateurs financiers jamais additionnés | financeOf (js) — §6.11. |
@@ -1463,12 +1721,15 @@ Les 38 incohérences du livret précédent (écarts relevés dans CONVENTIONS.md
 | K05 | Tarif selon la jauge ouverte (petite jauge ≤ 300 places) | §6.18 ; décision du 04/11 (point 10 des 23 demandes). |
 | K06 | Cachet ou facture, frais de bulletin | §6.18 v1.67. |
 | K07 | CNM à renseigner | §6.18 (25/11/2026). |
+| V04 | État d’une ligne de budget | etatLigne, ETATS_LIGNE (js/budget.js). |
+| V05 | Le prévu est conservé au premier réel | gardePrevu (js/budget.js). |
 | G12 | Break retenu | breakRetenu, productionBreaks (js/break.js) — R28 (04/12/2026) ; §6.19. |
 | G13 | Relevés des ventes et recettes | ticketing-regles.js, billetterie.js — R23–R27 (v1.86). |
-| G14 | Résultats prévisionnel, actualisé et réel | resultatsBilletterie (js/billetterie.js) — R26 (04/12/2026). |
+| G14 | Résultats prévisionnel, actualisé et réel | resultatsBilletterie (js/billetterie.js), fraisBilletterie (js/production-budget.js) — R26, R27. |
 | G15 | Catégories tarifaires d’une date non produite | tarifsDe, lireCategories (js/billetterie.js) — R24 (04/12/2026). |
 | G16 | TVA déterminée par les parties | tva-regles.js ; R10 (v1.84). Corrections historiques : décisions A1, A2. |
 | G17 | Corrections historiques de TVA (autoliquidation « L’ArtBo → Ricardo ») | Journal des décisions A1, A2 ; 09_TVA_corrections_proposees. |
+| V03 | Taux de TVA vide sur une date | js/views/production.js (data-tva-defaut). |
 | G18 | Coût d’un trajet | trajets-regles.js, trajets.js — R11–R14 (v1.85). |
 | G19 | Prix du carburant automatique et HT / TTC | Journal A7, A8. |
 | H01 | Structure inactive | structures.inactive_at ; onlyInactive, relancesSuspended (js/selectors.js) — §6.15, §6.17. |
@@ -1482,6 +1743,7 @@ Les 38 incohérences du livret précédent (écarts relevés dans CONVENTIONS.md
 | H09 | Rattachement des mails aux dossiers | mail_link_thread (SQL) — R38 (v1.85) ; tableau privé 08. |
 | H10 | Vérification des liens avant l’envoi | §6.35 (v1.78). |
 | K12 | Boîte anthony@ réservée à son titulaire | §6.22. |
+| V14 | Correction des rattachements historiques | supabase/operations/2026-12-05_rattachements_correction.sql et _retour.sql — essais R8-1 à R8-7. |
 | H11 | MATRICE fait référence pour Brevo | brevo-sync/regles.ts — §6.15 (16/11/2026). |
 | H12 | Lecture des agendas des artistes | cal-sync — §6.21. |
 | H13 | Écriture dans les agendas des artistes | agenda-ecrire/regles.ts, AgendaEcriture.gs — R20–R22 (v1.91), A32 (v1.96). |
@@ -1493,22 +1755,30 @@ Les 38 incohérences du livret précédent (écarts relevés dans CONVENTIONS.md
 | S04 | Montants des notes de frais confidentiels (A33) | politiques ndf_* et journal_modifs (SQL v2_16). |
 | S05 | Paramètres opérationnels sans tous les Réglages (A34) | reglage_operationnel (SQL v2_16) ; REGLAGES_OPERATIONNELS (js). |
 | S06 | Double authentification, historique, corbeille, sauvegarde | R15–R19 (v1.90). |
+| V11 | Régisseur sans accès financier | tournee_couts, tournee_publications_logistique (SQL v2_20) ; js/tournees.js — essais S1–S3 (regisseur-v220-pg.sh) et e2e §9. |
 | T01 | Journées, horaires et fuseaux | tournees-regles.js — R49 (v1.88). |
 | T02 | Incompatibilités signalées | conflits, controleTransport, controleChambres — R50. |
 | T03 | Documents, contacts et étapes | tournees.js, feuille-rendu.js — R51–R57 (v1.97). |
 | T04 | Confidentialité des feuilles de route | R60 (v1.88). |
-| T05 | Repas, hébergements et déplacements vers les budgets | R55, R14. |
+| T05 | Repas, hébergements et déplacements vers les budgets | montantTransport, montantsHebergement (js/tournees-regles.js), reelNdfLie (js/ndf-regles.js) ; gardes SQL v2_19 — R55, R14. |
+| V12 | Annonce et rappel par mail | mailAnnonce (js/tournees.js). |
 | E01 | Droits par poste et dossier administratif | R64–R66 (v1.89). |
-| E02 | Factures des prestataires | espaces.js — R68 (v1.89, v1.97). |
+| E02 | Factures des prestataires | prestataire_facture_reporter (SQL, v2_19) ; reportAjoute (js/espace-regles.js) — R68. |
 | N01 | Montants d’une dépense | ndf-regles.js — R69, R70 (v1.87). |
 | N02 | Déplacements sans double compte | R72. |
 | N03 | Circuit de validation et avances | ndf_notes_guard (SQL) — R73. |
+| V06 | Note de frais en un seul PDF | construirePdfNote (js/ndf-pdf.js, pdf-lib 1.17.1 MIT) — essais N74 (tests/static/ndf-pdf.mjs). |
 | P01 | Récapitulatif des embauches | paie-regles.js — R76–R80 (v1.94, v1.98). |
 | P02 | Échanges avec Movinmotion | R79. |
 | M01 | Comptes et confidentialité | R31–R39 (v1.92). |
 | M02 | Comptes IMAP : dossiers, actions groupées, recherche, contenu | mail-imap (index.ts, regles.ts) ; messagerie-imap.js ; v2_17 — R33, R37, R39 (v1.99.0). |
 | M03 | Envoi programmé | mail_brouillons, mail_envois_dus (SQL v2_17) — R36 (v1.99.0). |
+| V07 | Pièces jointes et transferts depuis un compte IMAP | mail-imap (regles.ts, index.ts) — essais P1–P19 (Dovecot de test), mail-imap.mjs. |
+| V08 | Plusieurs rédactions et brouillons | compose, brouillonServeur (js/mailbox.js) ; table mail_brouillons. |
+| V09 | Déplacer un mail par glisser-déposer | deplacerVers (js/messagerie-imap.js). |
+| V10 | Réponse croisée (fil d’un compte, envoi depuis l’autre boîte) | compose_ mode « croise » (Prospection.gs), enTetesReponse (js/messagerie-multi.js). |
 | B01 | Sélection et envoi | R41–R47 (v1.93). |
+| V13 | Sélection MATRICE vers Brevo | campSelectionCsv, campSelectionListe (js/campagnes.js) ; brevo-campagnes « liste_depuis_selection ». |
 | O01 | Canaux, fréquences et catégories | R82, R83 (v1.86, v1.95, v1.96). |
 | X01 | Heure de référence : Paris | today() (js/utils.js) — §1.2. |
 | X02 | Montants et pourcentages | eur, eur2, pct (js/utils.js) — §2. |
@@ -1524,3 +1794,6 @@ Les 38 incohérences du livret précédent (écarts relevés dans CONVENTIONS.md
 | K08 | Export Excel des suivis | §6.33 (v1.75). |
 | K09 | Export des dates | §6.34 (v1.76). |
 | K13 | Boucle communication | §6.8 (v1.56.8). |
+| V01 | Cachet inconnu : aucun montant calculé à 0 € | payAmount (js/calc.js), payment_amount_for (SQL v2_19), fonction pennylane — essais C5 (risques-v219-pg.sh) et risques-calcul-v2. |
+| V02 | Ligne hors résultat dont le montant est figé | result_lock_payments (SQL v2_19) — essai C4. |
+| V15 | Barre d’onglets qui défile | ongletsVisibles (js/app.js) — essais accessibilite-v2. |

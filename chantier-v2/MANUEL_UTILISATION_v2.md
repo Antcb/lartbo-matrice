@@ -1,6 +1,6 @@
 ---
 title: "MATRICE — manuel d’utilisation"
-subtitle: "L’ArtBoristerie Productions — version 1.99.1 (branche de travail, non publiée) — 04/12/2026"
+subtitle: "L’ArtBoristerie Productions — version 1.100.1 (branche de travail, non publiée) — 05/12/2026"
 ---
 
 # Lire ce manuel
@@ -55,17 +55,20 @@ Repères :
 
 ## Se repérer
 
-![Écran To Do (ordinateur)](captures/01_todo.png)
+![Écran To Do (ordinateur)](img/01_todo.png)
 
 - **Barre des onglets** : To Do, Booking, Suivi, Mails, Production, Ticketing, Communication, Structures, Contacts, Projets, Salariés,
-  et (**Nouveau v2**) Tournées, Espaces, Frais. Seuls les onglets permis par le profil apparaissent.
+  et (**Nouveau v2**) Tournées, Espaces, Frais. Seuls les onglets permis par le profil apparaissent. Quand ils ne tiennent pas sur
+  l’écran, des **flèches ‹ ›** font défiler la barre ; l’onglet ouvert est toujours ramené à l’écran (1.100.0).
+
+![Barre d’onglets avec flèche de défilement](img/32_onglets_fleches.png)
 - **Filtre artistes** (en haut) : limite l’affichage aux artistes choisis. Il n’est **jamais repris d’office** dans une nouvelle
   prospection ou un nouveau suivi.
 - **Cloche** : notifications (rappels, réponses, validations).
 - **Menu à son nom** : version, Réglages, déconnexion.
 - **Recherche** : chaque liste a son champ de recherche (tous les mots, sans tenir compte des accents ni des majuscules).
 
-![Sur téléphone](captures/30_telephone_todo.png){width=35%}
+![Sur téléphone](img/30_telephone_todo.png){width=35%}
 
 ## Règles communes à tous les écrans
 
@@ -85,7 +88,7 @@ Repères :
 
 **Où** : cloche en haut ; préférences dans **Réglages › Mes préférences · Notifications**.
 
-![Préférences de notifications](captures/15_Mes_preferences_Notifications.png){width=70%}
+![Préférences de notifications](img/15_Mes_preferences_Notifications.png){width=70%}
 
 **Pas à pas (préférences)** :
 
@@ -113,7 +116,7 @@ récapitulatifs par mail (**à redéployer** pour les catégories v2 : tournées
 1. **Nouvelle tâche**.
 2. Remplir les informations, puis **Enregistrer**.
 
-![Nouvelle tâche](captures/21_fenetre_nouvelle_tache.png){width=60%}
+![Nouvelle tâche](img/21_fenetre_nouvelle_tache.png){width=60%}
 
 **Informations** : titre*, pôle (Booking, Production…), personne, échéance, priorité, artiste(s), structure, suivi lié, notes.
 
@@ -140,7 +143,7 @@ automatiques du suivi si celui-ci est clos.
 
 **Où** : onglet **Structures** ; une ligne ouvre la **fiche structure**.
 
-![Liste des structures](captures/08_structures.png)
+![Liste des structures](img/08_structures.png)
 
 **Pas à pas — créer une structure** :
 
@@ -148,12 +151,12 @@ automatiques du suivi si celui-ci est clos.
 2. Saisir nom*, types (salle, festival, SMAC…), adresse, code postal, ville, département, e-mail et téléphone génériques, site, étiquettes.
 3. **Enregistrer**.
 
-![Nouvelle structure](captures/22_fenetre_nouvelle_structure.png){width=60%}
+![Nouvelle structure](img/22_fenetre_nouvelle_structure.png){width=60%}
 
 **Fiche structure** : onglets **Accueil** (coordonnées, contacts, salles et festivals, notes), **Suivi**, **Dates**, **Tâches**,
 journal et fichiers.
 
-![Fiche structure](captures/08b_fiche_structure.png)
+![Fiche structure](img/08b_fiche_structure.png)
 
 **Boutons et options** :
 
@@ -188,7 +191,7 @@ par la base.
 
 **Où** : onglet **Contacts**, ou depuis une fiche structure.
 
-![Contacts](captures/09_contacts.png)
+![Contacts](img/09_contacts.png)
 
 **Informations** : prénom, nom, fonctions générales, mail 1, mail 2, téléphones, structures (avec fonction propre à chacune), notes,
 étoile (contact principal).
@@ -214,7 +217,7 @@ transfert.
 **Où** : Structures › **Importer (.xlsx)** (Réservé : comptes listés dans Réglages › Import de masse) ; **Exporter** /
 **Exporter pour transfert**.
 
-![Import de masse](captures/15_Import_de_masse.png){width=70%}
+![Import de masse](img/15_Import_de_masse.png){width=70%}
 
 **Pas à pas — importer** :
 
@@ -239,9 +242,9 @@ Les cas douteux restent « À vérifier » et ne sont jamais importés d’offic
 
 **Où** : onglet **Suivi** ; une ligne ouvre l’**espace de suivi**.
 
-![Suivi](captures/03_suivi.png)
+![Suivi](img/03_suivi.png)
 
-![Espace de suivi](captures/03b_espace_suivi.png)
+![Espace de suivi](img/03b_espace_suivi.png)
 
 **Pas à pas** :
 
@@ -293,14 +296,14 @@ envoyé.
 
 **Où** : onglet **Booking** (liste ou **Carte et trajets**).
 
-![Booking](captures/02_booking.png)
+![Booking](img/02_booking.png)
 
 **Pas à pas — créer une date** :
 
 1. **Nouvelle date** (ou depuis un suivi : **Poser une date**, ou depuis une fiche structure).
 2. Saisir les informations, **Enregistrer**.
 
-![Nouvelle date](captures/20_fenetre_nouvelle_date.png){width=60%}
+![Nouvelle date](img/20_fenetre_nouvelle_date.png){width=60%}
 
 **Informations** : artiste*, spectacle (présélectionné s’il n’y en a qu’un actif, ou celui par défaut de l’artiste), statut*, jour (ou
 plusieurs jours), structure, **lieu du concert*** (un seul champ — **Nouveau v2**), ville, code postal, type de contrat (Cession,
@@ -344,11 +347,11 @@ annulation, report.
 
 **Où** : onglet **Production** ; un clic sur une date l’ouvre.
 
-![Production](captures/05_production.png)
+![Production](img/05_production.png)
 
 ## Conditions
 
-![Conditions](captures/05_prod_conditions.png){width=90%}
+![Conditions](img/05_prod_conditions.png){width=90%}
 
 **Informations** : cachet HT, TVA de la date, % d’acompte(s), % de commission, structure qui encaisse les recettes (coproduction),
 break (billets) et texte du break (coréalisation), « Booking uniquement sur cette date ».
@@ -358,7 +361,7 @@ déclenche la question « Conserver ou recalculer ? » (F11). Si des factures so
 
 ## Suivi administratif
 
-![Suivi administratif](captures/05_prod_suivi.png){width=90%}
+![Suivi administratif](img/05_prod_suivi.png){width=90%}
 
 Étapes : Conf + FT + kit, pré-contrat complété, contrat envoyé, contrat signé, boucle technique, **Boucle communication** (date d’envoi
 saisie à la main ; un brouillon ne vaut pas envoi — K13). Boutons : **Générer le contrat**, **Contrat ↗**, **Fiche de renseignements**,
@@ -368,7 +371,7 @@ saisie à la main ; un brouillon ne vaut pas envoi — K13). Boutons : **Génér
 
 ## Factures et encaissements
 
-![Factures](captures/05_prod_factures.png){width=90%}
+![Factures](img/05_prod_factures.png){width=90%}
 
 **À quoi ça sert** : acomptes, solde, commission, autres lignes ; leur facturation (Pennylane), leur envoi, leurs encaissements.
 
@@ -402,9 +405,17 @@ après l’envoi, sans limite), « Commission à virer » (dès le premier encai
 - *« Facture existante »* au lieu de « Créer » : la ligne a déjà un numéro ou une date d’envoi : MATRICE ne crée jamais de seconde facture.
 - *Avoir « À rattacher »* : son origine n’est pas indiquée dans Pennylane ; **Rattacher…** avec motif.
 
+## Montants inconnus et TVA par défaut (1.100.0)
+
+- **Cachet vide** : acompte et solde en %, commission et part du partenaire restent **« à renseigner »** (jamais 0 €) ; un avertissement
+  s’affiche sous les lignes ; Pennylane refuse une facture d’un montant inconnu.
+- **Taux de TVA vide** : le calcul applique 5,5 % (comportement existant) et le badge **« TVA par défaut 5,5 % »** le signale.
+- **Changement de mode de l’artiste** : seules les dates **à venir**, sans opération financière et non réglées à la main, suivent ; le
+  message dit combien de dates gardent leur mode.
+
 ## Budget de la date
 
-![Budget](captures/05_prod_budget.png){width=90%}
+![Budget](img/05_prod_budget.png){width=90%}
 
 **À quoi ça sert** : budget prévisionnel et réel (dépenses, recettes de billetterie, droits et taxes, résultat, points d’équilibre).
 
@@ -420,6 +431,13 @@ jauge ≤ 300 places — K05), lignes de salaire au cachet ou sur facture, frais
 
 **Conséquences** : résultat prévisionnel, réel, partagé (coproduction) ; points d’équilibre calculés (trois scénarios) ; « budget
 incomplet » tant qu’un coût manque (G10).
+
+**État de chaque ligne (1.100.0)** : *payé* (date de paiement), *réalisé* (réel saisi), *engagé* (pièce numérotée, datée ou jointe, ou
+facture de prestataire validée), *prévu*, *inconnu*. À la première saisie d’un réel, le prévu calculé est gardé (l’écart reste lisible).
+La définition d’« engagé » attend ta confirmation (document des décisions).
+
+**Frais de billetterie (1.100.0)** : les frais à la charge de l’organisateur sont déduits du résultat (ligne « Frais de billetterie »),
+sauf si une ligne de budget « billetterie » a déjà un montant ; ils sont figés à la clôture.
 
 **Automatismes (Nouveau v2)** : lignes reportées sans double compte — trajets, repas, hébergements, déplacements de tournée, dépenses
 validées des notes de frais, factures de prestataires (sur demande) (G11).
@@ -460,9 +478,9 @@ Aucun avoir ni remboursement créé automatiquement (G01–G04).
 
 **Où** : onglet **Ticketing** ; sous chaque date, « **Relevés, recettes et indicateurs** » (Nouveau v2).
 
-![Ticketing](captures/06_ticketing.png)
+![Ticketing](img/06_ticketing.png)
 
-![Billetterie d’une date](captures/06b_billetterie.png){width=90%}
+![Billetterie d’une date](img/06b_billetterie.png){width=90%}
 
 ## Relevés des ventes (Nouveau v2)
 
@@ -509,11 +527,16 @@ la remplace.
 
 **Où** : onglet **Communication** › **Communication des dates** / **Campagnes Brevo**.
 
-![Communication](captures/07_communication.png)
+![Communication](img/07_communication.png)
+
+## Sélection de destinataires vers Brevo (1.100.0)
+
+Dans Destinataires : **Exporter (CSV)** télécharge la sélection (aucun envoi) ; **Créer une liste Brevo** crée une nouvelle liste avec
+les adresses retenues — refusé tant que le réglage n’est pas activé (décision A27), avec le message qui l’explique.
 
 ## Campagnes Brevo (Nouveau v2)
 
-![Campagnes Brevo](captures/07b_campagnes.png)
+![Campagnes Brevo](img/07b_campagnes.png)
 
 **Pas à pas** :
 
@@ -535,7 +558,7 @@ décidé (A27).
 
 **Où** : onglet **Mails**.
 
-![Mails](captures/04_mails.png)
+![Mails](img/04_mails.png)
 
 **Pas à pas — répondre** :
 
@@ -546,10 +569,22 @@ décidé (A27).
 **Boutons et options** : **Nouveau mail**, **Actualiser**, **Archiver**, **Corbeille** / **Retirer de la corbeille**, **Marquer non lu**,
 **Libellés**, **Chercher dans Gmail**, **Programmer une relance**, **Valider la suggestion** (rattachement proposé), **Afficher les images**.
 
+![Fenêtre de rédaction](img/27_fenetre_mail.png){width=70%}
+
+**Rédiger (1.100.0)** :
+
+- **plusieurs fenêtres** de rédaction ouvertes en même temps (réduire l’une avec « Réduire », en ouvrir une autre) ; chacune a son brouillon ;
+- **brouillons** gardés aussi sur le serveur : bouton **Brouillons** pour reprendre ou supprimer, y compris depuis un autre appareil ;
+  sur un compte IMAP, le brouillon est aussi copié dans le dossier « Brouillons » et retiré à l’envoi ;
+- **pièces jointes depuis un compte IMAP** : fichier du poste, de MATRICE ou de Drive (30 pièces et 25 Mo au plus) ; un **transfert**
+  reprend les pièces d’origine ; copie dans « Envoyés » ;
+- **réponse croisée** : répondre à une conversation d’un compte en envoyant depuis l’autre boîte garde le fil et le rattachement ;
+- **glisser-déposer** (ordinateur) : un mail glissé sur un dossier y est rangé (même effet que « Déplacer… »).
+
 **Comptes (Nouveau v2)** : Réglages › Messagerie : comptes et identités — Gmail (script existant) et IMAP / SMTP (OVH et fournisseurs
 standards ; mot de passe saisi par le titulaire, gardé côté serveur).
 
-![Messagerie : comptes](captures/15_Messagerie_comptes_et_identites.png){width=70%}
+![Messagerie : comptes](img/15_Messagerie_comptes_et_identites.png){width=70%}
 
 **Conséquences** :
 
@@ -569,7 +604,7 @@ agenda Google.
 
 **Où** : Réglages › Agendas des artistes ; planning de Booking.
 
-![Agendas](captures/15_Agendas_des_artistes_lecture_seule_.png){width=70%}
+![Agendas](img/15_Agendas_des_artistes_lecture_seule_.png){width=70%}
 
 **Pas à pas (écriture, Nouveau v2)** : activer l’écriture pour l’agenda du projet ; **Aperçu** des événements qui seront créés,
 modifiés ou supprimés ; **Appliquer**.
@@ -589,7 +624,7 @@ transports, matériel, carnets ATA, invitations, feuilles de route publiées et 
 **Où** : onglet **Tournées** ; une tournée s’ouvre par son nom. Réservé aux **gestionnaires de tournée** (Réglages › Tour Management ;
 par défaut anthony@ et production@).
 
-![Tournées](captures/12_tournees.png)
+![Tournées](img/12_tournees.png)
 
 ## Créer une tournée
 
@@ -599,13 +634,13 @@ par défaut anthony@ et production@).
 2. Choisir l’artiste, le nom, les **dates de Booking** qui la composent (ou « date isolée »).
 3. **Enregistrer** : l’équipe du projet (membres de l’artiste) est reprise ; les journées sont créées.
 
-![Nouvelle tournée](captures/26_fenetre_tournee.png){width=60%}
+![Nouvelle tournée](img/26_fenetre_tournee.png){width=60%}
 
 **Boutons** : **Dates et séquences** (journées sans concert, voyages), **Publier** (feuilles de route), **← Tournées**.
 
 ## Planning
 
-![Planning](captures/12_tm_planning.png)
+![Planning](img/12_tm_planning.png)
 
 **Pas à pas** : sur chaque journée, **Événement** : type (départ, balance, concert, démontage, interview…), début, fin, lieu,
 participants, **contacts locaux** (« nom ; fonction ; téléphone », un par ligne), **documents** (dépôt de fichiers), visibilité.
@@ -617,7 +652,7 @@ participants, **contacts locaux** (« nom ; fonction ; téléphone », un par li
 
 ## Équipe
 
-![Équipe](captures/12_tm_equipe.png)
+![Équipe](img/12_tm_equipe.png)
 
 **Informations** : nom, mail, téléphone, postes (musicien, technicien, chauffeur, tour manager…), périodes de présence, absences, droits
 de consultation (par poste, ajustables), régime alimentaire (réservé aux gestionnaires).
@@ -626,7 +661,7 @@ de consultation (par poste, ajustables), régime alimentaire (réservé aux gest
 
 ## Hébergements
 
-![Hébergements](captures/12_tm_hebergements.png)
+![Hébergements](img/12_tm_hebergements.png)
 
 **Pas à pas** : **Ajouter un hébergement** : nom, adresse, arrivée, départ, petit-déjeuner, parking, informations, prise en charge
 (production ou autre), coût prévu et réel, **documents de réservation** ; puis **chambres** (type, numéro, occupants).
@@ -638,20 +673,20 @@ budget de la date de concert du jour d’arrivée (ligne recalculée).
 
 ## Repas
 
-![Repas](captures/12_tm_repas.png)
+![Repas](img/12_tm_repas.png)
 
 **Pas à pas** : **Saisir des repas** (jour, moment, pris en charge par la production ou per diem, nombre, montant) ; **Reporter dans les
 budgets** : une ligne par nature et par date produite, recalculée (jamais additionnée deux fois).
 
 ## Transports
 
-![Transports](captures/12_tm_transports.png)
+![Transports](img/12_tm_transports.png)
 
 **Pas à pas** : **Ajouter un déplacement** : type (véhicule, vol, train, local, autre), libellé, jour, heures, fuseau, départ, arrivée,
 **étapes intermédiaires** (« lieu ; heure », une par ligne), véhicule, chauffeur, passagers, référence, **coût**, **payé par** (L’ArtBoristerie, un
 membre remboursé par note de frais, l’organisateur, autre), **trajet estimé** lié, **billets et justificatifs**.
 
-![Déplacement](captures/25_fenetre_deplacement.png){width=60%}
+![Déplacement](img/25_fenetre_deplacement.png){width=60%}
 
 **Conséquences** :
 
@@ -659,37 +694,39 @@ membre remboursé par note de frais, l’organisateur, autre), **trajet estimé*
 - **coût** reporté au budget de la date desservie (concert du jour d’arrivée, sinon le suivant) sur une ligne « Déplacement : … »,
   recalculée, **seulement s’il est payé par L’ArtBoristerie** ; payé par un membre et remboursé par note de frais, c’est la note de frais
   validée qui porte le coût (jamais deux fois) ; relié à un **trajet estimé**, c’est le trajet ; supprimer le déplacement
-  remet sa ligne à zéro (jamais supprimée) (G11).
+  remet sa ligne à zéro (jamais supprimée) (G11) ; un coût inconnu reste « à renseigner » (jamais 0 €) ;
+- une dépense de note de frais peut être **reliée** à un déplacement « payé par note de frais » ; ce choix ne peut plus changer tant
+  qu’une dépense y est reliée (1.100.0).
 
 **Erreurs** : *« Heure au format HH:MM »* ; *« Coût non reporté : aucune date de concert pour ce déplacement »*.
 
 ## Carte
 
-![Carte](captures/12_tm_carte.png)
+![Carte](img/12_tm_carte.png)
 
 Itinéraire de la tournée (lieux des journées, hébergements), liens vers les cartes.
 
 ## Matériel et carnets ATA
 
-![Matériel](captures/12_tm_materiel.png)
+![Matériel](img/12_tm_materiel.png)
 
 **Matériel** : inventaire par projet (désignation, quantité, valeur, provenance, état, documents), affecté à la tournée et au véhicule ;
 **liste de chargement** (déchargement en ordre inverse).
 
-![Carnets ATA](captures/12_tm_ata.png)
+![Carnets ATA](img/12_tm_ata.png)
 
 **Carnets ATA** : documents préparatoires (liste générale, pays, dates) ; échéances de validité et de retour signalées ; valeur absente =
 « à indiquer ». Le carnet officiel est délivré par la CCI.
 
 ## Invitations
 
-![Invitations](captures/12_tm_invitations.png)
+![Invitations](img/12_tm_invitations.png)
 
 **Pas à pas** : demandes d’invitations par représentation (demandeur, nombre, statut) ; quota de la date ; dépassement signalé.
 
 ## Feuilles de route et annonces
 
-![Feuilles de route](captures/12_tm_feuilles.png)
+![Feuilles de route](img/12_tm_feuilles.png)
 
 **Pas à pas** :
 
@@ -701,9 +738,18 @@ Itinéraire de la tournée (lieux des journées, hébergements), liens vers les 
 
 **Limite** : les documents apparaissent par leur nom ; ils ne s’ouvrent pas depuis la page publique (« disponibles auprès de la production »).
 
-![Annonces](captures/12_tm_annonces.png)
+![Annonces](img/12_tm_annonces.png)
 
-**Annonces** : message ciblé (équipe, postes, personnes), confirmations de lecture. (Envoi par mail : décision A18.)
+**Annonces** : message ciblé (équipe, postes, personnes), confirmations de lecture. **(1.100.0)** Cocher « Préparer aussi un mail »
+ouvre une fenêtre de rédaction **préremplie** (destinataires en copie cachée) ; **Rappel par mail aux non-lecteurs** fait de même pour
+ceux qui n’ont pas confirmé. Rien ne part sans toi (envoi automatique : décision A18).
+
+## Régisseur sans accès financier (1.100.0)
+
+Un compte qui a le module Tour Management **sans l’accès financier** voit et modifie toute la logistique (planning, équipe,
+hébergements, repas, déplacements, matériel, invitations, feuilles de route), peut **publier** et créer les liens **par personne**.
+Il ne voit **aucun montant** : colonnes et champs de coût masqués, montants gardés à part par la base, versions publiées affichées sans
+les rubriques financières ; le lien « vision générale » lui est refusé. Une publication faite par ce compte ne contient pas de montants.
 
 # Espaces individuels (Nouveau v2)
 
@@ -712,7 +758,7 @@ horaires, annonces, disponibilités, dossier administratif, notes de frais, fact
 
 **Où** : onglet **Espaces** (équipe) ; la personne utilise **espace.html** (connexion par code reçu par mail, sans mot de passe).
 
-![Espaces](captures/13_espaces.png)
+![Espaces](img/13_espaces.png)
 
 ## Créer et inviter
 
@@ -721,7 +767,7 @@ horaires, annonces, disponibilités, dossier administratif, notes de frais, fact
 1. **Nouvel espace** : nom, adresse mail, **postes** (musicien, technicien…), **projets**.
 2. **Inviter** : la personne reçoit un mail avec le lien et se connecte par code.
 
-![Nouvel espace](captures/24_fenetre_espace.png){width=60%}
+![Nouvel espace](img/24_fenetre_espace.png){width=60%}
 
 **Boutons** : **Droits par poste** (ce que chaque poste voit : feuilles de route, horaires, annonces, dossier, disponibilités, notes
 de frais, factures…), droits ajustables par personne, **Demande de disponibilité** (dates, destinataires).
@@ -740,9 +786,11 @@ de frais, factures…), droits ajustables par personne, **Demande de disponibili
 ## Factures des prestataires
 
 **Pas à pas (équipe)** : **Valider** / **Refuser** (motif) → **Noter le règlement** (date) ; **Rattacher** : tournée et ligne de
-budget ; case « Reporter le montant HT en réel sur la ligne » (facture validée).
+budget ; **Ajouter au réel** (facture validée, accès financier) ; **Retirer le report** pour l’annuler.
 
-**Conséquences** : aucun paiement automatique ; un réel déjà saisi sur la ligne n’est remplacé qu’après confirmation (E02).
+**Conséquences (1.100.0)** : le HT de la facture **s’ajoute** au réel de la ligne, une seule fois, après une confirmation qui montre le
+calcul (ex. « 180,00 € + facture 250,00 € = 430,00 € HT ») ; « Retirer le report » le soustrait (ligne vide avant : redevient vide) ;
+tant que le report existe, ni la ligne ni le HT de la facture ne changent ; aucun paiement automatique (E02).
 
 **Erreurs** : *« Montant HT de la facture non indiqué : rien n’est reporté »*.
 
@@ -752,7 +800,7 @@ budget ; case « Reporter le montant HT en réel sur la ligne » (facture valid�
 
 **Où** : onglet **Frais** (et espace individuel). Valideurs : Réglages › Notes de frais.
 
-![Frais](captures/14_frais.png)
+![Frais](img/14_frais.png)
 
 **Pas à pas** :
 
@@ -762,7 +810,7 @@ budget ; case « Reporter le montant HT en réel sur la ligne » (facture valid�
 2. **Nouvelle note** : regrouper ses dépenses (une note ne reçoit que des dépenses de la même personne, tant qu’elle est en brouillon ou à corriger), **Soumettre**.
 3. Valideur : accepter ou refuser chaque ligne (motif), **Valider** la note ; enregistrer les **avances** et les **remboursements**.
 
-![Nouvelle dépense](captures/23_fenetre_depense.png){width=60%}
+![Nouvelle dépense](img/23_fenetre_depense.png){width=60%}
 
 **Conséquences** :
 
@@ -774,6 +822,11 @@ budget ; case « Reporter le montant HT en réel sur la ligne » (facture valid�
 
 **Automatismes** : notifications de soumission et de validation (sans montant) ; document imprimable de la note.
 
+**PDF complet (1.100.0)** : un seul fichier — page de la note (tableau numéroté HT / TVA / TTC / retenu, totaux, avances, validation)
+puis les justificatifs **dans l’ordre des lignes**, chacun titré « Ligne n ». Un justificatif HEIC, WEBP ou un PDF protégé n’est jamais
+omis : une page « Ligne n » le signale (à joindre à part). Une dépense « déplacement de tournée payé par note de frais » se relie au
+déplacement : la note validée porte alors son coût dans le budget (V06, T05).
+
 **Erreurs** : *« Une TVA absente n’est jamais inventée »* : saisir au moins deux valeurs lisibles du justificatif ; *note validée non
 modifiable* : seul un valideur peut encore changer ses dépenses.
 
@@ -783,7 +836,7 @@ modifiable* : seul un valideur peut encore changer ses dépenses.
 
 **Où** : onglet **Salariés** › **Salariés** / **Embauches et paie**.
 
-![Salariés](captures/11_salaries.png)
+![Salariés](img/11_salaries.png)
 
 ## Fiches salariés
 
@@ -797,7 +850,7 @@ sécurité sociale, Congés Spectacles, IBAN / BIC, pièces d’identité, permi
 
 ## Embauches et paie (Nouveau v2)
 
-![Embauches et paie](captures/11b_paie.png)
+![Embauches et paie](img/11b_paie.png)
 
 **Pas à pas** :
 
@@ -820,9 +873,9 @@ administratif, documents, journal.
 
 **Où** : onglet **Projets** ; un artiste s’ouvre par son nom.
 
-![Projets](captures/10_projets.png)
+![Projets](img/10_projets.png)
 
-![Fiche artiste](captures/10b_fiche_artiste.png)
+![Fiche artiste](img/10b_fiche_artiste.png)
 
 **Informations** : nom*, actif, mode (booking / production), % de commission, % d’acompte (0 = sans acompte), co-producteur par défaut,
 structure administrative (référence légale et TVA), compte dédié, couleur, photo.
@@ -857,11 +910,11 @@ compte pour l’artiste), **Importer un export Movinmotion**.
 **Où** : menu à son nom › **Réglages** (Réservé : droit « Réglages » ; les réglages sensibles sont réservés aux administrateurs ;
 **Nouveau v2** : le droit « Paramètres opérationnels » donne accès seulement aux préférences et à « Véhicules et carburant »).
 
-![Réglages](captures/15_reglages.png)
+![Réglages](img/15_reglages.png)
 
 ## Pourcentages par défaut
 
-![Pourcentages](captures/15_Pourcentages_par_defaut.png){width=70%}
+![Pourcentages](img/15_Pourcentages_par_defaut.png){width=70%}
 
 Acompte (% du cachet ; 0 = sans acompte), commission booking et production, taxe CNM, coût Movinmotion par bulletin.
 **Conséquences** : appliqués aux **nouvelles** dates confirmées ; **Appliquer … aux acomptes et soldes pas encore envoyés** met à jour les
@@ -869,29 +922,29 @@ dates existantes (jamais une facture émise ; bouton masqué si l’acompte est 
 
 ## TVA et autoliquidation (Nouveau v2)
 
-![TVA](captures/15_TVA_et_autoliquidation.png){width=70%}
+![TVA](img/15_TVA_et_autoliquidation.png){width=70%}
 
 Règles émetteur × destinataire × nature (commission, cachet, part de partenaire) → taux ou **autoliquidation**. La règle la plus
 précise s’applique ; une règle ajoutée ne change jamais une facture émise (les lignes concernées sont signalées « à qualifier »).
 
 ## Véhicules et carburant (Nouveau v2)
 
-![Véhicules](captures/15_Vehicules_et_carburant.png){width=70%}
+![Véhicules](img/15_Vehicules_et_carburant.png){width=70%}
 
 Véhicules (nom, type, carburant, consommation aux 100 km, classe de péage, places), **prix du carburant** daté (saisi à la main ; source
 automatique : décision A8), point de départ des trajets. Le prix et la consommation sont copiés sur chaque trajet (référence historique).
 
 ## Notes de frais, Tour Management (Nouveau v2)
 
-![Notes de frais](captures/15_Notes_de_frais.png){width=70%}
+![Notes de frais](img/15_Notes_de_frais.png){width=70%}
 
 Valideurs des notes de frais, barème des indemnités kilométriques. **Tour Management** : gestionnaires de tournée, droits par poste.
 
-![Tour Management](captures/15_Tour_Management.png){width=70%}
+![Tour Management](img/15_Tour_Management.png){width=70%}
 
 ## Délais et automatismes
 
-![Délais](captures/15_Delais_et_automatismes.png){width=70%}
+![Délais](img/15_Delais_et_automatismes.png){width=70%}
 
 **Pas à pas** : modifier un délai (relance commerciale, rappels administratifs, factures, tâches) ou la règle des week-ends ; MATRICE
 affiche l’ancienne et la nouvelle valeur, les dossiers concernés, les nouvelles échéances, les rappels dus tout de suite ; choisir
@@ -901,7 +954,7 @@ affiche l’ancienne et la nouvelle valeur, les dossiers concernés, les nouvell
 
 ## Sécurité et profils (Nouveau v2)
 
-![Sécurité](captures/15_Securite.png){width=70%}
+![Sécurité](img/15_Securite.png){width=70%}
 
 **À quoi ça sert** : décider qui voit et fait quoi.
 
@@ -929,7 +982,7 @@ réinitialise la double authentification.
 
 ## Messagerie : comptes et identités (Nouveau v2)
 
-![Messagerie](captures/15_Messagerie_comptes_et_identites.png){width=70%}
+![Messagerie](img/15_Messagerie_comptes_et_identites.png){width=70%}
 
 **Pas à pas — ajouter un compte OVH ou IMAP** :
 
@@ -945,7 +998,7 @@ réinitialise la double authentification.
 
 ### Pennylane
 
-![Pennylane](captures/15_Pennylane.png){width=70%}
+![Pennylane](img/15_Pennylane.png){width=70%}
 
 1. Pennylane › Paramètres › Connectivité › Développeurs › Générer un jeton API (lecture et écriture : Clients, Factures clients, Devis).
 2. Réglages › Pennylane : coller le jeton (**par Anthony**), puis **Tester**.
@@ -955,7 +1008,7 @@ réinitialise la double authentification.
 
 ### Google : Drive et Gmail (scripts)
 
-![Google](captures/15_Google_Drive_et_Gmail.png){width=70%}
+![Google](img/15_Google_Drive_et_Gmail.png){width=70%}
 
 Script de **production@** (Drive, Gmail, notifications) et script de **prospection** (boîte anthony@). Ils ne se mettent **pas à jour
 seuls** : Réglages › Google indique « À jour » ou « Mise à jour nécessaire ».
@@ -975,7 +1028,7 @@ script.google.com (anthony@) ; nouvelle version de déploiement ; **Tester** (do
 
 ### Brevo
 
-![Brevo](captures/15_Brevo.png){width=70%}
+![Brevo](img/15_Brevo.png){width=70%}
 
 1. Brevo › SMTP & API › Clés API › Générer : copier la clé (xkeysib-…).
 2. Brevo › Paramètres › Sécurité › IP autorisées : désactiver le blocage des IP inconnues.
@@ -984,14 +1037,14 @@ script.google.com (anthony@) ; nouvelle version de déploiement ; **Tester** (do
 
 ### Agendas des artistes, prospection, import, budget type, modèles, contrats
 
-![Prospection](captures/15_Prospection.png){width=70%}
+![Prospection](img/15_Prospection.png){width=70%}
 
 - **Prospection** : expéditeurs, signatures (Anthony, Chloé), adresse du script.
 - **Import de masse** : comptes autorisés à importer.
 - **Budget type** : budget posé sur chaque nouvelle date en production (rôles, tarifs par jauge, cachet / facture).
 - **Modèles de mail** et **Contrats** (modèles Google Doc ; jamais écrasés ni supprimés).
 
-![Budget type](captures/15_Budget_type.png){width=70%}
+![Budget type](img/15_Budget_type.png){width=70%}
 
 # Parcours par profil
 
