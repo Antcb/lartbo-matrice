@@ -12,6 +12,7 @@ const outils = new Function(`${pick(/export const MAIL_RE = .*;/)}\n${pick(/cons
 const k = readFileSync(new URL('../../js/constants.js', import.meta.url), 'utf8');
 assert.deepEqual(R.EVENT_KINDS, eval(/export const EVENT_KINDS = (\[.*?\]);/.exec(k)[1]));
 assert.deepEqual(R.PRICING, eval(/export const PRICING = (\[.*?\]);/.exec(k)[1]));
+assert.deepEqual(R.LIEU_CONFIGS, eval(/export const LIEU_CONFIGS = (\[.*?\]);/.exec(k)[1]));   // chantier v2, §40
 
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; }; const eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; };
 const TYPES = ['Festival', 'Salle', 'Scène de Musiques Actuelles', 'Association'];
@@ -413,4 +414,14 @@ const D = '2026-12-01T10:00:00.000Z';
 eq([{email: 'a@x.example', brevo_at: '2026-12-01T10:00:05.000Z', brevo_error: null}, {email: 'b@x.example', brevo_at: '2026-12-01T10:00:05.000Z', brevo_error: 'Fiche désabonnée'},
   {email: 'c@x.example', brevo_at: null}, {email_2: 'd@x.example', brevo_at: '2026-11-30T09:00:00.000Z', brevo_error: null}, {phone: '06'}].map(c => R.etatBrevo(c, D)),
   ['synchronisé', 'échec', 'en attente', 'en attente', 'sans e-mail (non concerné)'], 'bilan Brevo : synchronisé / échec / en attente (réponse antérieure au lot = en attente) / non concerné');
+// chantier v2 (§40) : configuration et code postal des salles / festivals — libellés lus, valeur inconnue rejetée, export de transfert
+const V1 = {structures: [L(2, {ref: 'V', name: 'Salle Véga', postal_code: '44000'})],
+  lieux: [L(2, {sref: 'V', name: 'Grande salle', configuration: 'plein air', postal_code: '44100'}), L(3, {sref: 'V', name: 'Patio', configuration: 'dehors'}), L(4, {sref: 'V', name: 'Club'})]};
+const pV1 = plan(V1, base0());
+eq(pV1.ops.filter(o => o.table === 'structure_events').map(o => [o.valeurs.name, o.valeurs.configuration ?? null, o.valeurs.postal_code ?? null]),
+  [['Grande salle', 'plein_air', '44100'], ['Club', null, null]], 'configuration lue par son libellé (accents et majuscules ignorés), vide = non renseignée ; code postal gardé');
+eq(`${ligne(pV1, 'Salles / Festivals', 3).statut} · ${ligne(pV1, 'Salles / Festivals', 3).motif}`, 'rejet · Configuration inconnue : « dehors » (Intérieur, Plein air ou Mixte)', 'configuration inconnue : ligne rejetée avec le motif');
+const tV = R.rangeesTransfert([{id: 's-v', name: 'Salle Véga'}], {structures: [{id: 's-v', name: 'Salle Véga'}], contacts: [], contact_structures: [],
+  structure_events: [{id: 'e-1', structure_id: 's-v', name: 'Grande salle', configuration: 'mixte', postal_code: '44100'}]});
+eq([tV[0].l[0].configuration, tV[0].l[0].postal_code], ['Mixte', '44100'], 'transfert : configuration écrite par son libellé, code postal repris');
 console.log(`Import Excel (règles) : ${n}/${n} cas vérifiés.`);

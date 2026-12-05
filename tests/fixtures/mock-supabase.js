@@ -54,7 +54,7 @@
         body: '**Confirmation envoyée** · Salle Exemple\n**Objet :** Confirmation Artiste Alpha\n\nBonjour Camille',
         body_html: '<div>Bonjour <b>Camille</b>,</div><table width="400" align="center"><tr><td colspan="2">Cachet : 4 000 € HT</td></tr></table><div><a href="https://example.com/fiche">Fiche de renseignements</a></div>' },
     ],
-    prospect_files: [], budget_lines: [], spectacles: [], structure_events: [], project_logs: [], project_members: [], attachments: [],
+    prospect_files: [], budget_lines: [], trajets: [], ticket_releves: [], ndf_notes: [], ndf_depenses: [], ndf_avances: [], tournees: [], tournee_membres: [], tournee_evenements: [], tournee_hebergements: [], tournee_repas: [], tournee_transports: [], materiel: [], ata_carnets: [], guest_demandes: [], tournee_publications: [], tournee_liens: [], tournee_annonces: [], tournee_regimes: [], espace_comptes: [], espace_dispos: [], dispo_demandes: [], dispo_reponses: [], espace_modifs: [], prestataire_factures: [], profils: [], utilisateur_profils: [], mail_comptes: [], mail_rattachements: [], campagnes_selections: [], campagnes_lettres: [], spectacles: [], structure_events: [], project_logs: [], project_members: [], attachments: [],
     notifications: [{ id: 'nt-1', title: 'Notification de test', body: 'Artiste Alpha', created_at: new Date().toISOString(), read_by: [], show_id: 'sh-1' }],
     employees: [{ id: 'em-1', last_name: 'EXEMPLE', first_name: 'Dominique', email: 'dominique@example.com', active: true, info: {}, docs: [], form_token: 'jeton-rh-test-00000001' }],
     mail_templates: [{ id: 'mt-1', project_id: ART, kind: 'confirmation', name: 'Confirmation (test)', subject: 'Confirmation {{artiste}}', html: '<div>Bonjour {{contact}}</div>', attachments: [] }],
@@ -83,16 +83,24 @@
       // seulement, instant de la désactivation posé par le serveur (gardé tant que la catégorie reste désactivée)
       if (table === 'user_preferences' && st.op === 'upsert') { const p = st.patch, email = String(p.email || '').trim().toLowerCase();
         if (email !== USER) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy for table "user_preferences"' } };
-        const OK = ['contrats_confirmer', 'contrats_envoyer', 'contrats_signer', 'relances_prospection', 'reponses_mails', 'echeances_fin', 'rappels_production', 'formulaires'];
+        const OK = ['contrats_confirmer', 'contrats_envoyer', 'contrats_signer', 'relances_prospection', 'reponses_mails', 'echeances_admin', 'echeances_fin', 'rappels_production', 'formulaires', 'tournees', 'disponibilites', 'invitations', 'notes_frais', 'validations'];
         const bad = Object.keys(p.notif_off || {}).find(k => !OK.includes(k)); if (bad) return { data: null, error: { code: 'P0001', message: 'Catégorie de notifications inconnue ou impossible à désactiver : ' + bad } };
         let r = rows.find(x => x.email === email); const avant = r?.notif_off || {}, now = window.__SERVER_NOW || new Date().toISOString();
-        const off = Object.fromEntries(Object.keys(p.notif_off || {}).map(k => [k, avant[k] || now]));
+        const off = !('notif_off' in p) ? avant : Object.fromEntries(Object.keys(p.notif_off || {}).map(k => [k, avant[k] || now]));   // colonne absente de l'envoi : inchangée (comme la base)
         // coupure terminée (catégorie réactivée) : gardée par le serveur seul [début, fin] (valeur du client ignorée)
         const coup = structuredClone(r?.notif_coupures || {});
         for (const k of Object.keys(avant)) if (!(k in off)) (coup[k] ||= []).push([avant[k], now]);
-        if (!r) { r = { email, created_at: now }; rows.push(r); } Object.assign(r, { notif_off: off, notif_coupures: coup, updated_at: now });
+        // (chantier v2, migration v2_06) canaux et récapitulatif : valeurs connues seulement (imitation de user_preferences_canaux_guard)
+        const canaux = p.notif_canaux ?? r?.notif_canaux ?? {}, recap = 'notif_recap' in p ? p.notif_recap : r?.notif_recap ?? null;
+        if (Object.values(canaux).some(v => !['les_deux', 'matrice', 'mail'].includes(v))) return { data: null, error: { code: 'P0001', message: 'Canal inconnu' } };
+        if (recap && !['quotidien', 'hebdo', 'immediat'].includes(recap.frequence)) return { data: null, error: { code: 'P0001', message: 'Récapitulatif illisible' } };
+        if (!r) { r = { email, created_at: now }; rows.push(r); } Object.assign(r, { notif_off: off, notif_coupures: coup, notif_canaux: canaux, notif_recap: recap, ...('messagerie' in p ? { messagerie: p.messagerie } : {}), updated_at: now });
         return { data: clone(st.single ? r : [r]), error: null }; }
       if (st.op === 'select') { let d = rows.filter(match); if (st.range) d = d.slice(st.range[0], st.range[1] + 1); return { data: clone(st.single ? d[0] : d), error: null }; }
+      // (relecture du 05/12/2026) imitation de mail_brouillons_guard : une mise à jour doit augmenter la version (sinon refus 40001)
+      if (table === 'mail_brouillons' && st.op === 'update' && rows.filter(match).some(r => !(Number(st.patch.version) > Number(r.version ?? 1))))
+        return { data: null, error: { code: '40001', message: 'Brouillon modifié ailleurs entre-temps' } };
+      if (table === 'mail_brouillons' && st.op === 'insert' && st.patch && !Array.isArray(st.patch) && st.patch.version == null) st.patch.version = 1;
       if (st.op === 'update') {
         const d = rows.filter(match);
         d.forEach(r => {
@@ -112,6 +120,9 @@
         return { data: null, error: { code: 'PGRST204', message: `Could not find the '${window.__MISSING_COL[table]}' column of '${table}' in the schema cache` } };
       if (st.op === 'insert') { const arr = (Array.isArray(st.patch) ? st.patch : [st.patch]).map(r => ({ id: uid(), ...r }));
         // imitation des valeurs par défaut de import_lots (v1.81) : date de création et auteur posés par la base
+        // imitation de la garde tournee_liens (chantier v2, migration v2_08) : jeton posé par la base
+        if (table === 'tournee_liens') arr.forEach(r => { r.token = (uid() + uid()).replace(/-/g, '').slice(0, 64); r.created_at ||= new Date().toISOString(); });
+        if (table === 'tournee_annonces' || table === 'tournee_publications') arr.forEach(r => { r.created_at ||= new Date().toISOString(); r.publie_le ||= r.created_at; r.lectures ||= {}; });
         if (table === 'import_lots') arr.forEach(r => { r.created_at ||= window.__SERVER_NOW || new Date().toISOString(); r.auteur ||= USER; r.lignes ||= []; r.brevo ||= []; });
         // imitation du déclencheur budget_lines_mark_created (v1.67) : première ligne d'une date sans budget → shows.budget_created_at
         if (table === 'budget_lines') for (const r of arr){ const sh = r.show_id && DB.shows.find(x => x.id === r.show_id);
@@ -123,7 +134,13 @@
       if (st.op === 'upsert' && table === 'settings') { const now = window.__SERVER_NOW || new Date().toISOString(), arr = Array.isArray(st.patch) ? st.patch : [st.patch];
         st.patch = arr.map(p => p.key !== 'delais' || !p.value || typeof p.value !== 'object' ? p : { ...p, value: Object.fromEntries(Object.entries(p.value).map(([k, l]) =>
           [k, Array.isArray(l) ? l.map(v => v && typeof v === 'object' ? { ...v, ...(v.from === '@enregistrement' ? { from: now } : {}), ...(v.at === '@enregistrement' ? { at: now } : {}) } : v) : l])) }); }
-      if (st.op === 'upsert') { const arr = Array.isArray(st.patch) ? st.patch : [st.patch]; arr.forEach(p => { const r = rows.find(x => (p.id && x.id === p.id) || (p.key && x.key === p.key)); r ? Object.assign(r, p) : rows.push({ ...p }); }); return { data: clone(arr), error: null }; }
+      if (st.op === 'upsert') { const arr = Array.isArray(st.patch) ? st.patch : [st.patch];
+        // (chantier v2) clé par adresse (utilisateur_profils) et identifiant posé par la base pour une ligne nouvelle ; .single() : la ligne
+        // (clé par adresse seulement pour utilisateur_profils, par membre pour tournee_regimes : les autres tables gardent id / key)
+        const cle = { utilisateur_profils: 'email', tournee_regimes: 'membre_id' }[table];
+        const out = arr.map(p => { const r = rows.find(x => (p.id && x.id === p.id) || (p.key && x.key === p.key) || (!p.id && !p.key && cle && p[cle] && x[cle] === p[cle]));
+          if (r) return Object.assign(r, p); const n = { ...(st.single && !p.id && !p.key && !cle ? { id: uid() } : {}), ...p }; rows.push(n); return n; });
+        return { data: clone(st.single ? out[0] : out), error: null }; }
       // window.__DELETE_ERROR = { table: {code, message} } : suppression refusée par la base (ex. clé étrangère, v1.60.3)
       if (st.op === 'delete' && window.__DELETE_ERROR && window.__DELETE_ERROR[table]) return { data: null, error: window.__DELETE_ERROR[table] };
       if (st.op === 'delete') { const keep = rows.filter(r => !match(r)); rows.length = 0; rows.push(...keep); return { data: null, error: null }; }
@@ -158,6 +175,33 @@
       payments: DB.show_payments.filter(r => r.show_id === id).length, budget_lines: DB.budget_lines.filter(r => r.show_id === id).length,
       tasks: DB.tasks.filter(r => r.show_id === id).length, closures: DB.result_closures.filter(r => r.show_id === id).length }; };
   const RPC = {
+    // chantier v2 §64–§68 (imitation simplifiée des fonctions espace_*, migration v2_09) : window.__ESPACE = réponse d'espace_donnees
+    espace_donnees: () => window.__ESPACE || { etat: 'sans_acces' },
+    mes_droits: () => window.__DROITS ?? null,   // chantier v2 §16 : droits du compte (null = tous)
+    // v2_20 (§9, 05/12/2026) : versions publiées SANS rubriques financières (imitation de tournee_publications_logistique)
+    tournee_publications_logistique: ({ p_tournee }) => { const sans = j => Array.isArray(j) ? j.map(sans) : j && typeof j === 'object' ? Object.fromEntries(Object.entries(j).filter(([k]) => !['finances', 'cout', 'cout_prevu', 'cout_reel', 'montant', 'payeur', 'prise_en_charge', 'cachet_ht'].includes(k)).map(([k, v]) => [k, sans(v)])) : j;
+      return (DB.tournee_publications || []).filter(p => p.tournee_id === p_tournee).map(p => ({ ...p, contenus: sans(p.contenus) })); },
+    espace_dispo: () => true, espace_dispo_repondre: () => true, espace_annonce_lue: () => true, espace_invitation: () => 'id-invitation',
+    espace_modif: ({ p_champ }) => ['email', 'iban', 'bic', 'ssn', 'first_name', 'last_name', 'id_no', 'passport_no'].includes(p_champ) ? 'a_valider' : 'appliquee',
+    espace_depense: () => 'id-depense', espace_facture: () => 'id-facture',
+    // v2_19 (§6, 05/12/2026) : imitation de prestataire_facture_reporter — le HT S'AJOUTE au réel ; retrait = soustraction
+    prestataire_facture_reporter: ({ p_id, p_ligne, p_ajouter }) => { const f = DB.prestataire_factures.find(x => x.id === p_id);
+      if (p_ajouter){ if (f.reporte_ligne) throw Object.assign(new Error('Facture déjà reportée sur une ligne : retire d’abord ce report'), { code: 'P0001' });
+        const l = DB.budget_lines.find(x => x.id === p_ligne); const v = Math.round(((l.amount == null ? 0 : Number(l.amount)) + Number(f.montant_ht)) * 100) / 100;
+        Object.assign(f, { reporte_ht: f.montant_ht, reporte_ligne: l.id, reporte_sur_vide: l.amount == null }); l.amount = v; return v; }
+      const l = DB.budget_lines.find(x => x.id === f.reporte_ligne); const v = l.amount == null ? null : Math.round((Number(l.amount) - Number(f.reporte_ht)) * 100) / 100;
+      l.amount = f.reporte_sur_vide && v != null && Math.abs(v) < 0.005 ? null : v; Object.assign(f, { reporte_ht: null, reporte_ligne: null, reporte_sur_vide: null }); return v; },
+    espace_modif_traiter: ({ p_id, p_valider }) => { const m = DB.espace_modifs.find(x => x.id === p_id); if (m) m.statut = p_valider ? 'appliquee' : 'refusee'; return p_valider ? 'appliquee' : 'refusee'; },
+    // chantier v2 §61 (imitation de route_get / route_lu, migration v2_08) : dernière version publiée pour le destinataire du lien
+    route_get: ({ p_token }) => { const l = DB.tournee_liens.find(x => x.token === p_token); if (!l) return { etat: 'inconnu' }; if (l.revoque_le) return { etat: 'revoque' };
+      const t = DB.tournees.find(x => x.id === l.tournee_id), p = DB.tournee_publications.filter(x => x.tournee_id === l.tournee_id).sort((a, b) => b.version - a.version)[0];
+      if (!p) return { etat: 'non_publie', tournee: t?.nom }; let c = l.membre_id ? p.contenus.membres[l.membre_id] : p.contenus.general;
+      if (!c) return { etat: 'non_concerne', tournee: t?.nom };
+      if (l.rubriques?.length){ c = { ...c, jours: c.jours.map(j => Object.fromEntries(Object.entries(j).filter(([k]) => ['date', 'titre', ...l.rubriques].includes(k)))) }; if (!l.rubriques.includes('equipe')) delete c.equipe; }
+      return { etat: 'ok', tournee: t?.nom, version: p.version, publie_le: p.publie_le || new Date().toISOString(), feuille: c,
+        annonces: DB.tournee_annonces.filter(a => a.tournee_id === l.tournee_id && (!l.membre_id || (a.destinataires || []).includes(l.membre_id))).map(a => ({ id: a.id, titre: a.titre, texte: a.texte, importante: a.importante, le: a.created_at || new Date().toISOString(), lue: !!(a.lectures || {})[l.membre_id] })) }; },
+    route_lu: ({ p_token, p_annonce }) => { const l = DB.tournee_liens.find(x => x.token === p_token && !x.revoque_le); const a = l && DB.tournee_annonces.find(x => x.id === p_annonce);
+      if (!a || !l.membre_id) return false; a.lectures = { ...(a.lectures || {}), [l.membre_id]: new Date().toISOString() }; return true; },
     // (v1.82) rétablissement des relances suspendues par un message rattaché ailleurs (imitation de mail_restore_relances)
     mail_restore_relances: ({ p_prospect }) => { let n = 0;
       for (const t of DB.tasks) if (t.prospect_id === p_prospect && t.status === 'Cancelled' && /Suspendue automatiquement/.test(t.notes || '')) { t.status = 'To Do'; t.done_at = null; t.notes += '\nRétablie à la main.'; n++; }
@@ -323,7 +367,7 @@
     })(),
     // v1.68 : correction d'une facture émise (déverrouillage explicite) — mêmes contrôles que la fonction SQL facture_corriger
     // (essayée sur une vraie base PostgreSQL : supabase/repetitions/2026-11-26_v1.68_correction_facture_essai.sql)
-    facture_corriger: ({ p_payment, p_amount, p_pct, p_vat, p_motif }) => {
+    facture_corriger: ({ p_payment, p_amount, p_pct, p_vat, p_motif, p_regime }) => {   // v2_02 : + régime de TVA
       const D = window.__DB, err = (m, code = 'P0001') => { throw Object.assign(new Error(m), { code }); };
       const m = String(p_motif ?? '').replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, ''); if (!m) err('Motif obligatoire pour corriger une facture émise', '22023');
       if (m.length > 500) err('Motif trop long (500 caractères au plus)', '22023');
@@ -335,12 +379,14 @@
       const f = v => v != null && String(v).trim() !== '';
       if (!['sent_at', 'paid_at', 'invoice_number', 'pennylane_id'].some(k => f(r[k]))) err('Facture pas encore émise : elle se modifie directement dans le tableau');
       if (p_amount == null || !Number.isFinite(Number(p_amount)) || p_amount < 0 || p_amount >= 1e8) err('Montant HT à saisir (0 ou plus, moins de 100 millions)', '22023');
-      const amount = Math.round(p_amount * 100) / 100, n = v => v == null ? null : Number(v);
-      if (amount === n(r.amount) && n(p_pct) === n(r.pct) && n(p_vat) === n(r.vat_rate)) err('Aucun changement à enregistrer', '22023');
-      const before = { amount: n(r.amount), pct: n(r.pct), vat_rate: n(r.vat_rate) };
-      Object.assign(r, { amount, pct: n(p_pct), vat_rate: n(p_vat) });
+      const amount = Math.round(p_amount * 100) / 100, n = v => v == null ? null : Number(v), reg = f(p_regime) ? String(p_regime).trim() : null;
+      if (reg && !['autoliquidation', 'non_soumise'].includes(reg)) err('Régime de TVA inconnu', '22023');
+      if (reg && n(p_vat)) err('Autoliquidation ou non soumise : la TVA facturée est de 0 %', '22023');
+      if (amount === n(r.amount) && n(p_pct) === n(r.pct) && n(p_vat) === n(r.vat_rate) && reg === (r.vat_regime ?? null)) err('Aucun changement à enregistrer', '22023');
+      const before = { amount: n(r.amount), pct: n(r.pct), vat_rate: n(r.vat_rate), vat_regime: r.vat_regime ?? null };
+      Object.assign(r, { amount, pct: n(p_pct), vat_rate: n(p_vat), vat_regime: reg });
       D.facture_corrections.push({ id: D.facture_corrections.length + 1, at: new Date().toISOString(), actor: USER, payment_id: r.id, show_id: r.show_id,
-        invoice_number: r.invoice_number ?? null, motif: m, before, after: { amount, pct: n(p_pct), vat_rate: n(p_vat) } });
+        invoice_number: r.invoice_number ?? null, motif: m, before, after: { amount, pct: n(p_pct), vat_rate: n(p_vat), vat_regime: reg } });
       return { ok: true, row: r }; },
     // v1.67 : ligne Movinmotion posée seulement s'il y a une ligne de salaire AU CACHET (même règle que la fonction SQL)
     ensure_movinmotion: ({ p_show }) => { const D = window.__DB, sh = (D.shows || []).find(x => x.id === p_show); if (!sh || sh.prod_mode === 'booking') return null;
@@ -618,7 +664,7 @@
       return {
         from: table => builder(table, String(url)),
         // window.__RPC_ERROR = { nom: {code, message} } : la fonction de la base répond par cette erreur (fonction absente, refus…)
-        rpc: async (name, args) => { window.__calls.push({ rpc: name, args, url: String(url) }); const e = window.__RPC_ERROR && window.__RPC_ERROR[name];
+        rpc: async (name, args) => { window.__calls.push({ rpc: name, args, url: String(url), ...(name === 'mes_droits' ? { op: 'select' } : {}) });   /* mes_droits : lecture seule (chantier v2) */ const e = window.__RPC_ERROR && window.__RPC_ERROR[name];
           if (e) return { data: null, error: e };
           // (v1.66.5) refus d'une fonction (exception levée par sa garde) : rendu comme la base, en erreur avec son code
           const f = RPC[name]; try { return { data: f ? clone(f(args || {})) : null, error: null }; } catch (err) { if (!err?.code) throw err; return { data: null, error: { code: err.code, message: err.message } }; } },
@@ -649,7 +695,7 @@
         auth: {
           getSession: async () => ({ data: { session: window.__NO_SESSION ? null : { user: { email: USER } } } }),
           onAuthStateChange: cb => { window.__AUTH_CB = cb; return { data: { subscription: { unsubscribe() {} } } }; },   // window.__AUTH_CB(ev, session) : événement simulé
-          signOut: async () => ({ error: null }), signInWithPassword: async () => ({ data: {}, error: null }), signInWithOtp: async () => ({ error: null }),
+          signOut: async () => ({ error: null }), signInWithPassword: async () => ({ data: {}, error: null }), signInWithOtp: async () => ({ error: null }), verifyOtp: async () => ({ data: {}, error: null }),
         },
       };
     },

@@ -8,7 +8,7 @@ import { importAutorise, suiviClosed, byId, eventsOfStructure, isInactive, relan
 import { S } from '../state.js';
 import { archivedTag, curTab, fold, pstBadge, showEditBtn, showRowAttrs, showRowDate, stBadge, stSelect, tabsBar, tag, viewHead } from '../ui/bits.js';
 import { cAc, cIn, cSel } from '../ui/cells.js';
-import { ADMIN_FIELDS, EVENT_KINDS, PRICING, isOff } from '../constants.js';
+import { ADMIN_FIELDS, EVENT_KINDS, LIEU_CONFIGS, PRICING, isOff } from '../constants.js';
 import { acInput } from '../ui/autocomplete.js';
 import { esc, eur, fmtDate, hayOf, md, nameRank, norm, period, url } from '../utils.js';
 import { suiviCard } from './suivi.js';
@@ -106,7 +106,7 @@ function homeTab(st, contacts, events){
 
 function eventsTab(st, events){
   return `<div class="vh-actions mb"><button class="btn primary" data-act="newEvent" data-id="${st.id}">Ajouter un festival, une salle ou un événement</button></div>
-  <div class="tbl-wrap"><table><thead><tr><th>Type</th><th>Nom</th><th>Début</th><th>Fin</th><th>Période habituelle</th><th>Lieu</th><th>Ville</th><th class="num">Jauge</th><th>Payant / gratuit</th><th class="num">Prix moyen (€)</th><th>Notes</th><th></th></tr></thead><tbody>
+  <div class="tbl-wrap"><table><thead><tr><th>Type</th><th>Nom</th><th>Début</th><th>Fin</th><th>Période habituelle</th><th>Lieu</th><th>Code postal</th><th>Ville</th><th>Configuration</th><th class="num">Jauge</th><th>Payant / gratuit</th><th class="num">Prix moyen (€)</th><th>Notes</th><th></th></tr></thead><tbody>
   ${events.map(e=>`<tr>
     <td>${cSel('structure_events',e.id,'kind',e.kind,EVENT_KINDS)}</td>
     <td>${cIn('structure_events',e.id,'name',e.name,'text','style="font-weight:700"')}</td>
@@ -114,12 +114,14 @@ function eventsTab(st, events){
     <td>${cIn('structure_events',e.id,'date_end',e.date_end,'date')}</td>
     <td>${cIn('structure_events',e.id,'period',e.period,'text','placeholder="ex. 2e week-end de juillet"')}</td>
     <td>${cIn('structure_events',e.id,'place',e.place)}</td>
+    <td>${cIn('structure_events',e.id,'postal_code',e.postal_code)}</td>
     <td style="min-width:160px">${cAc('cities','structure_events',e.id,'city',e.city,{text:e.city||'', placeholder:'Ville'})}</td>
+    <td>${cSel('structure_events',e.id,'configuration',e.configuration,LIEU_CONFIGS)}</td>
     <td class="num">${cIn('structure_events',e.id,'capacity',e.capacity,'number','class="narrow"')}</td>
     <td>${cSel('structure_events',e.id,'pricing',e.pricing,PRICING)}</td>
     <td class="num">${cIn('structure_events',e.id,'price_avg',e.price_avg,'number','class="narrow"')}</td>
     <td>${cIn('structure_events',e.id,'notes',e.notes)}</td>
-    <td><button class="btn icon sm ghost danger" data-act="delEvent" data-id="${e.id}" aria-label="Supprimer">✕</button></td></tr>`).join('') || '<tr><td colspan="12" class="empty">Aucun festival, salle ou événement renseigné pour cette structure.</td></tr>'}
+    <td><button class="btn icon sm ghost danger" data-act="delEvent" data-id="${e.id}" aria-label="Supprimer">✕</button></td></tr>`).join('') || '<tr><td colspan="14" class="empty">Aucun festival, salle ou événement renseigné pour cette structure.</td></tr>'}
   </tbody></table></div>`;
 }
 
@@ -152,6 +154,9 @@ export function structuresFiltrees(){
   const sel = S.structTags || [];
   let rows = S.showInactiveStructs ? S.db.structures : S.db.structures.filter(s => !isInactive(s));
   if (sel.length) rows = rows.filter(s => sel.some(t => (s.tags||[]).includes(t)));   // au moins un des types choisis (OU, décision d'Anthony du 01/11/2026)
+  // configuration des lieux (chantier v2, §40) : au moins une salle / un festival de la structure dans cette configuration
+  const cfg = S.structConfig;
+  if (cfg) rows = rows.filter(s => eventsOfStructure(s.id).some(e => cfg === 'non_renseigne' ? !e.configuration : e.configuration === cfg));
   if (words.length) rows = rows.filter(s => { const hay = hayOf([s.name,...eventsOfStructure(s.id).map(e=>e.name),s.address,s.city,s.postal_code,s.department_code,s.department_name,s.region,s.country,...(s.tags||[]),
       // les contacts de la structure : nom, mails, téléphones (on retrouve une structure par le mail d'un de ses contacts)
       ...linksOfStructure(s.id).flatMap(c => [c.display_name, c.email, c.email_2, c.phone, c.phone_2]), s.generic_email, s.generic_phone].join(' '));   // + coordonnées génériques (v1.81)
@@ -184,7 +189,8 @@ export function viewStructures(){
       <details class="tag-dd" ${S.tagDdOpen ? 'open' : ''}><summary class="sel">${sel.length ? `Types (${sel.length})` : 'Tous les types'}</summary>
         <div class="tag-dd-list" role="group" aria-label="Filtrer par type">${tags.map(t => `<button type="button" class="ac-item ${sel.includes(t)?'on':''}" data-act="filterTag" data-tag="${esc(t)}" aria-pressed="${sel.includes(t)}"><span class="pp-box" aria-hidden="true">${sel.includes(t)?'✓':''}</span>${esc(t)} <span class="n">${counts.get(t)}</span></button>`).join('')}</div></details>
       ${sel.map(t => `<button type="button" class="tag-chip on" data-act="filterTag" data-tag="${esc(t)}" aria-label="Retirer le filtre ${esc(t)}">${esc(t)} ✕</button>`).join('')}
-      ${sel.length ? '<button type="button" class="btn sm ghost" data-act="filterTag" data-tag="">Tout afficher</button>' : ''}</div>` : '';
+      ${sel.length ? '<button type="button" class="btn sm ghost" data-act="filterTag" data-tag="">Tout afficher</button>' : ''}
+      <select class="sel" data-struct-config aria-label="Configuration des salles et festivals"><option value="">Toutes les configurations</option>${[...LIEU_CONFIGS, ['non_renseigne', 'Non renseignée']].map(([k, l]) => `<option value="${k}" ${S.structConfig === k ? 'selected' : ''}>Lieux : ${esc(l)}</option>`).join('')}</select></div>` : '';
   // sélection (v1.81) : gardée d'un filtre à l'autre ; « tout sélectionner » prend TOUS les résultats filtrés, au-delà des 300 affichés
   const nSel = S.selStructs.size, tous = rows.length && rows.every(s => S.selStructs.has(s.id));
   const ids = nSel ? new Set(rows.map(s => s.id)) : null, horsListe = nSel ? [...S.selStructs].filter(id => !ids.has(id)).length : 0;   // Set : rapide sur 6 000 lignes

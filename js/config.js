@@ -1,7 +1,7 @@
 /**
  * Réglages : adresse et clé publique Supabase, équipe autorisée, numéro de version.
  */
-export const APP_VERSION = '1.82.1';   // ← incrémenté par tools/bump_version.py (voir CHANGELOG.md)
+export const APP_VERSION = '1.100.2';   // ← incrémenté par tools/bump_version.py (voir CHANGELOG.md)
 
 /**
  * Espace de test : …/lartbo-matrice/?test bascule l'application de ce navigateur sur le projet Supabase « Lartbo-matrice-test »
@@ -15,7 +15,7 @@ export const APP_VERSION = '1.82.1';   // ← incrémenté par tools/bump_versio
 export const PUBLIC_PAGE = (() => {
   if (document.body?.classList.contains('fiche-page')) return true;
   let p = location.pathname; try { p = decodeURIComponent(p); } catch { /* adresse mal encodée : prise telle quelle */ }
-  return /(^|\/)(fiche|artiste|rh)(\.html?)?\/?$/i.test(p);
+  return /(^|\/)(fiche|artiste|rh|route|espace)(\.html?)?\/?$/i.test(p);
 })();
 export const ENV = (() => {
   try {

@@ -3,8 +3,8 @@
 //    le mot, puis les mots du nom, puis le mot trouvé au milieu d'un mot (« Communauté »), puis les autres champs (ville, contacts) ;
 //    classement AVANT la limite d'affichage (300 lignes) ; filtres et recherches par ville / contact gardés. Même règle dans le
 //    composant partagé de suggestions (champ « Structure » d'un suivi).
-// 2. Suivi, « Lieu du concert » : seulement les lieux de la structure ; sans correspondance, « Rechercher un autre lieu ou une ville »
-//    proposé dans la liste ; recherche élargie seulement après ce clic ; lieu enregistré inchangé tant qu'aucun lieu n'est choisi.
+// 2. Suivi, « Lieu du concert » : remplacé par le fonctionnement du chantier v2 (§8 du cahier du 03/12/2026 : recherche élargie
+//    automatique dès la saisie) — cas dans tests/e2e/lieu-suivi-v2.spec.js.
 import { test, expect } from '@playwright/test';
 import { openApp, expectClean } from './helpers.js';
 
@@ -73,119 +73,5 @@ test('Composant partagé (champ « Structure » d’un suivi) : « Naute » → 
   await expect(items.nth(0)).toContainText('La Naute');
   await expect(items.nth(1)).toContainText('Naute Festival');
   await page.keyboard.press('Escape');
-  expectClean(ctx);
-});
-
-const EVTS = [
-  { id: 'ev-a', structure_id: 'st-1', name: 'Zz Grande Salle', place: '3 rue du Lieu', city: 'Ailleurs-Ville' },
-  { id: 'ev-b', structure_id: 'st-1', name: 'Zz Fest d’Été', place: null, city: 'Ville-Fest' },
-  { id: 'ev-c', structure_id: 'st-2', name: 'Zz Autre Festival', place: null, city: 'Bourg-Test' },
-];
-test('Suivi, « Lieu du concert » : lieux de la structure seulement ; sans correspondance, « Rechercher un autre lieu ou une ville » ; recherche élargie après ce clic seulement ; lieu enregistré inchangé', async ({ page }) => {
-  const ctx = await openApp(page);
-  const appels = { geo: 0 };
-  await page.route(/data\.geopf\.fr|photon\.komoot\.io/, r => { appels.geo++; r.fulfill({ contentType: 'application/json', body: '{"features":[]}' }); });
-  await charger(page);
-  await page.evaluate(async evts => { const { S, touch } = await import('./js/state.js');
-    for (const r of evts) { (window.__DB.structure_events ||= []).push(structuredClone(r)); (S.db.structure_events ||= []).push(structuredClone(r)); } touch('structure_events');
-    const { save } = await import('./js/data.js');
-    await save('prospects', 'pr-1', { project_ids: ['art-a'], venue: 'Zz Lieu Enregistré', city: 'Rennes', lat: 48.11, lng: -1.68 }, { rerender: false });
-    window.__calls.length = 0;
-    await (await import('./js/actions.js')).ACTIONS.openSuivi({ dataset: { id: 'pr-1' } }); }, EVTS);
-  const ecritures = () => page.evaluate(() => window.__calls.filter(c => c.op !== 'select').map(c => c.table + ':' + c.op));
-  const lieu = () => page.evaluate(() => { const p = window.__DB.prospects.find(p => p.id === 'pr-1'); return [p.venue, p.city]; });
-  const inp = page.locator('.ws-who .ac[data-ac=lieuxStructure] .ac-input');
-  await expect(inp).toHaveValue('Zz Lieu Enregistré');
-  // ouverture du champ : les lieux de la structure, rien d'autre
-  await inp.focus();
-  const items = page.locator('.ac-list .ac-item');
-  await expect(items).toHaveCount(2);
-  expect(await items.allTextContents()).toEqual([expect.stringContaining('Zz Grande Salle'), expect.stringContaining('Zz Fest d’Été')]);
-  // recherche locale : un lieu de la structure
-  await inp.fill('fest');
-  await expect(items).toHaveCount(1); await expect(items.first()).toContainText('Zz Fest d’Été');
-  // aucun lieu ne correspond (lieu d'une AUTRE structure, ville) : « Rechercher un autre lieu ou une ville » proposé, rien d'extérieur
-  for (const q of ['Zz Autre Festival', 'La Naute', 'Rennes']) {
-    await inp.fill(q);
-    await expect(items, q).toHaveCount(1);
-    await expect(items.first()).toContainText('Rechercher un autre lieu ou une ville');
-  }
-  await page.waitForTimeout(400);
-  expect(appels.geo, 'aucune recherche élargie avant le clic').toBe(0);
-  expect(await ecritures(), 'rien de modifié').toEqual([]);
-  // clic : la recherche élargie s'ouvre (ses suggestions ne partent qu'après ce clic), le lieu enregistré n'a pas bougé
-  await items.first().dispatchEvent('mousedown');
-  const large = page.locator('.ws-who [data-lieu-large]');
-  await expect(large).toBeVisible();
-  await expect(large).toBeFocused();
-  expect(await lieu()).toEqual(['Zz Lieu Enregistré', 'Rennes']);
-  await large.fill('La Naute');
-  await expect(page.locator('.ac-list .ac-item').first()).toContainText('La Naute');   // lieux connus (toutes structures) en recherche élargie
-  await expect.poll(() => appels.geo, 'recherche en ligne après le clic').toBeGreaterThan(0);
-  // quitter sans choisir : lieu inchangé
-  await page.keyboard.press('Escape'); await large.blur(); await page.waitForTimeout(300);
-  expect(await lieu()).toEqual(['Zz Lieu Enregistré', 'Rennes']);
-  expect(await ecritures()).toEqual([]);
-  // suivi refermé puis rouvert : de nouveau les lieux de la structure (la recherche élargie ne reste pas ouverte d'elle-même)
-  await page.evaluate(async () => { const { ACTIONS } = await import('./js/actions.js'); await ACTIONS.closeSuivi(); await ACTIONS.openSuivi({ dataset: { id: 'pr-1' } }); });
-  await expect(page.locator('.ws-who [data-lieu-large]')).toHaveCount(0);
-  await expect(inp).toHaveValue('Zz Lieu Enregistré');
-  const g = appels.geo; await inp.focus();
-  await expect(items).toHaveCount(2);
-  await inp.fill('Rennes'); await expect(items.first()).toContainText('Rechercher un autre lieu ou une ville');
-  await page.waitForTimeout(400); expect(appels.geo).toBe(g);
-  // un lieu de la structure choisi : seul ce choix modifie le lieu
-  await inp.fill('Grande');
-  await page.locator('.ac-item', { hasText: 'Zz Grande Salle' }).dispatchEvent('mousedown');
-  await expect.poll(lieu).toEqual(['Zz Grande Salle', 'Ailleurs-Ville']);
-  expectClean(ctx);
-});
-
-test('Suivi, « Lieu du concert » (cas c1, option A du 01/12) : recherche élargie fermée sans choix → rouvert dans le même suivi, seulement les lieux de la structure ; recliquer pour élargir ; lieu intact, aucune écriture', async ({ page }) => {
-  const ctx = await openApp(page);
-  const geo = []; await page.route(/data\.geopf\.fr|photon\.komoot\.io/, r => { geo.push(r.request().url()); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ features: [
-    { geometry: { coordinates: [2.35, 48.85] }, properties: { score: 0.9, city: 'Ville-Externe', postcode: '75000', citycode: '75056', context: '75, Paris', label: '1 rue Extérieure 75000 Ville-Externe', name: '1 rue Extérieure', type: 'housenumber' } }] }) }); });
-  await charger(page);
-  await page.evaluate(async evts => { const { S, touch } = await import('./js/state.js');
-    for (const r of evts) { (window.__DB.structure_events ||= []).push(structuredClone(r)); (S.db.structure_events ||= []).push(structuredClone(r)); } touch('structure_events');
-    const { save } = await import('./js/data.js');
-    await save('prospects', 'pr-1', { project_ids: ['art-a'], venue: 'Zz Lieu Enregistré', city: 'Rennes', lat: 48.11, lng: -1.68 }, { rerender: false });
-    window.__calls.length = 0;
-    await (await import('./js/actions.js')).ACTIONS.openSuivi({ dataset: { id: 'pr-1' } }); }, EVTS);
-  const lieu = () => page.evaluate(() => { const p = window.__DB.prospects.find(p => p.id === 'pr-1'); return [p.venue, p.city]; });
-  const ecritures = () => page.evaluate(() => window.__calls.filter(c => c.op !== 'select' && c.table !== 'client_errors').map(c => c.table + ':' + c.op));
-  const items = page.locator('.ac-list .ac-item');
-  const externes = async () => (await items.allTextContents()).filter(t => !/Zz Grande Salle|Zz Fest d’Été|Rechercher un autre lieu/.test(t));
-  // clic explicite : recherche élargie, des lieux extérieurs apparaissent (normal)
-  await page.locator('.ws-who [data-act=suiviLieuLarge]').first().click();
-  const large = page.locator('.ws-who [data-lieu-large]');
-  await expect(large).toBeFocused();
-  await large.fill('Ville');
-  await expect.poll(externes).not.toEqual([]);
-  // fermeture sans choix : on quitte le champ (clic ailleurs dans le suivi)
-  await page.keyboard.press('Escape');
-  await page.locator('.ws-who').first().click({ position: { x: 5, y: 5 } });
-  await page.waitForTimeout(300);
-  const g0 = geo.length;
-  // réouverture du champ, même suivi, sans nouveau clic : seulement les lieux de la structure
-  await page.locator('.ws-who .ac[data-ac=lieuxStructure] .ac-input, .ws-who [data-lieu-large]').first().focus();
-  const local = page.locator('.ws-who .ac[data-ac=lieuxStructure] .ac-input');
-  await expect(local).toBeFocused();
-  await expect(page.locator('.ws-who [data-lieu-large]')).toHaveCount(0);
-  await expect(items).toHaveCount(2);
-  expect(await externes()).toEqual([]);
-  await page.waitForTimeout(400);
-  expect(geo.length, 'aucune recherche élargie à la réouverture').toBe(g0);
-  expect(await lieu()).toEqual(['Zz Lieu Enregistré', 'Rennes']);
-  expect(await ecritures(), 'la fermeture n’écrit rien').toEqual([]);
-  // recliquer « Rechercher un autre lieu ou une ville » élargit de nouveau
-  await page.keyboard.press('Escape');
-  await page.locator('.ws-who [data-act=suiviLieuLarge]').first().click();
-  await expect(page.locator('.ws-who [data-lieu-large]')).toBeFocused();
-  // un clic sur un bouton qui fait quitter le champ n'est pas perdu (pas de réaffichage à la sortie)
-  await page.locator('.ws-who [data-act=suiviLieuLocal]').first().click();
-  await expect(page.locator('.ws-who [data-lieu-large]')).toHaveCount(0);
-  expect(await lieu()).toEqual(['Zz Lieu Enregistré', 'Rennes']);
-  expect(await ecritures()).toEqual([]);
   expectClean(ctx);
 });

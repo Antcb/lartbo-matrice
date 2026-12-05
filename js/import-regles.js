@@ -23,6 +23,7 @@
 
 export const EVENT_KINDS = ['Festival', 'Salle', 'Événement'];   // = js/constants.js (vérifié par le test statique)
 export const PRICING = ['Payant', 'Gratuit', 'Prix libre'];
+export const LIEU_CONFIGS = [['interieur', 'Intérieur'], ['plein_air', 'Plein air'], ['mixte', 'Mixte']];   // = js/constants.js (chantier v2, §40 ; vérifié par le test statique)
 
 export const MODES = {completer: 'Compléter les champs vides', mettre_a_jour: 'Mettre à jour les champs existants'};
 export const STATUTS = {creation: 'Création', complement: 'Complément', doublon: 'Déjà à jour', conflit: 'Conflit (valeur gardée)',
@@ -385,6 +386,8 @@ export function planImport(fichier, base, options, outils){
     const kind = dansListe(l.kind, EVENT_KINDS, nk), pricing = dansListe(l.pricing, PRICING, nk);
     if (kind === undefined){ R('Salles / Festivals', l, 'rejet', name, `Type inconnu : « ${txt(l.kind)} » (Festival, Salle ou Événement)`); continue; }
     if (pricing === undefined){ R('Salles / Festivals', l, 'rejet', name, `« Payant ou gratuit » inconnu : « ${txt(l.pricing)} »`); continue; }
+    const cfgLib = dansListe(l.configuration, LIEU_CONFIGS.map(c => c[1]), nk), configuration = cfgLib ? LIEU_CONFIGS.find(c => c[1] === cfgLib)[0] : cfgLib;
+    if (configuration === undefined){ R('Salles / Festivals', l, 'rejet', name, `Configuration inconnue : « ${txt(l.configuration)} » (Intérieur, Plein air ou Mixte)`); continue; }
     const ds = dateOf(l.date_start), de = dateOf(l.date_end), cap = numOf(l.capacity, true), prix = numOf(l.price_avg);
     const bad = [[ds, 'Début', l.date_start], [de, 'Fin', l.date_end], [cap, 'Jauge', l.capacity], [prix, 'Prix moyen', l.price_avg]].find(([v]) => v === undefined);
     if (bad){ R('Salles / Festivals', l, 'rejet', name, `${bad[1]} illisible : « ${txt(bad[2] instanceof Date ? '' : bad[2])} »`); continue; }
@@ -395,7 +398,7 @@ export function planImport(fichier, base, options, outils){
     const kv = cibleCle(v.cible) + '|' + nk(name);
     if (vusEv.has(kv)){ R('Salles / Festivals', l, 'a_verifier', name, `Même structure et même nom que la ligne ${vusEv.get(kv)} du fichier`); continue; }
     vusEv.set(kv, l.ligne);
-    const valeurs = {kind, name, date_start: ds, date_end: de, period: txt(l.period), place: txt(l.place), city: txt(l.city), capacity: cap, pricing, price_avg: prix, notes: txt(l.notes)};
+    const valeurs = {kind, name, date_start: ds, date_end: de, period: txt(l.period), place: txt(l.place), postal_code: txt(l.postal_code), city: txt(l.city), configuration, capacity: cap, pricing, price_avg: prix, notes: txt(l.notes)};
     const existants = v.cible.id ? (evByStruct.get(v.cible.id) || []).filter(e => nk(e.name) === nk(name)) : [];
     if (existants.length > 1){ R('Salles / Festivals', l, 'a_verifier', name, `Correspondances multiples : ${existants.length} lieux « ${name} » dans cette structure`); continue; }
     if (!existants.length){
@@ -406,7 +409,7 @@ export function planImport(fichier, base, options, outils){
       continue;
     }
     const e = existants[0], patch = {}, details = [], sorts = [];
-    const LIB = {kind: 'Type', date_start: 'Début', date_end: 'Fin', period: 'Période habituelle', place: 'Lieu', city: 'Ville', capacity: 'Jauge', pricing: 'Payant ou gratuit', price_avg: 'Prix moyen', notes: 'Notes'};
+    const LIB = {kind: 'Type', date_start: 'Début', date_end: 'Fin', period: 'Période habituelle', place: 'Lieu', postal_code: 'Code postal', city: 'Ville', configuration: 'Configuration', capacity: 'Jauge', pricing: 'Payant ou gratuit', price_avg: 'Prix moyen', notes: 'Notes'};
     for (const [x, y] of Object.entries(valeurs)){ if (x === 'name') continue;
       const eq = ['capacity', 'price_avg'].includes(x) ? (a, b) => Number(a) === Number(b) : ['date_start', 'date_end'].includes(x) ? (a, b) => String(a).slice(0, 10) === String(b) : (a, b) => nk(a) === nk(b);
       sorts.push(champ(patch, details, x, LIB[x], e[x], y, eq)); }
@@ -473,7 +476,8 @@ export const BLOCS = {
   lieu: {titre: 'Salle ou festival', champs: [
     ['kind', 'Type', 'Festival, Salle ou Événement.'], ['name', 'Nom', 'Obligatoire pour un lieu (rattaché à la structure de la ligne).'],
     ['date_start', 'Début', 'Date (jj/mm/aaaa).'], ['date_end', 'Fin', 'Date (jj/mm/aaaa).'], ['period', 'Période habituelle', 'ex. 2e week-end de juillet'],
-    ['place', 'Lieu (si différent)', ''], ['city', 'Ville', ''], ['capacity', 'Jauge', 'Nombre entier.'],
+    ['place', 'Lieu (si différent)', ''], ['postal_code', 'Code postal', 'Écrit comme du texte.'], ['city', 'Ville', ''],
+    ['configuration', 'Configuration', 'Intérieur, Plein air ou Mixte (vide = non renseigné).'], ['capacity', 'Jauge', 'Nombre entier.'],
     ['pricing', 'Payant ou gratuit', 'Payant, Gratuit ou Prix libre.'], ['price_avg', 'Prix moyen du billet (€)', 'Nombre.'], ['notes', 'Notes', '']]},
 };
 export const VISIBLES = {contact: 3, lieu: 2};   // blocs du modèle vierge (on peut en ajouter, ou répéter la structure sur une autre ligne)
@@ -579,7 +583,7 @@ export function rangeesTransfert(structures, base, {sansStructure = false, admin
       .map(x => contact(x.c, x.l)),
     l: (evDe.get(s.id) || []).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr'))
       .map(e => ({kind: e.kind ?? null, name: e.name ?? null, date_start: date(e.date_start), date_end: date(e.date_end), period: e.period ?? null, place: e.place ?? null,
-        city: e.city ?? null, capacity: e.capacity ?? null, pricing: e.pricing ?? null, price_avg: e.price_avg ?? null, notes: e.notes ?? null})),
+        postal_code: e.postal_code ?? null, city: e.city ?? null, configuration: (LIEU_CONFIGS.find(c => c[0] === e.configuration) || [])[1] ?? null, capacity: e.capacity ?? null, pricing: e.pricing ?? null, price_avg: e.price_avg ?? null, notes: e.notes ?? null})),
   }));
   if (sansStructure){
     const lies = new Set(base.contact_structures.map(l => l.contact_id));

@@ -18,7 +18,9 @@ export async function loadAll(){
   // espace de test : l'équipe = les comptes de la table app_users du projet de test
   if (!CFG.TEAM){ const {data} = await sb.from('app_users').select('*'); CFG.TEAM = (data || []).map(u => u.email); (data || []).forEach(u => { if (u.display_name) TEAM_NAMES[u.email] = u.display_name; }); }
   // résumés IA restés en attente (IA saturée) : réessayés une fois les suivis chargés
+  try { const {chargerDroits} = await import('./securite.js'); await chargerDroits(); } catch { /* migration v2_10 absente : tous les droits */ }
   S.dataLoaded = true; planRetries();
+  try { const {finaliserConfirmationsEnAttente} = await import('./confirm-flow.js'); await finaliserConfirmationsEnAttente(); } catch { /* A31 : rien en attente */ }
 }
 
 export async function fetchAll(table){
@@ -640,7 +642,9 @@ async function mailToJournal(pid, m, importKey = null, gmailId = null, quiet = f
 /** Ouvre un fichier du stockage privé (lien temporaire) */
 export async function openStored(path){
   const w = window.open('', '_blank');
-  const {data, error} = await sb.storage.from('suivi').createSignedUrl(path, 3600);
+  // « espace:<chemin> » : fichier déposé par une personne dans son espace individuel (stockage « espace », chantier v2 §67–§68)
+  const [bucket, p] = /^espace:/.test(path) ? ['espace', path.slice(7)] : ['suivi', path];
+  const {data, error} = await sb.storage.from(bucket).createSignedUrl(p, 3600);
   if (error){ if (w) w.close(); return toast('Ouverture impossible : '+error.message, true); }
   if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
 }

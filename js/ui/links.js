@@ -3,7 +3,7 @@
  * document (texte cliquable, adresse écrite en clair, image ou bouton avec un lien, mailto:, tel:) est listé sous l'aperçu et s'ouvre
  * d'un clic — liens web dans un NOUVEL onglet (la fenêtre et sa saisie restent ouvertes dans MATRICE), mailto: / tel: par l'application
  * du système. Aucun envoi, aucun enregistrement, aucun contrôle automatique : la vérification est faite à la main.
- * Dans le texte modifiable, Cmd (Mac) ou Ctrl + clic sur un lien l'ouvre aussi (un clic simple reste un clic d'édition).
+ * Dans le texte modifiable, Cmd (Mac) ou Ctrl + clic sur un lien l'ouvre aussi ; un clic simple ouvre la barre du lien (js/ui/richtext.js, chantier v2).
  *   linksPanel(id)         → emplacement de la liste, sous l'aperçu modifiable d'identifiant id (tenu à jour à chaque saisie)
  *   linksListHTML(html)    → liste figée des liens d'un document déjà affiché (lecture d'un mail, d'un .eml…)
  */

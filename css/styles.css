@@ -248,6 +248,8 @@ td .ac-input:hover{border-color:var(--line)}
 .ac-item.on{background:var(--brand-tint)}
 .ac-item.create{color:var(--brand);font-weight:700}
 .ac-empty{padding:8px 10px;color:var(--muted)}
+.ac-group{padding:8px 10px 3px;color:var(--muted);font-size:12px;font-weight:700;border-top:1px solid var(--line)}
+.ac-group:first-child{border-top:0}
 /* Fichiers */
 .dropzone{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1.5px dashed var(--line);border-radius:var(--r);padding:10px 12px;margin-top:8px;background:var(--soft)}
 .dropzone.over{border-color:var(--brand-2);background:var(--brand-tint)}
@@ -488,7 +490,8 @@ td input.invalid,td input.invalid:hover,td input.invalid.invalid:focus,td :is(in
   .menu{position:fixed;top:50px;left:8px;right:8px;min-width:0;width:auto;max-height:calc(100dvh - 66px);overflow:auto}
   .top-row{padding:6px 12px;gap:8px;flex-wrap:wrap}
   .brand-logo{display:none} .brand-picto{display:block}
-  .tabs{order:3;flex-basis:100%;margin:0 -12px;padding:0 6px;align-self:auto}
+  .tabs-wrap{order:3;flex-basis:100%;margin:0 -12px;padding:0 6px}
+  .tabs{align-self:auto}
   .tab{min-height:40px;padding:0 10px}
   .tab[aria-selected="true"]::after{bottom:0}
   .top-right{margin-left:auto}
@@ -759,6 +762,15 @@ button.add-proj{cursor:pointer}
 .rt-link{display:flex;gap:6px;align-items:center;flex-basis:100%;margin-top:4px}
 .rt-link[hidden]{display:none}
 .rt-link input{flex:1;min-width:0;height:30px}
+/* liens dans le texte d'un mail ou d'un modèle (chantier v2, §9) : repérables, barre d'actions au clic */
+.mail-preview[contenteditable="true"] a[href]{color:var(--brand);text-decoration:underline;cursor:pointer}
+.mail-preview[contenteditable="true"] a[href] img{outline:2px dashed var(--brand);outline-offset:2px}
+.rt-linkpop{position:fixed;z-index:3100;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-pop);padding:8px;display:flex;flex-direction:column;gap:6px}
+.rt-linkpop .lp-head{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rt-linkpop .lp-url{word-break:break-all;font-size:12px}
+.rt-linkpop .lp-actions,.rt-linkpop .lp-edit{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rt-linkpop .lp-edit[hidden]{display:none}
+.rt-linkpop .lp-edit input{flex:1;min-width:160px;height:30px}
 /* Choix des artistes : lignes nettes dans le menu, pastilles dans les formulaires */
 .pm-list .pm-item{flex-direction:row;align-items:center;gap:10px;padding:8px 10px;font-size:14px;font-weight:500;text-align:left}
 .pm-list .pm-item:hover{background:var(--soft)}
@@ -995,7 +1007,8 @@ dialog.mail .mode-note{margin:0}
   table.cards td:first-child:has(> input[type=checkbox])::before{display:none}
   table.cards td:first-child:has(> input[type=checkbox]) + td{padding-right:28px}
   .top-row{flex-wrap:wrap}
-  .tabs{order:3;flex-basis:100%;margin:0;padding:0;align-self:auto}
+  .tabs-wrap{order:3;flex-basis:100%;margin:0;padding:0}
+  .tabs{align-self:auto}
   .top-right{margin-left:auto}
   .tab[aria-selected="true"]::after{bottom:0}
   .tab{padding:0 8px}
@@ -1044,6 +1057,12 @@ dialog.mail .mode-note{margin:0}
 .mail-li{display:block;min-width:0}
 .mail-auto-tag{border-color:var(--warn);color:var(--warn)}
 .mail-li>.mail-row{width:100%}
+/* (04/12/2026, R33) comptes IMAP : case de sélection devant la conversation, actions groupées, dossiers, envois programmés */
+.mail-li:has(>.mail-coche){display:flex;align-items:center;gap:var(--sp-1);padding-left:var(--sp-1);border-bottom:1px solid var(--line-2)}
+.mail-li:has(>.mail-coche)>.mail-row{flex:1;min-width:0;border-bottom:0}
+.mail-groupe{flex-wrap:wrap;align-items:center;margin:var(--sp-1) 0}
+.mail-dossiers{display:flex;flex-direction:column;gap:var(--sp-1);margin-top:var(--sp-1)}
+.mail-envois{margin-bottom:var(--sp-2)}
 .mail-err{color:var(--danger);font-weight:600}
 .mail-actions{display:flex;flex-wrap:wrap;gap:var(--sp-1);align-items:center;margin:0 0 var(--sp-2)}
 .mail-title{margin:var(--sp-1) 0 var(--sp-2)}
@@ -1066,3 +1085,57 @@ dialog.ask.read .mail-frame{height:60vh;height:60dvh}
 /* v1.69 : avoirs Pennylane sous la facture d'origine (onglet Factures d'une date) */
 .avoir-row td,.reglement-row td{background:var(--soft);border-top:0}
 .reglement-row.is-cancelled td{color:var(--muted)}
+/* chantier v2, §25–§26 : billetterie d'une date (tuiles d'indicateurs, courbe des ventes) */
+.bil-tuiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--sp-1);margin:var(--sp-1) 0}
+.bil-tuile{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+.bil-courbe{width:100%;max-width:320px;height:70px;display:block;margin:var(--sp-1) 0}
+.bil-courbe polyline{fill:none;stroke:var(--brand-2);stroke-width:2}
+
+/* Tour Management (chantier v2, §48–§63) : carte de la tournée, feuilles de route (aperçu, page publique) */
+.tm-map{width:100%;height:360px;border-radius:var(--r);border:1px solid var(--line);margin-bottom:var(--sp-2)}
+tr.row-warn td{background:var(--danger-tint)}
+.tm-feuille{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--sp-2) var(--sp-3);margin-bottom:var(--sp-3)}
+.fdr-jour{border-top:2px solid var(--brand);margin-top:var(--sp-3);padding-top:var(--sp-1)}
+.fdr-jour h3{margin:0 0 var(--sp-1)}
+.fdr-jour h4{margin:var(--sp-2) 0 2px;font-size:var(--fs-h3)}
+.fdr-planning{border-collapse:collapse;width:100%}
+.fdr-planning td{border-bottom:1px solid var(--line-2);padding:4px 6px;vertical-align:top}
+.route-annonce{border-left:3px solid var(--warn);background:var(--soft);padding:var(--sp-1) var(--sp-2);margin:0 0 var(--sp-1)}
+.route-annonce.importante{border-left-color:var(--danger)}
+.route-etat{color:var(--muted);font-size:13px}
+.tm-map-el{width:100%;height:100%}
+.espace-tete{margin-bottom:var(--sp-2)}
+.mfa-qr{width:180px;height:180px;display:block;margin:var(--sp-1) 0}
+
+/* Rédaction non bloquante (chantier v2, §36) : panneau ancré en bas à droite, réductible, agrandissable ; plein écran sur téléphone */
+dialog.mail.dock{position:fixed;z-index:var(--dock-z,900);box-shadow:var(--shadow-pop)}
+@media (min-width:701px){dialog.mail.dock:not(.reduit){inset:0;margin:auto}}
+dialog.mail.dock.plein{width:calc(100vw - 2*var(--sp-2));height:calc(100vh - 2*var(--sp-2))}
+dialog.mail.dock.reduit{inset:auto calc(var(--sp-2) + var(--dock-i,0) * (min(420px,calc(100vw - 2*var(--sp-2))) + var(--sp-2))) var(--sp-2) auto;margin:0;width:min(420px,calc(100vw - 2*var(--sp-2)));height:auto;max-height:none}
+dialog.mail.dock.reduit .modal-body,dialog.mail.dock.reduit .modal-foot{display:none}
+
+.mail-cite summary{cursor:pointer;color:var(--muted)}
+/* Messagerie en trois colonnes (chantier v2, §34) : comptes et dossiers, conversations, lecture ; colonnes redimensionnables et masquables */
+.mail-3col{display:grid;grid-template-columns:auto minmax(260px,1fr) minmax(0,1.6fr);gap:var(--sp-2);align-items:start}
+.mail-3col.sans-barre{grid-template-columns:minmax(260px,1fr) minmax(0,1.6fr)}
+.mail-3col.sans-lecture{grid-template-columns:auto 1fr}
+.mail-3col.sans-barre.sans-lecture{grid-template-columns:1fr}
+.mail-barre-wrap .mail-barre{resize:horizontal;overflow:auto;min-width:170px;max-width:340px;width:210px}
+.mail-colonne{resize:horizontal;overflow:auto;min-width:240px}
+.mail-barre .mail-cpt{display:flex;justify-content:space-between;width:100%;text-align:left;border:0;background:none;padding:4px 6px;border-radius:var(--r-sm);color:var(--ink);cursor:pointer}
+.mail-barre .mail-cpt[aria-current="true"]{background:var(--brand-tint);font-weight:600}
+@media (max-width:1000px){.mail-3col,.mail-3col.sans-barre,.mail-3col.sans-lecture{grid-template-columns:1fr}.mail-3col .mail-colonne.cache-mobile,.mail-3col .mail-barre.cache-mobile{display:none}.mail-barre{width:auto;max-width:none;resize:none}}
+/* Campagnes Brevo (chantier v2, §43) : éditeur par blocs et aperçus ordinateur / téléphone */
+.camp-editeur{display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:var(--sp-2)}
+.camp-blocs{margin:0;padding-left:20px}
+.camp-apercus{display:flex;gap:var(--sp-2);flex-wrap:wrap}
+.camp-apercus [data-apercu]{overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+.camp-ordi{width:620px;max-width:100%;height:560px}
+.camp-tel{width:375px;max-width:100%;height:560px}
+@media (max-width:1000px){.camp-editeur{grid-template-columns:1fr}}
+.budget-table .bl-etat{display:block}
+.mail-dossier.drop-ok{outline:2px dashed var(--brand);outline-offset:2px}
+/* §12 (05/12/2026) : barre des onglets défilante avec flèches quand elle dépasse (1 440 px et moins) */
+.tabs-wrap{display:flex;align-items:stretch;flex:1;min-width:0}
+.tabs-wrap .tabs-pas{align-self:center;flex:none}
+.tabs-wrap .tabs{min-width:0;min-height:var(--h-xs)}   /* barre visible même sans onglet (compte sans droit) */

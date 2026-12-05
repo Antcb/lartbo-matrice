@@ -25,9 +25,18 @@ const TABLES = ['app_users', 'settings', 'partners', 'projects', 'structures', '
   'annulations', 'annulations_journal',   // fiches d'annulation des dates (v1.72) : à déployer APRÈS la migration v1.72 (sinon la sauvegarde échoue)
   'show_reports', 'commission_restitutions',   // reports de dates et restitutions de commission (v1.74) : à déployer APRÈS la migration v1.74 (sinon la sauvegarde échoue)
   'import_lots',   // récapitulatifs des imports Excel (v1.81) : à déployer APRÈS la migration v1.81 (sinon la sauvegarde échoue)
-  'user_preferences'];   // préférences personnelles, notifications (v1.82) : à déployer APRÈS la migration v1.82 (sinon la sauvegarde échoue)
+  'user_preferences',   // préférences personnelles, notifications (v1.82)
+  'trajets',
+  'ticket_releves',
+  'ndf_notes', 'ndf_depenses', 'ndf_avances',
+  'tournees', 'tournee_membres', 'tournee_evenements', 'tournee_hebergements', 'tournee_repas', 'tournee_transports', 'materiel', 'ata_carnets', 'guest_demandes', 'tournee_publications', 'tournee_liens', 'tournee_annonces', 'tournee_regimes', 'tournee_couts',
+  'espace_comptes', 'espace_dispos', 'dispo_demandes', 'dispo_reponses', 'espace_modifs', 'prestataire_factures',
+  'organisations', 'profils', 'utilisateur_profils', 'journal_modifs', 'corbeille',
+  'mail_comptes', 'mail_rattachements', 'mail_brouillons',
+  'campagnes_selections', 'campagnes_lettres'];   // campagnes Brevo : APRÈS la migration v2_13   // messagerie multicomptes (chantier v2) : APRÈS la migration v2_12   // sécurité (chantier v2) : APRÈS la migration v2_10   // espaces individuels (chantier v2) : à déployer APRÈS la migration v2_09   // Tour Management (chantier v2) : à déployer APRÈS la migration v2_08
+  //   // notes de frais (chantier v2) : à déployer APRÈS la migration v2_07   // relevés de billetterie (chantier v2, §25) : à déployer APRÈS la migration v2_05 (sinon la sauvegarde échoue)   // trajets (chantier v2, §11 à §14) : à déployer APRÈS la migration v2_04 (sinon la sauvegarde échoue)   // préférences personnelles, notifications (v1.82) : à déployer APRÈS la migration v1.82 (sinon la sauvegarde échoue)
 // colonne(s) de tri pour lire les grandes tables page par page
-const ORDER: Record<string, string[]> = { app_users: ['email'], settings: ['key'], contact_structures: ['contact_id', 'structure_id'], prospection_memoire: ['email'], mail_sync_state: ['mailbox'], brevo_fiches: ['email'], user_preferences: ['email'] };
+const ORDER: Record<string, string[]> = { app_users: ['email'], settings: ['key'], contact_structures: ['contact_id', 'structure_id'], prospection_memoire: ['email'], mail_sync_state: ['mailbox'], brevo_fiches: ['email'], user_preferences: ['email'], tournee_regimes: ['membre_id'], espace_comptes: ['email'], dispo_reponses: ['demande_id', 'email'], utilisateur_profils: ['email'] };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
 
 async function all(table: string) {

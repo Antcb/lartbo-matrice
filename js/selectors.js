@@ -9,7 +9,8 @@ import { ENV } from './config.js';
 import { S } from './state.js';
 import { addDays, dayOf, daysUntil, fmtDate, matches, norm, today } from './utils.js';
 import { addrsIn } from './export-suivis.js';
-import { estMasquee } from './notif-categories.js';
+import { categorieDe, estMasquee } from './notif-categories.js';
+import { dansCloche } from './notif-canaux.js';
 
 const CACHE = {};
 /** Index mis en cache tant que les tables listées n'ont pas changé */
@@ -130,14 +131,28 @@ const isFrance = c => !c || /^\s*france\s*$/i.test(c);
 export const placeOfStructure = st => st ? {venue: st.name, address: st.address || null, postal_code: st.postal_code || null, city: st.city || null,
   department: st.department_code || (!isFrance(st.country) ? st.country : null), lat: st.lat ?? null, lng: st.lng ?? null} : null;
 /** Lieu d'un festival / d'une salle / d'un événement d'une structure, sélectionné : SES propres données (nom, « Lieu (si différent) »
- *  repris comme adresse, ville ; la table structure_events n'a ni code postal ni coordonnées) — jamais l'adresse, le code postal,
+ *  repris comme adresse, code postal (chantier v2), ville ; pas de coordonnées sur la table structure_events) — jamais l'adresse, le code postal,
  *  la ville ni les coordonnées de l'organisateur (décisions du 07/11/2026). Département : celui de la structure seulement si
  *  l'événement est indiqué dans la même ville qu'elle. */
 export function placeOfEvent(e){
   if (!e) return null;
   const st = byId('structures', e.structure_id), sp = placeOfStructure(st);
   const sameCity = !!sp && !!e.city && norm(e.city) === norm(st.city || '');
-  return {venue: e.name, address: (e.place || '').trim() || null, postal_code: null, city: e.city || null, department: sameCity ? sp.department : null, lat: null, lng: null};
+  return {venue: e.name, address: (e.place || '').trim() || null, postal_code: e.postal_code || null, city: e.city || null, department: sameCity ? sp.department : null, lat: null, lng: null};
+}
+/** Salle / festival de la structure d'une date dont le nom est celui du lieu de la date (chantier v2, §40) : seul lien entre les deux */
+export function eventOfShow(s){
+  if (!s?.structure_id || !s.venue) return null;
+  const n = norm(s.venue);
+  return eventsOfStructure(s.structure_id).find(e => norm(e.name || '') === n) || null;
+}
+/** Configuration d'une représentation (chantier v2, §40 du cahier du 03/12/2026) : celle de la date si elle est renseignée ; sinon celle
+ *  de son lieu quand il est uniquement intérieur ou uniquement en plein air ; lieu mixte : à préciser sur la date. Rien n'est écrit. */
+export function configOfShow(s){
+  if (s?.configuration) return {value: s.configuration, source: 'date'};
+  const ev = eventOfShow(s);
+  if (ev?.configuration === 'interieur' || ev?.configuration === 'plein_air') return {value: ev.configuration, source: 'lieu'};
+  return {value: null, source: ev?.configuration === 'mixte' ? 'mixte' : null};
 }
 /** Lieu propre d'un suivi (null s'il n'en a pas : c'est alors la structure qui sert de repère) */
 export const placeOfSuivi = p => p && (p.venue || p.address || p.city) ? {venue: p.venue || null, address: p.address || null, postal_code: p.postal_code || null,
@@ -387,7 +402,7 @@ export const activeNotifs = () => S.db.notifications.filter(n => !n.withdrawn_at
 /** (v1.82, Priorité 15) préférences personnelles du compte connecté (table user_preferences, une ligne par compte, lue seulement pour soi) */
 export const myPrefs = () => (S.db.user_preferences || []).find(p => String(p.email || '').toLowerCase() === String(S.user?.email || '').toLowerCase()) || null;
 /** Notifications affichées au compte connecté : actives, sans les catégories qu'il a désactivées (js/notif-categories.js) */
-export const visibleNotifs = () => { const p = myPrefs(); return activeNotifs().filter(n => !estMasquee(n, p?.notif_off, p?.notif_coupures)); };
+export const visibleNotifs = () => { const p = myPrefs(); return activeNotifs().filter(n => dansCloche(categorieDe(n), p?.notif_canaux, estMasquee(n, p?.notif_off, p?.notif_coupures))); };   // v2 §83 : canal « mail seulement » hors cloche
 /** (v1.82, Priorité 15, décision d'Anthony du 02/12/2026, 17 h 48) Relances à vérifier, consultables et rétablissables dans Suivi par
  *  toute l'équipe, QUELLES QUE SOIENT les préférences de notification : notifications « mail-relances » actives (communes) dont le
  *  suivi d'origine a encore des relances annulées par une réponse (repère d'affichage ; le rétablissement exact est fait par

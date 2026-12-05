@@ -5,7 +5,7 @@
  * Police par défaut des mails : Réglages › Modèles de mail (Helvetica Neue 14 sans réglage).
  */
 import { setting } from '../selectors.js';
-import { esc } from '../utils.js';
+import { esc, toast } from '../utils.js';
 
 export const FONTS = [
   ["'Helvetica Neue', Helvetica, Arial, sans-serif", 'Helvetica Neue'],
@@ -91,16 +91,21 @@ document.addEventListener('click', e => {
   const cmd = b.dataset.rt;
   if (cmd === 'colorMenu'){ const pop = bar.querySelector('.rt-pop'); pop.hidden = !pop.hidden; return; }
   if (cmd === 'foreColor'){ bar.querySelector('.rt-pop').hidden = true; bar.querySelector('.rt-swatch').style.background = b.dataset.v; return exec(ed, 'foreColor', b.dataset.v); }
-  if (cmd === 'link'){ const box = bar.querySelector('.rt-link'); box.hidden = false; const inp = box.querySelector('input'); inp.value = ''; inp.focus(); return; }
+  // curseur ou sélection dans un lien existant (chantier v2, §9) : son adresse est proposée et c'est CE lien qui est modifié
+  if (cmd === 'link'){ const box = bar.querySelector('.rt-link'); box.hidden = false; const inp = box.querySelector('input'); const a = linkAt(ed);
+    box._a = a; inp.value = a ? a.getAttribute('href') || '' : ''; inp.focus(); inp.select(); return; }
   if (cmd === 'linkCancel'){ bar.querySelector('.rt-link').hidden = true; restore(ed); return; }
   if (cmd === 'linkOk') return applyLink(bar, ed);
   exec(ed, cmd);
 });
+/** Adresse saisie → adresse du lien : protocole ajouté si absent ; variable de modèle ({{…}}) gardée telle quelle */
+export const normUrl = u => /^(https?:|mailto:|tel:)/i.test(u) || /^\{\{[^}]+\}\}/.test(u) ? u : 'https://' + u;
 function applyLink(bar, ed){
-  const box = bar.querySelector('.rt-link'), u = box.querySelector('input').value.trim();
+  const box = bar.querySelector('.rt-link'), u = box.querySelector('input').value.trim(), a = box._a; box._a = null;
   box.hidden = true;
   if (!u) return restore(ed);
-  const url = /^(https?:|mailto:|tel:)/i.test(u) ? u : 'https://' + u;
+  const url = normUrl(u);
+  if (a && ed.contains(a)){ a.setAttribute('href', url); changed(ed); restore(ed); return; }   // lien existant : texte, image et mise en forme intacts
   restore(ed);
   const sel = getSelection();
   if (sel.isCollapsed){ document.execCommand('insertHTML', false, `<a href="${esc(url)}">${esc(u)}</a>`); changed(ed); }
@@ -130,3 +135,103 @@ document.addEventListener('selectionchange', () => {
   const fam = cs.fontFamily.split(',')[0].replace(/["']/g, '').trim().toLowerCase();
   const f = FONTS.find(([v]) => v.split(',')[0].replace(/["']/g, '').trim().toLowerCase() === fam); if (f) bar.querySelector('.rt-font').value = f[0];
 });
+
+// ─── Liens dans le texte (chantier v2, §9 du cahier du 03/12/2026) ───
+// Un lien (mot, phrase, image ou bouton) se repère dans le texte (souligné, image encadrée) ; un clic dessus (ou le curseur posé dedans)
+// ouvre une petite barre : adresse complète, Ouvrir (nouvel onglet : la fenêtre et la saisie restent), Modifier (même lien : texte, image,
+// mise en forme et variables du modèle gardés), Copier l'adresse, Retirer le lien (texte ou image gardés). Rien n'est envoyé.
+const EDITABLE_A = '.mail-preview[contenteditable="true"] a[href], [contenteditable="true"].mail-preview a';
+/** Lien qui contient le curseur ou la sélection de la zone ed */
+function linkAt(ed){
+  const r = RANGES.get(ed); if (!r || !ed.contains(r.startContainer)) return null;
+  const n = r.startContainer, el = n.nodeType === 1 ? (n.childNodes[r.startOffset] || n) : n.parentElement;
+  const a = el?.closest?.('a[href]') || (n.nodeType === 1 ? n.closest?.('a[href]') : null);
+  return a && ed.contains(a) ? a : null;
+}
+const kindOf = h => /^https?:\/\//i.test(h) || /^www\./i.test(h) ? 'web' : /^mailto:/i.test(h) ? 'mail' : /^tel:/i.test(h) ? 'tel' : /^\{\{[^}]+\}\}/.test(h) ? 'variable' : null;
+let POP = null;   // {el, a, ed}
+function closePop(){ if (POP){ POP.el.remove(); POP = null; } }
+/** Fenêtre d'un lien : adresse posée en TEXTE (textContent), jamais interprétée comme du HTML (CodeQL, 06/12/2026) */
+function remplirPop(el, a){ el.innerHTML = popHTML(a); el.querySelector('.lp-url').textContent = a.getAttribute('href') || ''; }
+function popHTML(a){
+  const h = a.getAttribute('href') || '', k = kindOf(h), what = a.querySelector('img') && !a.textContent.trim() ? 'Image avec lien' : 'Lien';
+  const open = k === 'web' || k === 'mail' || k === 'tel' ? `<button type="button" class="btn sm" data-lp="open">${k === 'mail' ? 'Écrire ✉' : k === 'tel' ? 'Appeler ☎' : 'Ouvrir ↗'}</button>`
+    : k === 'variable' ? '<span class="muted small">adresse remplie à l’envoi</span>' : '<span class="warn-txt small">adresse non ouvrable</span>';
+  return `<div class="lp-head"><span class="muted small">${what}</span><code class="lp-url"></code></div>
+    <div class="lp-actions">${open}<button type="button" class="btn sm" data-lp="edit">Modifier</button><button type="button" class="btn sm" data-lp="copy">Copier l’adresse</button><button type="button" class="btn sm ghost danger" data-lp="unlink">Retirer le lien</button></div>
+    <div class="lp-edit" hidden><input type="text" inputmode="url" aria-label="Nouvelle adresse du lien"><button type="button" class="btn sm primary" data-lp="ok">OK</button><button type="button" class="btn sm ghost" data-lp="cancel">Annuler</button></div>`;
+}
+function placePop(){
+  if (!POP) return;
+  if (!document.contains(POP.a)) return closePop();
+  const r = POP.a.getBoundingClientRect(), w = Math.min(420, window.innerWidth - 16);
+  POP.el.style.width = w + 'px'; POP.el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+  const below = window.innerHeight - r.bottom;
+  if (below < 130 && r.top > below){ POP.el.style.top = 'auto'; POP.el.style.bottom = (window.innerHeight - r.top + 6) + 'px'; }
+  else { POP.el.style.bottom = 'auto'; POP.el.style.top = (r.bottom + 6) + 'px'; }
+}
+function openPop(a){
+  const ed = a.closest('[contenteditable="true"]'); if (!ed) return;
+  if (POP?.a === a) return placePop();
+  closePop();
+  const el = document.createElement('div'); el.className = 'rt-linkpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Lien');
+  remplirPop(el, a); (a.closest('dialog') || document.body).appendChild(el);
+  POP = {el, a, ed}; placePop();
+}
+// clic simple sur un lien du texte : la barre s'ouvre (Cmd / Ctrl + clic l'ouvre directement : js/ui/links.js)
+document.addEventListener('click', e => {
+  if (e.target.closest?.('.rt-linkpop')) return;
+  const a = e.target.closest?.(EDITABLE_A);
+  if (a && !(e.metaKey || e.ctrlKey)){ e.preventDefault();
+    // image avec lien : l'image est sélectionnée (le clic n'y pose pas de curseur), la barre d'outils agit alors sur son lien
+    if (e.target.tagName === 'IMG'){ const r = document.createRange(); r.selectNode(e.target); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+    openPop(a); return; }
+  closePop();
+});
+// clavier : curseur posé dans un lien → barre ouverte ; sorti du lien → barre fermée (sauf modification en cours)
+document.addEventListener('selectionchange', () => {
+  if (POP?.el.querySelector('.lp-edit:not([hidden])')) return;
+  const sel = getSelection(); if (!sel.rangeCount) return;
+  const n = sel.anchorNode, el = n?.nodeType === 1 ? n : n?.parentElement;
+  if (el?.closest?.('.rt-linkpop')) return;
+  const a = el?.closest?.(EDITABLE_A);
+  if (a) openPop(a); else if (POP && !POP.el.contains(document.activeElement)) closePop();
+});
+document.addEventListener('mousedown', e => { if (e.target.closest?.('.rt-linkpop .btn')) e.preventDefault(); });   // le texte garde son curseur
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('.rt-linkpop [data-lp]'); if (!b || !POP) return;
+  const {a, ed, el} = POP, h = a.getAttribute('href') || '', act = b.dataset.lp;
+  if (act === 'open'){ const k = kindOf(h);
+    if (k === 'web') window.open(/^www\./i.test(h) ? 'https://' + h : h, '_blank', 'noopener,noreferrer');
+    else if (k === 'mail' || k === 'tel'){ const x = document.createElement('a'); x.href = h; x.click(); }
+    return; }
+  if (act === 'copy'){ try { await navigator.clipboard.writeText(h); toast('Adresse du lien copiée'); }
+    catch { toast('Copie impossible : sélectionne l’adresse affichée', true); } return; }
+  if (act === 'edit'){ const box = el.querySelector('.lp-edit'), inp = box.querySelector('input'); box.hidden = false; inp.value = h; inp.focus(); inp.select(); return; }
+  if (act === 'cancel'){ el.querySelector('.lp-edit').hidden = true; caretIn(a, ed); return; }
+  if (act === 'ok') return applyPopEdit();
+  if (act === 'unlink'){ const p = a.parentNode; while (a.firstChild) p.insertBefore(a.firstChild, a); a.remove(); p.normalize?.(); closePop(); changed(ed); ed.focus({preventScroll: true}); }
+});
+function applyPopEdit(){
+  if (!POP) return; const {a, ed, el} = POP, u = el.querySelector('.lp-edit input').value.trim();
+  if (!u) return;
+  a.setAttribute('href', normUrl(u)); changed(ed);
+  remplirPop(el, a); placePop(); caretIn(a, ed);
+}
+/** Curseur remis DANS le lien (fin du lien) : la barre reste ouverte sur lui après une modification */
+function caretIn(a, ed){
+  ed.focus({preventScroll: true});
+  const r = document.createRange(); r.selectNodeContents(a); r.collapse(false);
+  const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+}
+document.addEventListener('keydown', e => {
+  if (!POP) return;
+  if (e.target.closest?.('.rt-linkpop .lp-edit input')){
+    if (e.key === 'Enter'){ e.preventDefault(); applyPopEdit(); }
+    if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); POP.el.querySelector('.lp-edit').hidden = true; caretIn(POP.a, POP.ed); }
+    return;
+  }
+  if (e.key === 'Escape' && POP){ e.preventDefault(); e.stopPropagation(); closePop(); }   // Échap ferme la barre du lien, pas la fenêtre
+}, true);
+window.addEventListener('scroll', placePop, true);
+window.addEventListener('resize', placePop);

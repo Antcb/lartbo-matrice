@@ -7,6 +7,8 @@
  *   - réponse / réponse à tous / transfert / nouveau : brouillon ou envoi dans le fil ; journal du suivi écrit par la synchronisation,
  *     seulement une fois l'envoi confirmé par Gmail (aucun doublon : identifiant Gmail du message).
  */
+import { mailParts as listeAdresses } from './utils.js';
+import { identiteParDefaut, identitesDisponibles, enTetesReponse } from './messagerie-multi.js';
 import { go, render } from './app.js';
 import { insert, openStored, sb, uploadFiles } from './data.js';
 import { attOk, attSizeHTML, fill, mailVars, todoOk, tplLabel } from './mail.js';
@@ -15,7 +17,7 @@ import { byId, contactMails, filesOf, linksOfStructure, projIds, projName, proje
 import { S } from './state.js';
 import { ARTIST_DOCS } from './artist-fields.js';
 import { ask, askText, confirmAsk, inform, readMail } from './ui/dialog.js';
-import { openModal } from './ui/modal.js';
+import { nouvelleFenetreMail, openModal } from './ui/modal.js';
 import { recipientsField, syncChips } from './ui/recipients.js';
 import { rtStyle, rtToolbar, wrapMail } from './ui/richtext.js';
 import { getDraft, setDraft, clearDraft } from './ui/drafts.js';
@@ -41,7 +43,7 @@ export const linkState = t => t.link_status === 'manuel' && !t.structure_id && !
 export const fwdListed = a => !(a?.inline && /^image\//i.test(a.mime || ''));
 
 /** État de l'espace Mails (mémoire de la page) */
-export const M = {owner: undefined, filter: 'inbox', label: '', labels: null, search: null, open: null, thread: null, loading: false, error: '', images: new Set(), focus: null};
+export const M = {compte: null, owner: undefined, filter: 'inbox', label: '', labels: null, search: null, open: null, thread: null, loading: false, error: '', images: new Set(), focus: null};
 
 export const fmtSize = n => !n ? '' : n > 1e6 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko';
 export const labelName = id => SYSTEM_LABELS[id] || (M.labels || []).find(l => l.id === id)?.name || id;
@@ -86,9 +88,11 @@ export function threadsShown(){
   if (M.filter === 'search' && M.search) list = list.filter(t => M.search.includes(t.gmail_thread_id));
   else if (M.filter === 'inbox') list = list.filter(t => (t.labels || []).includes('INBOX'));
   else if (M.filter === 'unread') list = list.filter(t => t.unread);
+  else if (M.filter === 'starred') list = list.filter(t => (t.labels || []).includes('STARRED'));
   else if (M.filter === 'link') list = list.filter(t => t.link_status === 'a_rattacher' && !(t.labels || []).includes('SPAM'));
   else if (M.filter === 'label' && M.label === ARCHIVED) list = list.filter(isArchived);
   else if (M.filter === 'label' && M.label) list = list.filter(t => (t.labels || []).includes(M.label));
+  if (M.compte) list = list.filter(t => (t.mailbox || 'anthony') === M.compte);   // un compte ; sinon boîte de réception unifiée (chantier v2, §31)
   if (q) list = list.filter(t => [t.subject, t.snippet, ...(t.participants || []), structName(t.structure_id)].some(x => String(x || '').toLowerCase().includes(q)));
   return list.sort((a, b) => String(b.last_message_at || '').localeCompare(String(a.last_message_at || '')));
 }
@@ -96,6 +100,8 @@ export function threadsShown(){
 /** Ouvre une conversation : relue dans Gmail (corps, pièces jointes), marquée lue comme dans Gmail et Apple Mail */
 export async function openThread(id, focus = null){
   const row = byId('mail_threads', id); if (!row) return;
+  // (04/12/2026, R39) compte IMAP / SMTP : contenu relu sur son serveur par la fonction mail-imap
+  if (String(row.mailbox || '').startsWith('compte:')) return (await import('./messagerie-imap.js')).ouvrirImap(row);
   M.open = id; M.thread = null; M.loading = true; M.error = ''; M.focus = focus; render();
   try {
     M.thread = (await callProspect('thread', {thread_id: row.gmail_thread_id})).thread;
@@ -196,7 +202,9 @@ export async function linkThread(id){
     if (picked == null) return;
     if (picked === 'autre') picked = '';
   }
-  const values = {structure_id: row.structure_id || picked || (cand.structures.length === 1 ? cand.structures[0].id : ''), prospect_id: row.prospect_id || '', project_id: row.project_id || '', show_id: row.show_id || ''};
+  // (chantier v2, §38) suggestion par les adresses : présélectionnée (visible, modifiable), jamais enregistrée sans « Rattacher »
+  const sug = row.link_status === 'a_rattacher' && byId('prospects', row.suggested_prospect_id);
+  const values = {structure_id: row.structure_id || picked || (sug ? sug.structure_id : '') || (cand.structures.length === 1 ? cand.structures[0].id : ''), prospect_id: row.prospect_id || (sug ? sug.id : '') || '', project_id: row.project_id || '', show_id: row.show_id || ''};
   // un seul suivi OUVERT pour la structure proposée : présélectionné (visible, modifiable) ; plusieurs : rien d'office
   if (values.structure_id && !values.prospect_id){ const open = prospectsOfStructure(values.structure_id).filter(p => !suiviClosed(p)); if (open.length === 1) values.prospect_id = open[0].id; }
   const suiviOpts = st => prospectsOfStructure(st).map(p => [p.id, prospectTitle(p) + (suiviClosed(p) ? ' (clos)' : '')]);
@@ -275,16 +283,97 @@ export async function projectDocs(projectId, prospectId = null){
   return out;
 }
 
+// ── 05/12/2026 (§7) : brouillons gardés côté serveur, pièces jointes des comptes IMAP, fil relié au suivi ──
+const BR_IDS = {}, BR_V = {}, BR_ATTENTE = {};
+/** Brouillon personnel enregistré côté serveur (table mail_brouillons, lisible par son seul propriétaire) ; absent ou illisible → null */
+async function brouillonServeur(cle){
+  try { const {data} = await sb.from('mail_brouillons').select('id, contenu, version, updated_at').eq('cle', cle).is('envoi_etat', null).limit(1);
+    const r = (data || [])[0] || null; if (r){ BR_IDS[cle] = r.id; BR_V[cle] = Number(r.version) || 0; } return r; } catch { return null; }
+}
+/** (relecture du 05/12) mise à jour VERSIONNÉE (la base refuse une version non augmentée) ; renvoie true si enregistrée */
+async function majBrouillon(cle, contenu){
+  const v = BR_V[cle] ?? 0;
+  const {data, error} = await sb.from('mail_brouillons').update({contenu, version: v + 1}).eq('id', BR_IDS[cle]).eq('version', v).select('version');
+  if (error || !(data || []).length) return false;
+  BR_V[cle] = Number(data[0].version) || v + 1; return true;
+}
+/** Enregistrement différé (1,5 s après la dernière frappe) : jamais plus d'une écriture en cours par brouillon. Brouillon modifié
+ *  entre-temps sur un autre appareil : version relue, puis ce texte (celui qu'on est en train d'écrire) enregistré par-dessus. */
+function garderBrouillonServeur(cle, contenu){
+  clearTimeout(BR_ATTENTE[cle]);
+  BR_ATTENTE[cle] = setTimeout(async () => { try {
+    if (!BR_IDS[cle]) await brouillonServeur(cle);
+    if (BR_IDS[cle]){ if (!(await majBrouillon(cle, contenu))){ await brouillonServeur(cle); await majBrouillon(cle, contenu); } }
+    else { const {data} = await sb.from('mail_brouillons').insert({cle, contenu}).select().single(); if (data?.id){ BR_IDS[cle] = data.id; BR_V[cle] = Number(data.version) || 0; } }
+  } catch { /* brouillon local gardé : la copie serveur reprendra à la prochaine frappe */ } }, 1500);
+}
+async function oublierBrouillonServeur(cle){ clearTimeout(BR_ATTENTE[cle]); try { await sb.from('mail_brouillons').delete().eq('cle', cle).is('envoi_etat', null); } catch { /* rien */ } delete BR_IDS[cle]; delete BR_V[cle]; }
+/** Brouillons en cours (tous appareils) : pour « Brouillons » de la messagerie */
+export async function brouillonsEnCours(){
+  try { const {data} = await sb.from('mail_brouillons').select('id, cle, contenu, updated_at').is('envoi_etat', null).like('cle', 'mail:%').order('updated_at', {ascending: false}); return data || []; } catch { return []; }
+}
+const b64Blob = (b64, type) => { const s = atob(String(b64).replace(/-/g, '+').replace(/_/g, '/')); const o = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); return new Blob([o], {type: type || 'application/octet-stream'}); };
+/** Contenu reçu (base64) rangé dans le stockage de l'équipe, pour un envoi depuis un compte IMAP */
+async function versStockage(b64, name, type){
+  const path = `mails/messagerie/${Date.now()}_${String(name || 'piece').replace(/[^\w.\-]+/g, '_')}`;
+  const {error} = await sb.storage.from('suivi').upload(path, b64Blob(b64, type), {contentType: type || 'application/octet-stream'});
+  if (error) throw new Error(`Pièce jointe « ${name} » non préparée : ${error.message}. Rien n’est parti.`);
+  return {bucket: 'suivi', path, name, type: type || null};
+}
+/** Pièces d'un envoi depuis un compte IMAP : fichiers du stockage tels quels ; documents Drive lus par la boîte Gmail (script) */
+async function piecesPourImap(files){
+  const out = [];
+  for (const f of files){
+    if (f.path){ out.push({bucket: f.bucket || 'suivi', path: f.path, name: f.name, type: f.type || null}); continue; }
+    const r = await callProspect('drive_fichier', {attachments: [{id: f.file_id}]}).catch(e => ({ok: false, error: e.message}));   // liste contrôlée et signée par le relais
+    if (!r?.ok) throw new Error(`Document Drive « ${f.name} » non joint : ${r?.error || 'illisible'}. Rien n’est parti.`);
+    out.push(await versStockage(r.data, r.name || f.name, r.mimeType));
+  }
+  return out;
+}
+/** Pièces d'origine d'un message Gmail transféré depuis un compte IMAP */
+async function piecesGmailOrigine(base, liste){
+  const out = [];
+  for (const a of liste){ const r = await callProspect('attachment', {message_id: base.id, attachment_id: a.id}).catch(e => ({ok: false, error: e.message}));
+    if (!r?.ok) throw new Error(`Pièce d’origine « ${a.name} » illisible : ${r?.error || ''}. Rien n’est parti.`); out.push(await versStockage(r.data, a.name, a.mime || a.mimeType)); }
+  return out;
+}
+/** Pièces d'origine d'un message IMAP transféré depuis la boîte Gmail */
+async function piecesImapOrigine(row, base, liste){
+  const out = [];
+  for (const a of liste){ const {data: r, error} = await sb.functions.invoke('mail-imap', {body: {action: 'piece', compte_id: String(row.mailbox).slice(7), thread_id: row.id, message_id: base.id, index: a.index}});
+    if (error || !r?.ok) throw new Error(`Pièce d’origine « ${a.name} » illisible : ${r?.error || 'fonction mail-imap indisponible'}. Rien n’est parti.`); out.push(await versStockage(r.data, r.name || a.name, r.mimeType)); }
+  return out;
+}
+/** Réponse envoyée depuis une autre boîte : sa conversation est reliée au même suivi / à la même fiche que celle d'origine */
+async function relierFil(row, gmailThreadId){
+  if (!row || !gmailThreadId) return;
+  const liens = Object.fromEntries(['prospect_id', 'structure_id', 'project_id', 'show_id'].map(k => [k, row[k] || null]).filter(([, v]) => v)); if (!Object.keys(liens).length) return;
+  try { await sb.from('mail_threads').update(liens).eq('mailbox', 'anthony').eq('gmail_thread_id', gmailThreadId); } catch { /* relié au prochain rattachement */ }
+}
+
 /**
  * Fenêtre de rédaction. mode : 'reply' | 'reply_all' | 'forward' | 'new'. row : conversation (mail_threads) ou null pour un nouveau mail.
  * Aucun texte, destinataire ni pièce jointe n'est remplacé en silence : un modèle s'INSÈRE (au curseur, sinon à la fin).
  */
-export async function compose(mode, row = null, msg = null){
+async function ACTIONS_MAIL_SUPPR(cle){
+  if (!(await confirmAsk('Supprimer le brouillon ?', 'Le brouillon est supprimé de MATRICE (tous tes appareils). Une copie déjà envoyée dans « Brouillons » d’un serveur IMAP y reste.', 'Supprimer', {danger: true}))) return;
+  await oublierBrouillonServeur(cle); clearDraft(cle); toast('Brouillon supprimé');
+}
+const CLES_OUVERTES = new Set();   // brouillons des rédactions ouvertes (jamais deux fenêtres sur le même brouillon)
+export async function compose(mode, row = null, msg = null, {cle = null, pre = null} = {}){
+  // pre (05/12/2026, §10 annonces de tournée) : destinataires / objet / texte proposés à l'ouverture (un brouillon existant l'emporte)
   // (v1.63, relecture) « Nouveau mail » est vraiment nouveau, même depuis une conversation ouverte : aucun fil, aucun « Re: »
   if (mode === 'new'){ row = null; msg = null; }
   const t = mode === 'new' ? null : M.thread, base = msg || t?.messages?.[t.messages.length - 1] || null;
   // brouillon local propre au message visé (répondre à un message précis ≠ répondre au dernier)
-  const key = `mail:${mode}:${row?.gmail_thread_id || 'new'}:${msg?.id || ''}`, saved = getDraft(key) || {};
+  // (05/12/2026, §7) brouillons indépendants : une rédaction déjà ouverte sur le même message, ou un second « Nouveau mail », reçoit
+  // son propre brouillon (jamais deux fenêtres qui s'écrasent) ; « Reprendre » un brouillon de la liste rouvre CE brouillon
+  let key = cle || `mail:${mode}:${row?.gmail_thread_id || 'new'}:${msg?.id || ''}`;
+  if (CLES_OUVERTES.has(key)) key += ':' + Date.now().toString(36);
+  CLES_OUVERTES.add(key);
+  // (05/12/2026, §7) brouillon aussi gardé côté serveur (table mail_brouillons, personnel) : repris sur un autre appareil
+  const saved = getDraft(key) || (await brouillonServeur(key))?.contenu || (pre ? {...pre} : {});
   const targets = base && mode !== 'forward' && mode !== 'new' ? replyTargets(base, mode === 'reply_all') : {to: '', cc: ''};
   const ctx = {structure_id: row?.structure_id || '', contact_id: '', project_id: row?.project_id || (row?.prospect_id ? projIds(byId('prospects', row.prospect_id))[0] : '') || '', show_id: row?.show_id || ''};
   const contacts = ctx.structure_id ? linksOfStructure(ctx.structure_id) : [];
@@ -295,41 +384,55 @@ export async function compose(mode, row = null, msg = null){
   let files = saved.files || (mode === 'forward' ? [] : []), draftId = saved.draft_id || null, wantDraft = false;
   // transfert : seules les vraies pièces jointes d'origine (les images intégrées au texte ne sont ni listées ni jointes)
   const keepFwd = mode === 'forward' ? (base?.attachments || []).filter(fwdListed) : [];
-  const sig = setting('prospect_signature') || '';
+  // (chantier v2, §31–§32) identités d'expédition : boîte anthony@ (script Gmail) + comptes ajoutés (IMAP / SMTP) de la personne ;
+  // proposée par défaut : l'adresse qui a reçu le message ; la signature suit l'identité choisie
+  const idents = [{adresse: MAILBOX_ADDR(), nom: '', transport: 'gmail', signature_html: setting('prospect_signature') || '', defaut: true},
+    ...identitesDisponibles(S.db.mail_comptes || [], S.user?.email).filter(x => x.adresse !== MAILBOX_ADDR())];
+  const identDefaut = (base && identiteParDefaut(base, idents)) || idents[0];
+  const sig = identDefaut.signature_html || '';
   const subjectDefault = !base ? '' : mode === 'forward' ? (/^(tr|fwd?)\s*:/i.test(base.subject) ? base.subject : 'Tr : ' + base.subject) : (/^re\s*:/i.test(base.subject) ? base.subject : 'Re: ' + base.subject);
   const tpls = S.db.mail_templates.slice().sort((a, b) => (a.kind || '').localeCompare(b.kind || '') || (a.name || '').localeCompare(b.name || ''));
   // même ordre que tous les choix d'artiste (v1.66.3) : activité des 30 derniers jours, score historique, puis par nom
   const projs = projectOptions(true, ctx.project_id ? [ctx.project_id] : []);
   const title = {reply: 'Répondre', reply_all: 'Répondre à tous', forward: 'Transférer', new: 'Nouveau mail'}[mode];
+  // (05/12/2026, §7) plusieurs rédactions en même temps : la première dans #modal (ids « mc-… »), les suivantes dans leur propre
+  // fenêtre (ids « mcN-… ») ; chacune garde son brouillon (clé propre au message visé) et reste non bloquante
+  const DID = nouvelleFenetreMail(), P = DID === 'modal' ? 'mc-' : DID.replace('modal-mail-', 'mc') + '-';
   const extra = `<div class="mail-wrap">
     ${base ? `<p class="mode-note">${mode === 'forward' ? 'Transfert' : 'Réponse dans le fil'} « ${esc(base.subject || '')} » (${esc(base.from?.email || '')}, ${fmtDate(base.date)}) : le message d’origine est cité sous le texte.</p>` : ''}
     <div class="mail-grid">
-      <label for="mc-contact" class="rcpt-who">Interlocuteur</label><span class="mail-to rcpt-who"><select id="mc-contact"><option value="">— aucun —</option>${contacts.map(c => `<option value="${c.id}" ${c.id === ctx.contact_id ? 'selected' : ''}>${esc(c.display_name)}${contactMails(c) ? ` · ${esc(contactMails(c))}` : ' (pas de mail)'}</option>`).join('')}</select>
+      <label for="${P}contact" class="rcpt-who">Interlocuteur</label><span class="mail-to rcpt-who"><select id="${P}contact"><option value="">— aucun —</option>${contacts.map(c => `<option value="${c.id}" ${c.id === ctx.contact_id ? 'selected' : ''}>${esc(c.display_name)}${contactMails(c) ? ` · ${esc(contactMails(c))}` : ' (pas de mail)'}</option>`).join('')}</select>
         <small class="muted">prénom et balises des modèles ; ne change pas les destinataires</small><span class="rcpt-propose"></span></span>
-      <label for="mc-to-q">À</label>${recipientsField('mc-to', ctx.structure_id || null, {value: saved.to ?? targets.to, label: 'Destinataires', interlocutor: 'mc-contact'})}
-      <label for="mc-cc-q">Copie</label>${recipientsField('mc-cc', ctx.structure_id || null, {value: saved.cc ?? targets.cc, label: 'Copies'})}
-      <label for="mc-bcc-q">Copie cachée</label>${recipientsField('mc-bcc', ctx.structure_id || null, {value: saved.bcc || '', label: 'Copies cachées'})}
-      <label for="mc-subj">Objet</label><input id="mc-subj" value="${esc(saved.subject ?? subjectDefault)}" ${mode === 'reply' || mode === 'reply_all' ? 'readonly title="Une réponse garde l’objet du fil"' : ''}>
-      <label for="mc-proj">Artiste</label><select id="mc-proj"><option value="">—</option>${projs.map(p => `<option value="${p.id}" ${p.id === ctx.project_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
-      <label for="mc-tpl">Modèle</label><span class="mail-to"><select id="mc-tpl"><option value="">— choisir —</option>${tpls.map(x => `<option value="${x.id}">${esc(x.name || 'Modèle')} · ${esc(tplLabel(x))}</option>`).join('')}</select>
-        <button type="button" class="btn sm" id="mc-ins">Insérer</button></span>
+      ${idents.length > 1 ? `<label for="${P}from">De</label><span class="mail-to"><select id="${P}from">${idents.map((x, i) => `<option value="${i}" ${x === identDefaut ? 'selected' : ''}>${esc(x.nom ? x.nom + ' <' + x.adresse + '>' : x.adresse)}</option>`).join('')}</select>
+        <small class="muted">répondre depuis une autre adresse garde le fil de la conversation</small></span>` : ''}
+      <label for="${P}to-q">À</label>${recipientsField(P + 'to', ctx.structure_id || null, {value: saved.to ?? targets.to, label: 'Destinataires', interlocutor: P + 'contact'})}
+      <label for="${P}cc-q">Copie</label>${recipientsField(P + 'cc', ctx.structure_id || null, {value: saved.cc ?? targets.cc, label: 'Copies'})}
+      <label for="${P}bcc-q">Copie cachée</label>${recipientsField(P + 'bcc', ctx.structure_id || null, {value: saved.bcc || '', label: 'Copies cachées'})}
+      <label for="${P}subj">Objet</label><input id="${P}subj" value="${esc(saved.subject ?? subjectDefault)}" ${mode === 'reply' || mode === 'reply_all' ? 'readonly title="Une réponse garde l’objet du fil"' : ''}>
+      <label for="${P}proj">Artiste</label><select id="${P}proj"><option value="">—</option>${projs.map(p => `<option value="${p.id}" ${p.id === ctx.project_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+      <label for="${P}tpl">Modèle</label><span class="mail-to"><select id="${P}tpl"><option value="">— choisir —</option>${tpls.map(x => `<option value="${x.id}">${esc(x.name || 'Modèle')} · ${esc(tplLabel(x))}</option>`).join('')}</select>
+        <button type="button" class="btn sm" id="${P}ins">Insérer</button></span>
     </div>
     <p class="help">Insérer un modèle ajoute son texte à l’endroit du curseur, après un texte sélectionné (sinon en haut du texte) : rien de ce qui est déjà écrit, ni les destinataires, ni les pièces jointes ne sont remplacés. Balises vides : surlignées « à compléter ».</p>
-    ${rtToolbar('mc-body')}<div class="mail-preview" id="mc-body" contenteditable="true" style="${rtStyle()}" aria-label="Texte du mail">${saved.html ?? (sig ? '<br><br>' + sig : '')}</div>
-    ${linksPanel('mc-body')}
-    <div class="ml-att"><b class="fiche-lbl">Pièces jointes</b> <span id="mc-files"></span>
-      <button type="button" class="btn sm" id="mc-docs">Ajouter depuis un projet/spectacle</button>
-      <label class="btn sm file-btn">Ajouter un fichier<input type="file" class="file-input" multiple id="mc-up"></label></div>
-    ${keepFwd.length ? `<label class="check"><input type="checkbox" id="mc-keep" checked> Joindre les ${keepFwd.length} pièce${keepFwd.length > 1 ? 's' : ''} jointe${keepFwd.length > 1 ? 's' : ''} d’origine (${keepFwd.map(a => esc(a.name) + ' ' + fmtSize(a.size)).join(', ')})</label>` : ''}
+    ${rtToolbar(P + 'body')}<div class="mail-preview" id="${P}body" contenteditable="true" style="${rtStyle()}" aria-label="Texte du mail">${saved.html ?? (sig ? '<br><br>' + sig : '')}</div>
+    ${linksPanel(P + 'body')}
+    <div class="ml-att"><b class="fiche-lbl">Pièces jointes</b> <span id="${P}files"></span>
+      <button type="button" class="btn sm" id="${P}docs">Ajouter depuis un projet/spectacle</button>
+      <label class="btn sm file-btn">Ajouter un fichier<input type="file" class="file-input" multiple id="${P}up"></label></div>
+    ${keepFwd.length ? `<label class="check"><input type="checkbox" id="${P}keep" checked> Joindre les ${keepFwd.length} pièce${keepFwd.length > 1 ? 's' : ''} jointe${keepFwd.length > 1 ? 's' : ''} d’origine (${keepFwd.map(a => esc(a.name) + ' ' + fmtSize(a.size)).join(', ')})</label>` : ''}
+    ${idents.some(x => x.transport === 'smtp') ? `<p class="mail-prog small" data-prog><label for="${P}prog-jour">Programmer l’envoi (compte IMAP / SMTP, heure de Paris)</label>
+      <input id="${P}prog-jour" class="narrow" placeholder="jj/mm/aaaa" aria-label="Jour d’envoi"> <input id="${P}prog-heure" class="narrow" placeholder="HH:MM" aria-label="Heure d’envoi"> <span class="muted">vide = envoi immédiat ; annulable jusqu’à l’heure d’envoi</span></p>` : ''}
     <p class="help">Envoyé depuis <b>${esc(MAILBOX_ADDR())}</b>. Le journal du suivi est complété quand Gmail confirme l’envoi (jamais avant) ; la réponse apparaît dans « Envoyés » de Gmail et d’Apple Mail.</p>
     <p class="help">Un brouillon commencé dans Gmail ou Apple Mail se termine là-bas : il n’est pas repris ici dans cette version.</p></div>`;
-  const $ = sel => document.querySelector('#modal ' + sel);
-  const current = () => ({to: $('#mc-to').value.trim(), cc: $('#mc-cc').value.trim(), bcc: $('#mc-bcc').value.trim(), subject: $('#mc-subj').value.trim(), html: $('#mc-body').innerHTML});
-  const keep = () => { setDraft(key, {...current(), files, draft_id: draftId}); };
-  const sizes = () => [...files.filter(f => f.on).map(f => f.size), ...($('#mc-keep')?.checked ? keepFwd.map(f => f.size) : [])];
-  const totalMb = () => encodedSize(sizes(), $('#mc-body').innerHTML.length + (base?.html?.length || 0)) / 1048576;
-  const drawFiles = () => { $('#mc-files').innerHTML = files.length ? attSizeHTML(files) + ' ' + files.map((f, i) => `<span class="att-chip"><label><input type="checkbox" data-att="${i}" ${f.on ? 'checked' : ''}> 📎 ${esc(f.name)} <span class="muted">${fmtSize(f.size) || 'taille inconnue'}</span></label>${attOpenBtn(i, f)}</span>`).join('') : '<span class="muted">aucune</span>'; keep(); };
-  const done = openModal({title: `${title}${row?.subject ? ' · ' + row.subject : ''}`, fields: [], extra, mail: true, wide: true, saveLabel: 'Envoyer', footExtra: '<button type="button" class="btn" id="mc-draft">Enregistrer en brouillon</button>',
+  const $ = sel => document.querySelector('#' + DID + ' ' + sel);
+  const current = () => ({to: $('#' + P + 'to').value.trim(), cc: $('#' + P + 'cc').value.trim(), bcc: $('#' + P + 'bcc').value.trim(), subject: $('#' + P + 'subj').value.trim(), html: $('#' + P + 'body').innerHTML});
+  let brouillonUid = saved.brouillon_uid || null;   // version du brouillon copiée dans « Brouillons » d'un compte IMAP
+  const keep = () => { const c = {...current(), files, draft_id: draftId, brouillon_uid: brouillonUid}; setDraft(key, c);
+    garderBrouillonServeur(key, {...c, mode, thread_id: row?.id || null, message_id: msg?.id || null, titre: `${title}${row?.subject ? ' · ' + row.subject : ''}`}); };
+  const sizes = () => [...files.filter(f => f.on).map(f => f.size), ...($('#' + P + 'keep')?.checked ? keepFwd.map(f => f.size) : [])];
+  const totalMb = () => encodedSize(sizes(), $('#' + P + 'body').innerHTML.length + (base?.html?.length || 0)) / 1048576;
+  const drawFiles = () => { $('#' + P + 'files').innerHTML = files.length ? attSizeHTML(files) + ' ' + files.map((f, i) => `<span class="att-chip"><label><input type="checkbox" data-att="${i}" ${f.on ? 'checked' : ''}> 📎 ${esc(f.name)} <span class="muted">${fmtSize(f.size) || 'taille inconnue'}</span></label>${attOpenBtn(i, f)}</span>`).join('') : '<span class="muted">aucune</span>'; keep(); };
+  const done = openModal({title: `${title}${row?.subject ? ' · ' + row.subject : ''}`, fields: [], extra, mail: true, wide: true, dialogId: DID, saveLabel: 'Envoyer', footExtra: `<button type="button" class="btn" id="${P}draft">Enregistrer en brouillon</button>`,
     onSave: async () => {
       const m = current(), send = !wantDraft; wantDraft = false;
       if (!m.to && send) { toast('Indique au moins un destinataire', true); return false; }
@@ -338,7 +441,8 @@ export async function compose(mode, row = null, msg = null){
       if (files.some(f => f.on && !f.size)) { toast('Une pièce jointe a une taille inconnue : retire-la ou ajoute le fichier lui-même', true); return false; }
       if (totalMb() * 1048576 > GMAIL_MAX_BYTES) { toast(`Message trop lourd : environ ${totalMb().toFixed(1).replace('.', ',')} Mo une fois encodé, pièces jointes comprises (Gmail : 25 Mo au plus). Rien n’est parti.`, true); return false; }
       if (!(await attOk(files))) return false;
-      if (send && !(await confirmAsk('Envoyer le mail ?', `Le mail part maintenant à ${m.to}${m.cc ? ` (copie : ${m.cc})` : ''}${m.bcc ? ` (copie cachée : ${m.bcc})` : ''}, depuis ${MAILBOX_ADDR()}.`, 'Envoyer le mail'))) return false;
+      const prog = !!($('#' + P + 'prog-jour')?.value.trim() || $('#' + P + 'prog-heure')?.value.trim());
+      if (send && !(await confirmAsk(prog ? 'Programmer l’envoi ?' : 'Envoyer le mail ?', `Le mail ${prog ? `partira le ${$('#' + P + 'prog-jour').value.trim()} à ${$('#' + P + 'prog-heure').value.trim()} (heure de Paris)` : 'part maintenant'} à ${m.to}${m.cc ? ` (copie : ${m.cc})` : ''}${m.bcc ? ` (copie cachée : ${m.bcc})` : ''}, depuis ${(idents[Number($('#' + P + 'from')?.value ?? idents.indexOf(identDefaut))] || idents[0]).adresse}.`, 'Envoyer le mail'))) return false;
       try {
         // pièces jointes : lien temporaire DÉDIÉ de 10 min (lu une seule fois par le script), stockage « artiste » ou « suivi » —
         // jamais le lien de 6 h mis en cache pour l'affichage (signedUrl)
@@ -346,11 +450,56 @@ export async function compose(mode, row = null, msg = null){
           ? {url: (await sb.storage.from(f.bucket || 'suivi').createSignedUrl(f.path, MAIL_LINK_SECONDS)).data?.signedUrl, name: f.name}
           : {id: f.file_id, name: f.name}));
         if (attachments.some(a => !a.url && !a.id)) throw new Error('Une pièce jointe est illisible : rien n’est parti.');
+        const ident = idents[Number($('#' + P + 'from')?.value || idents.indexOf(identDefaut))] || idents[0];
+        const progJour = $('#' + P + 'prog-jour')?.value.trim(), progHeure = $('#' + P + 'prog-heure')?.value.trim();
+        if (send && (progJour || progHeure) && ident.transport !== 'smtp') throw new Error('Envoi programmé : seulement depuis un compte IMAP / SMTP (pour Gmail, « Programmer l’envoi » de Gmail)');
+        const enTetes = base && mode !== 'new' && mode !== 'forward' ? enTetesReponse(base) : {};
+        if (ident.transport === 'smtp'){   // compte IMAP / SMTP (OVH…) : envoi par la fonction mail-imap, dans le fil (In-Reply-To, References)
+          const corps = {identite: ident.adresse, to: listeAdresses(m.to), cc: listeAdresses(m.cc), bcc: listeAdresses(m.bcc), subject: m.subject || enTetes.subject || '',
+            html: wrapMail(m.html), in_reply_to: enTetes.in_reply_to || null, references: enTetes.references || null};
+          if (!send){   // (05/12/2026, §7) brouillon copié dans « Brouillons » du serveur (Apple Mail, Thunderbird le voient), et gardé dans MATRICE
+            const {data: r, error: e} = await sb.functions.invoke('mail-imap', {body: {action: 'brouillon', compte_id: ident.compte_id, ...corps, brouillon_uid: brouillonUid}});
+            if (e || !r?.ok){ keep(); toast('Brouillon gardé dans MATRICE ; copie sur le serveur impossible : ' + (r?.error || 'fonction mail-imap indisponible (non déployée)'), true); return false; }
+            brouillonUid = r.uid ?? null; keep(); toast(`Brouillon enregistré (MATRICE et dossier « ${r.dossier} » du serveur)`); return false;
+          }
+          // (05/12/2026, §7) pièces jointes : fichiers du stockage (lus par le serveur avec TES droits), documents Drive et pièces Gmail
+          // d'origine repris d'abord dans le stockage ; pièces d'origine d'un message IMAP relues sur son serveur. Rien ne part sans elles.
+          const pieces = await piecesPourImap(files.filter(f => f.on));
+          const originaux = mode === 'forward' && $('#' + P + 'keep')?.checked && keepFwd.length
+            ? (String(row?.mailbox || '').startsWith('compte:') ? {thread_id: row.id, message_id: base.id} : (pieces.push(...await piecesGmailOrigine(base, keepFwd)), null)) : null;
+          if (progJour || progHeure){   // (04/12/2026, R36) envoi programmé : enregistré, envoyé par le serveur à l'heure dite
+            if (originaux) throw new Error('Envoi programmé : les pièces d’origine d’un transfert ne se programment pas ; envoie maintenant, ou joins les fichiers eux-mêmes');
+            const {instantParis, programmer} = await import('./messagerie-imap.js'), quand = instantParis(progJour, progHeure);
+            if (!quand) throw new Error('Envoi programmé : jour jj/mm/aaaa et heure HH:MM attendus');
+            const ok = await programmer(ident, {...corps, pieces}, quand);
+            if (!ok) return false; clearDraft(key); oublierBrouillonServeur(key); render(); return true;
+          }
+          const {data: r, error: e} = await sb.functions.invoke('mail-imap', {body: {action: 'envoyer', compte_id: ident.compte_id, ...corps, pieces, originaux, brouillon_uid: brouillonUid}});
+          if (e || !r?.ok) throw new Error(r?.error || 'Envoi impossible : fonction mail-imap indisponible (non déployée)');
+          clearDraft(key); oublierBrouillonServeur(key);
+          toast(`Mail envoyé depuis ${ident.adresse}${r.pieces ? ` (${r.pieces} pièce${r.pieces > 1 ? 's' : ''} jointe${r.pieces > 1 ? 's' : ''})` : ''}`); render(); return true;
+        }
+        // (05/12/2026, §7) réponse depuis la boîte Gmail à un message reçu sur un compte IMAP (OVH…) : nouveau message Gmail portant
+        // In-Reply-To / References du message d'origine (le fil continue chez le destinataire), relié au même suivi dans MATRICE
+        if (String(row?.mailbox || '').startsWith('compte:') && ident.transport === 'gmail'){
+          if (progJour || progHeure) throw new Error('Envoi programmé : seulement depuis un compte IMAP / SMTP');
+          const fwdPieces = mode === 'forward' && $('#' + P + 'keep')?.checked && keepFwd.length ? await piecesImapOrigine(row, base, keepFwd) : [];
+          const links = await Promise.all(fwdPieces.map(async f => ({url: (await sb.storage.from(f.bucket).createSignedUrl(f.path, MAIL_LINK_SECONDS)).data?.signedUrl, name: f.name})));
+          const out = await callProspect('compose', {mode: 'new', thread_id: null, to: m.to, cc: m.cc, bcc: m.bcc, subject: m.subject || enTetes.subject || base?.subject || '',
+            html: wrapMail(m.html), attachments: [...attachments, ...links], send, draft_id: draftId, in_reply_to: enTetes.in_reply_to || null, references: enTetes.references || null});
+          if (!send){ draftId = out.draft_id || draftId; keep(); toast('Brouillon enregistré dans Gmail'); return false; }
+          if (!out.sent) throw new Error('Gmail n’a pas confirmé l’envoi : rien n’est noté au journal.');
+          if (enTetes.in_reply_to && !out.en_reponse) toast('Envoyé, mais le script Google n’est pas à jour : le message est parti hors du fil d’origine (Réglages › Google › copier le code à jour)', true);
+          clearDraft(key); oublierBrouillonServeur(key);
+          await mailSync([out.thread_id]).catch(e => toast('Envoyé, mais journal pas encore à jour : ' + e.message, true));
+          await relierFil(row, out.thread_id); toast('Mail envoyé depuis ' + ident.adresse); render(); return true;
+        }
+        if (ident.adresse !== MAILBOX_ADDR()) throw new Error('Cette adresse ne peut pas encore envoyer par la boîte Gmail');
         const out = await callProspect('compose', {mode, thread_id: row?.gmail_thread_id || null, message_id: base?.id || null, to: m.to, cc: m.cc, bcc: m.bcc,
-          subject: mode === 'reply' || mode === 'reply_all' ? '' : m.subject, html: wrapMail(m.html), attachments, keep_attachments: !!$('#mc-keep')?.checked, send, draft_id: draftId});
+          subject: mode === 'reply' || mode === 'reply_all' ? '' : m.subject, html: wrapMail(m.html), attachments, keep_attachments: !!$('#' + P + 'keep')?.checked, send, draft_id: draftId});
         if (send){
           if (!out.sent) throw new Error('Gmail n’a pas confirmé l’envoi : rien n’est noté au journal.');
-          clearDraft(key);
+          clearDraft(key); oublierBrouillonServeur(key);
           await mailSync([out.thread_id]).catch(e => toast('Envoyé, mais journal pas encore à jour : ' + e.message, true));
           toast(out.avertissement || 'Mail envoyé', !!out.avertissement);   // mode essai : envoyé, libellé à poser à la main
         } else { draftId = out.draft_id || draftId; keep(); toast('Brouillon enregistré dans Gmail'); }
@@ -362,30 +511,31 @@ export async function compose(mode, row = null, msg = null){
         else toast(err.message, true);
         return false; }
     }});
-  syncChips(document.querySelector('#modal')); drawFiles();
-  ['#mc-to', '#mc-cc', '#mc-bcc', '#mc-subj'].forEach(s => $(s).addEventListener('input', keep));
-  $('#mc-body').addEventListener('input', keep);
+  syncChips(document.getElementById(DID)); drawFiles();
+  done.finally(() => CLES_OUVERTES.delete(key));
+  ['to', 'cc', 'bcc', 'subj'].map(x => '#' + P + x).forEach(s => $(s).addEventListener('input', keep));
+  $('#' + P + 'body').addEventListener('input', keep);
   let range = null;
-  $('#mc-body').addEventListener('blur', () => { const sel = getSelection(); if (sel.rangeCount && $('#mc-body').contains(sel.anchorNode)) range = sel.getRangeAt(0).cloneRange(); });
-  $('#mc-proj').onchange = e => { ctx.project_id = e.target.value; };
-  $('#mc-contact').onchange = e => { ctx.contact_id = e.target.value; };
-  $('#mc-contact').addEventListener('interlocutor', () => { ctx.contact_id = $('#mc-contact').value; });   // « Utiliser X comme interlocuteur »
-  $('#mc-ins').onclick = async () => {
-    const tp = byId('mail_templates', $('#mc-tpl').value); if (!tp) return toast('Choisis un modèle', true);
+  $('#' + P + 'body').addEventListener('blur', () => { const sel = getSelection(); if (sel.rangeCount && $('#' + P + 'body').contains(sel.anchorNode)) range = sel.getRangeAt(0).cloneRange(); });
+  $('#' + P + 'proj').onchange = e => { ctx.project_id = e.target.value; };
+  $('#' + P + 'contact').onchange = e => { ctx.contact_id = e.target.value; };
+  $('#' + P + 'contact').addEventListener('interlocutor', () => { ctx.contact_id = $('#' + P + 'contact').value; });   // « Utiliser X comme interlocuteur »
+  $('#' + P + 'ins').onclick = async () => {
+    const tp = byId('mail_templates', $('#' + P + 'tpl').value); if (!tp) return toast('Choisis un modèle', true);
     const vars = await contextVars(ctx), html = fill(tp.html, vars, true);
     const node = document.createElement('div'); node.innerHTML = html;
     // jamais de remplacement : une sélection reste en place, le modèle s'insère juste après (au curseur), sinon en haut du texte
-    if (range){ range.collapse(false); range.insertNode(node); range = null; } else $('#mc-body').insertBefore(node, $('#mc-body').firstChild);
+    if (range){ range.collapse(false); range.insertNode(node); range = null; } else $('#' + P + 'body').insertBefore(node, $('#' + P + 'body').firstChild);
     // objet vide (nouveau mail, transfert) : celui du modèle ; un objet déjà écrit n'est jamais remplacé
-    if (!$('#mc-subj').readOnly && !$('#mc-subj').value.trim() && tp.subject) $('#mc-subj').value = fill(tp.subject, vars, false);
+    if (!$('#' + P + 'subj').readOnly && !$('#' + P + 'subj').value.trim() && tp.subject) $('#' + P + 'subj').value = fill(tp.subject, vars, false);
     // copie du modèle : ajoutée aux copies existantes, jamais à leur place
-    if (tp.cc){ const cur = $('#mc-cc').value.trim(); if (!cur.toLowerCase().includes(tp.cc.toLowerCase())) $('#mc-cc').value = cur ? cur + ', ' + tp.cc : tp.cc; }
+    if (tp.cc){ const cur = $('#' + P + 'cc').value.trim(); if (!cur.toLowerCase().includes(tp.cc.toLowerCase())) $('#' + P + 'cc').value = cur ? cur + ', ' + tp.cc : tp.cc; }
     for (const a of tp.attachments || []) if (!files.some(f => (f.path || f.file_id) === (a.path || a.id))) files.push({name: a.name, path: a.path || null, file_id: a.id || null, size: a.size || 0, on: true});
-    drawFiles(); syncChips(document.querySelector('#modal'));
+    drawFiles(); syncChips(document.getElementById(DID));
     const missing = [...new Set([...html.matchAll(/\[(\w+) à compléter\]/g)].map(x => x[1]))];
     if (missing.length) toast('À compléter avant l’envoi : ' + missing.join(', '), true);
   };
-  $('#mc-docs').onclick = async () => {
+  $('#' + P + 'docs').onclick = async () => {
     if (!ctx.project_id && !row?.prospect_id) return toast('Choisis d’abord l’artiste', true);
     const all = await projectDocs(ctx.project_id, row?.prospect_id || null);
     const same = (f, d) => d.path ? f.path === d.path : f.file_id === d.file_id;
@@ -404,10 +554,10 @@ export async function compose(mode, row = null, msg = null){
       if (!left.length) break;
     }
   };
-  $('#mc-files').addEventListener('change', e => { const i = e.target.dataset.att; if (i != null){ files[i].on = e.target.checked; drawFiles(); } });
+  $('#' + P + 'files').addEventListener('change', e => { const i = e.target.dataset.att; if (i != null){ files[i].on = e.target.checked; drawFiles(); } });
   // (v1.78, point 09) pièce ouverte pour vérification (nouvel onglet), sans envoi
-  $('#mc-files').addEventListener('click', e => { const b = e.target.closest('[data-att-open]'); if (b){ e.preventDefault(); openAttachment(files[Number(b.dataset.attOpen)]); } });
-  $('#mc-up').addEventListener('change', async e => {
+  $('#' + P + 'files').addEventListener('click', e => { const b = e.target.closest('[data-att-open]'); if (b){ e.preventDefault(); openAttachment(files[Number(b.dataset.attOpen)]); } });
+  $('#' + P + 'up').addEventListener('change', async e => {
     for (const f of e.target.files){
       const path = `mails/messagerie/${Date.now()}_${f.name.replace(/[^\w.\-]+/g, '_')}`;
       const {error} = await sb.storage.from('suivi').upload(path, f, {contentType: f.type || 'application/octet-stream'});
@@ -416,12 +566,19 @@ export async function compose(mode, row = null, msg = null){
     }
     e.target.value = ''; drawFiles();
   });
-  $('#mc-draft').onclick = () => { wantDraft = true; document.querySelector('#modal form').requestSubmit(); };
+  $('#' + P + 'draft').onclick = () => { wantDraft = true; document.querySelector('#' + DID + ' form').requestSubmit(); };
   return done;
 }
 
 // ── Pièce jointe reçue : aperçu / conservation explicite dans le suivi ───────────────────────────────────────────────────────
 async function fetchAttachment(msgId, att){
+  // (05/12/2026, §7) conversation d'un compte IMAP : la pièce est relue sur son serveur (fonction mail-imap)
+  const row = byId('mail_threads', M.open);
+  if (String(row?.mailbox || '').startsWith('compte:')){
+    const {data: r, error} = await sb.functions.invoke('mail-imap', {body: {action: 'piece', compte_id: String(row.mailbox).slice(7), thread_id: row.id, message_id: msgId, index: att.index}});
+    if (error || !r?.ok) throw new Error('Pièce jointe illisible : ' + (r?.error || 'fonction mail-imap indisponible (non déployée)'));
+    return new File([b64Blob(r.data, r.mimeType)], att.name, {type: r.mimeType || att.mimeType || 'application/octet-stream'});
+  }
   const out = await callProspect('attachment', {message_id: msgId, attachment_id: att.id});
   const bin = atob(String(out.data).replace(/-/g, '+').replace(/_/g, '/'));
   const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -489,6 +646,32 @@ export const MAIL_ACTIONS = {
   mailCompose: t => t.dataset.mode === 'new' ? compose('new')
     : compose(t.dataset.mode, M.open ? byId('mail_threads', M.open) : null, t.dataset.msg ? M.thread?.messages.find(m => m.id === t.dataset.msg) : null),
   mailLink: t => linkThread(t.dataset.id || M.open),
+  // (05/12/2026, §7) brouillons en cours, sur tous les appareils (copie serveur) : reprendre ou supprimer
+  mailBrouillons: async () => {
+    const bs = await brouillonsEnCours();
+    if (!bs.length) return inform({title: 'Brouillons', text: 'Aucun brouillon en cours.'});
+    const choix = await ask({title: `Brouillons en cours (${bs.length})`, text: 'Brouillons gardés pour toi seul, sur tous tes appareils. Reprendre rouvre la rédaction telle qu’elle était.',
+      actions: bs.slice(0, 20).map(b => ({value: b.cle, label: `${b.contenu?.titre || 'Mail'} · ${b.contenu?.to || 'sans destinataire'} · ${fmtDate(b.updated_at)} ${fmtTime(b.updated_at)}`})), cancel: 'Fermer'});
+    const b = bs.find(x => x.cle === choix); if (!b) return;
+    const quoi = await ask({title: b.contenu?.titre || 'Brouillon', text: `${b.contenu?.subject || 'sans objet'} — ${b.contenu?.to || 'sans destinataire'}`,
+      actions: [{value: 'reprendre', label: 'Reprendre'}, {value: 'supprimer', label: 'Supprimer le brouillon', danger: true}], cancel: 'Fermer'});
+    if (quoi === 'supprimer') return ACTIONS_MAIL_SUPPR(b.cle);
+    if (quoi !== 'reprendre') return;
+    const c = b.contenu || {}, mode = c.mode || 'new';
+    if (c.thread_id && mode !== 'new'){ await openThread(c.thread_id); const row = byId('mail_threads', c.thread_id);
+      return compose(mode, row, c.message_id ? M.thread?.messages.find(m => m.id === c.message_id) || null : null, {cle: b.cle}); }
+    return compose('new', null, null, {cle: b.cle});
+  },
+
+  // (chantier v2, §38) suggestion par les adresses validée explicitement : rattachement « à la main » (mêmes contrôles et journal)
+  mailLinkSuggest: async t => {
+    const row = byId('mail_threads', t.dataset.id); const p = row && byId('prospects', row.suggested_prospect_id); if (!p) return;
+    if (!(await confirmAsk('Valider la suggestion ?', `Rattacher la conversation « ${row.subject || 'sans objet'} » au suivi « ${prospectTitle(p)} ». Ses échanges entreront dans le journal de ce suivi.`, 'Rattacher'))) return;
+    const {error} = await sb.rpc('mail_link_manual', {p_thread: row.id, p_structure: p.structure_id || null, p_prospect: p.id, p_project: row.project_id || p.project_id || null, p_show: row.show_id || null});
+    if (error) return toast('Rattachement impossible : ' + error.message, true);
+    await mailSync([row.gmail_thread_id]).catch(e => toast(e.message, true));
+    toast('Conversation rattachée'); render();
+  },
   mailNewContact: async t => { const {editContact} = await import('./forms.js').catch(() => ({})); if (editContact) editContact(null, {email: t.dataset.mail}); else toast('Crée le contact depuis l’onglet Contacts', true); },
   mailArchive: () => { const r = byId('mail_threads', M.open); if (r) modify(r, {archive: true}, 'Archivée (retirée de la boîte de réception)'); },
   mailInbox: () => { const r = byId('mail_threads', M.open); if (r) modify(r, {add: ['INBOX']}, 'Remise dans la boîte de réception'); },

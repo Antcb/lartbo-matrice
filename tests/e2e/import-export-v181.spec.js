@@ -57,7 +57,7 @@ test('modèle : une feuille, une ligne par structure, blocs Contact N / Salle ou
   expect(tete.slice(0, 10)).toEqual(['Nom de la structure', 'Type de structure', 'Adresse', 'Code postal', 'Ville', 'Département', 'Pays', 'Site web', 'E-mail générique', 'Téléphone générique']);
   expect(tete.slice(10, 16)).toEqual(['Contact 1 — Prénom', 'Contact 1 — Nom', 'Contact 1 — E-mail', 'Contact 1 — Téléphone', 'Contact 1 — Fonction dans la structure', 'Contact 1 — Étoile']);
   expect(tete.filter(h => /^Contact \d/.test(h)).length).toBe(18);   // 3 blocs visibles
-  expect(tete.filter(h => /^Salle ou festival \d/.test(h)).length).toBe(22);   // 2 blocs visibles
+  expect(tete.filter(h => /^Salle ou festival \d/.test(h)).length).toBe(26);   // 2 blocs visibles (13 colonnes : code postal et configuration ajoutés, chantier v2 §40)
   expect(tete.filter(h => /identifiant|référence|réf\.|code de rattachement/i.test(h)), 'aucun identifiant ni code de rattachement').toEqual([]);
   const cp = ws.getCell('D2');
   expect([cp.value, cp.numFmt]).toEqual(['01000', '@']);

@@ -9,7 +9,14 @@
 //   { action: 'lire_avoir', invoice_number? } (v1.69 : lecture seule du format réel d'un avoir)
 //   { action: 'reemission', payment_id, invoice_number, motif? } (v1.71 : la ligne suit une facture réémise — option B, L2b)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { acomptesDeLaDate, baseCommission, describe, emise, estAvoir, factureIsolee, figerMontant, frDate, isBooking, montantAcompte, montantAttendu, origineAvoir, payable, pctCommission, planAvoir, planEncaissement, planRemboursement, rangeeDansLeDrive, remboursementsAutoActifs, relieAuDevis, soldeDouteux, texteCommission, delaiDocument } from './regles.ts';
+import { montantsFactures, acomptesDeLaDate, baseCommission, describe, emise, estAvoir, factureIsolee, figerMontant, frDate, isBooking, montantAcompte, montantAttendu, origineAvoir, payable, pctCommission, planAvoir, planEncaissement, planRemboursement, rangeeDansLeDrive, remboursementsAutoActifs, relieAuDevis, soldeDouteux, texteCommission, delaiDocument } from './regles.ts';
+// (relecture) droits du profil (v2_10) appliqués aussi par la fonction serveur, avec la même fonction que la base (droit) ; compte sans
+// profil : tous les droits ; base pas encore migrée (fonction absente) : comportement d'avant ; toute autre erreur : refus
+const peut = async (c: any, fn: 'droit' | 'droit_transversal', args: Record<string, string>) => {
+  const { data, error } = await c.rpc(fn, args);
+  if (error) return /PGRST202|42883|Could not find the function/.test(`${error.code} ${error.message}`);
+  return data !== false;
+};
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const admin = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -37,6 +44,12 @@ const vatCode = (rate: number | null, country: string) => {
   if (!r) return /^(fr|france)?$/i.test(country.trim()) ? 'FR_0' : 'exempt';
   return 'FR_' + String(Math.round(r * 10));
 };
+/** (chantier v2, §10) taux de TVA d'une ligne selon la base (payment_vat_of) ; base illisible : taux d'avant (repli) */
+async function tvaLigne(p: any, repli: number) {
+  const { data, error } = await admin.rpc('payment_vat_of', { p_payment: p.id });
+  const t = Number(data?.taux);
+  return error || data == null || !Number.isFinite(t) ? repli : t;
+}
 // frDate, describe : regles.ts (v1.60.2, testés par tests/static/pennylane-regles.mjs)
 // jour de Paris (CONVENTIONS §1.2, v1.49) : une facture faite entre 0 h et 2 h ne prend plus la date de la veille
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
@@ -167,6 +180,9 @@ Deno.serve(async (req) => {
     if (!tok) return json({ error: 'Pas encore de jeton Pennylane : Réglages › Pennylane' }, 503);
     TOKEN = String(tok);
     const body = await req.json();
+    const actionPl: Record<string, string> = { status: 'consultation', lire_avoir: 'consultation', sync: 'modification', reemission: 'modification', quote: 'creation', invoice: 'creation' };
+    if (!(await peut(user, 'droit', { p_module: 'finances', p_action: actionPl[body.action] || 'modification' })) || !(await peut(user, 'droit_transversal', { p_cle: 'financier' })))
+      return json({ error: 'Droit insuffisant (profil : factures et encaissements)' }, 403);
 
     if (body.action === 'status') {
       const me = await pl('GET', '/me');
@@ -477,7 +493,7 @@ Deno.serve(async (req) => {
       };
       // paiements repris : acomptes / soldes / autres lignes de PRODUCTION, et factures de commission BOOKING (lot C1) ;
       // jamais les factures de l'artiste en booking, ni la commission de production (pas une facture)
-      const pays = ((await readAll(() => admin.from('show_payments').select('id, show_id, kind, label, invoice_number, pennylane_id, paid_at, payee, drive_file_id, shows(date, city, venue, drive_folder_id, prod_mode)')
+      const pays = ((await readAll(() => admin.from('show_payments').select('id, show_id, kind, label, invoice_number, pennylane_id, paid_at, payee, drive_file_id, invoiced_ttc, invoiced_ht, invoiced_customer_id, shows(date, city, venue, drive_folder_id, prod_mode)')
         .in('kind', ['acompte', 'solde', 'autre', 'artbo']).is('hors_calcul', null).or('invoice_number.not.is.null,pennylane_id.not.is.null'))) || [])
         .filter((p: any) => payable(p, p.shows?.prod_mode));
       const updated: any[] = [], pennylaneLate: any[] = [], toFile: { p: any; x: any }[] = [];
@@ -489,6 +505,13 @@ Deno.serve(async (req) => {
           if (e2) { erreurs.push(`${p.invoice_number || x.invoice_number || x.id} : ${e2.message}`); continue; }
         }
         p.invoice_number = p.invoice_number || x.invoice_number || '';
+        // (chantier v2, §10) montants réellement facturés relevés : référence du TTC de la facture émise dans la Matrice (TVA réelle,
+        // autoliquidation comprise). Lecture de Pennylane seulement ; rien n'est écrit dans Pennylane.
+        const mf = estAvoir(x) ? null : montantsFactures(x);
+        if (mf && (Number(p.invoiced_ttc) !== mf.ttc || Number(p.invoiced_ht) !== mf.ht || p.invoiced_ttc == null || (mf.client && p.invoiced_customer_id !== mf.client))) {
+          const { error: ef } = await admin.from('show_payments').update({ invoiced_ttc: mf.ttc, invoiced_ht: mf.ht, ...(mf.client ? { invoiced_customer_id: mf.client } : {}) }).eq('id', p.id);
+          if (ef) erreurs.push(`${p.invoice_number || x.id} : montant facturé non relevé (${ef.message})`);
+        }
         // à ranger : jamais rangée, ou rangée seulement en compta alors que la date a maintenant un dossier
         const filedAll = p.drive_file_id && !(String(p.drive_file_id).startsWith('compta:') && p.shows?.drive_folder_id);
         // commission booking (reprise du paiement, lot C1) : PAS de rangement automatique dans le Drive — non demandé, à décider à part
@@ -562,6 +585,8 @@ Deno.serve(async (req) => {
         }
         else if (p.pct != null) amount = Math.round(fee * Number(p.pct)) / 100;
       }
+      // §6 (05/12/2026, v2_19) : cachet non renseigné = montant inconnu, jamais une facture à 0 € (même règle : payment_amount_for, payAmount)
+      if (p.amount == null && (s.fee_ht == null || s.fee_ht === '')) return json({ error: 'Cachet HT de la date non renseigné : le montant de la ligne est inconnu' }, 400);
       if (!amount) return json({ error: 'Montant de la ligne vide' }, 400);
       const tpl = await templates();
       const headerFields = [{ title: 'Projet', value: artist }, { title: 'Date de réalisation', value: frDate(s.date) }];
@@ -574,7 +599,9 @@ Deno.serve(async (req) => {
         const txt = texteCommission(s, artist);
         description = txt.description;
         line = { ...(prod ? { product_id: prod.id } : {}), label: prod?.label || 'Commission • Booking', quantity: 1, unit: 'no_unit', raw_currency_unit_price: money(amount),
-          vat_rate: vatCode(p.vat_rate ?? 20, st?.admin?.country || st?.country || 'France'),
+          // (chantier v2, §10) TVA de la ligne par la règle de la base (régime, règle des Réglages par parties, sinon 20 % présumés) ;
+          // autoliquidation et non soumise : 0 % (code Pennylane de 0 % existant). Mention légale d'autoliquidation : modèle Pennylane.
+          vat_rate: vatCode(await tvaLigne(p, 20), st?.admin?.country || st?.country || 'France'),
           description: txt.ligne };
       } else if (p.kind === 'acompte' || p.kind === 'solde') {
         // comme dans Pennylane : acompte et solde se font depuis le devis (le solde déduit l'acompte), pas en facture isolée
@@ -588,7 +615,7 @@ Deno.serve(async (req) => {
         const share = fee ? amount / fee : 0, clean = Math.abs(share * 10000 - Math.round(share * 10000)) < 1e-6;
         line = { ...(prod ? { product_id: prod.id } : {}), label: prod?.label || 'Production de Spectacles • ' + CONTRACT_LABEL[k], unit: 'no_unit',
           ...(fee && clean ? { quantity: Number(share.toFixed(4)), raw_currency_unit_price: money(fee) } : { quantity: 1, raw_currency_unit_price: money(amount) }),
-          vat_rate: vatCode(p.vat_rate ?? s.vat_rate ?? 5.5, st?.admin?.country || st?.country || 'France'),
+          vat_rate: vatCode(await tvaLigne(p, p.vat_rate ?? s.vat_rate ?? 5.5), st?.admin?.country || st?.country || 'France'),
           ...(p.kind === 'acompte' ? { description: `Acompte${p.pct ? ' ' + Number(p.pct).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' %' : ''}` } : p.kind === 'solde' ? { description: 'Solde' } : {}) };
       }
       const customer_id = await customerFor(st);

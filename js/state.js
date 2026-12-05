@@ -19,7 +19,17 @@ export const TABLES = ['structures','contacts','contact_structures','projects','
   'show_deletions',   // journal des suppressions de dates (v1.60.3, lecture seule ; absent tant que la migration n'est pas appliquée)
   'artist_calendars', 'artist_calendar_events',   // agendas Google des artistes, lecture seule (v1.62)
   'mail_threads', 'mail_sync_state',   // messagerie intégrée, boîte anthony@ (v1.61) ; les messages restent lus dans Gmail
-  'user_preferences'];   // préférences personnelles (v1.82, Priorité 15) : la ligne du compte connecté seulement (RLS) ; absente tant que la migration n'est pas appliquée
+  'user_preferences',   // préférences personnelles (v1.82, Priorité 15) : la ligne du compte connecté seulement (RLS) ; absente tant que la migration n'est pas appliquée
+  'trajets',   // trajets estimés et leur répartition entre les dates (chantier v2, §11 à §14 ; migration v2_04)
+  'ticket_releves',   // relevés des ventes de billets (chantier v2, §25 ; migration v2_05)
+  'ndf_notes', 'ndf_depenses', 'ndf_avances',   // notes de frais (chantier v2, §69–§75 ; migration v2_07)
+  'tournees', 'tournee_membres', 'tournee_evenements', 'tournee_hebergements', 'tournee_repas', 'tournee_transports', 'materiel', 'ata_carnets',
+  'guest_demandes', 'tournee_publications', 'tournee_liens', 'tournee_annonces', 'tournee_couts',   // montants de la logistique : accès financier seulement (§9, v2_20)
+  'espace_comptes', 'espace_dispos', 'dispo_demandes', 'dispo_reponses', 'espace_modifs', 'prestataire_factures',
+  'profils', 'utilisateur_profils',
+  'mail_comptes', 'mail_rattachements',
+  'campagnes_selections', 'campagnes_lettres'];   // campagnes Brevo (chantier v2, §41–§47 ; migration v2_13)   // messagerie multicomptes (chantier v2, §30–§39 ; migration v2_12) ; brouillons serveur lus à la demande   // profils et droits (chantier v2, §16 ; migration v2_10) ; historique et corbeille lus à la demande   // espaces individuels (chantier v2, §64–§68 ; migration v2_09)   // Tour Management (chantier v2, §48–§63 ; migration v2_08) ; tournee_regimes lue à la demande (gestionnaires)
+  // tables du chantier v2 : absentes tant que leur migration n'est pas appliquée
 
 export const S = {
   rtBuffers: new Set(), rtApply: null,   // changements en direct gardés pendant un rechargement partiel (data.js refreshFor)
@@ -31,7 +41,8 @@ export const S = {
   rev: Object.fromEntries(TABLES.map(t => [t, 0])),   // compteur de modifications par table (index en cache)
   openProd: new Set(), mapHidden: new Set(JSON.parse(localGet('mapHidden') || '[]')), routePick: {a:null,b:null}, routeCache: {}, search:{},
   showCancelled:false, projectPage:null, structurePage:null, suiviPage:null, focusProspect:null,
-  lieuLarge: null,         // suivi dont le lieu du concert est cherché en recherche élargie (v1.77, point 12)
+  tourneePage: null, tmInventaire: null, tmPour: null, tmApercu: null, tmRubriques: null, tmVehicule: null,   // Tour Management (chantier v2, §48–§63)
+  structConfig: null,     // filtre « configuration des lieux » de Structures (chantier v2, §40)
   selStructs: new Set(),   // structures cochées dans la liste (export prospection, v1.81) ; gardées d'un filtre à l'autre
   tab: {},                 // onglet ouvert dans chaque page (structure, projet, suivi)
   linger: new Map(),       // id → heure limite : éléments gardés visibles 5 s après clôture

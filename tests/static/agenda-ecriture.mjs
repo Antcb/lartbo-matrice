@@ -1,0 +1,45 @@
+// Chantier v2, §20 à §22 : écriture des dates dans les agendas Google (supabase/functions/agenda-ecrire/regles.ts). Données FICTIVES.
+import assert from 'node:assert/strict';
+const R = await import('../../supabase/functions/agenda-ecrire/regles.ts');
+let n = 0; const eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; };
+const S = (id, status, extra = {}) => ({ id, status, date: '2027-03-13', venue: 'Salle Exemple', city: 'Villeexemple', ...extra });
+eq(['Intérêt Salle', 'Option Salle', 'Confirmée Festival', 'Confirmée Artiste', 'Option Artiste', 'Sans Suite', 'Annulée'].map(s => R.libelleStatut(s)), [null, 'Option', 'Confirmé', null, null, null, null], 'Option et Confirmé seulement');
+eq(R.libelleStatut('Option Artiste', { option_artiste: true }), 'Option', 'Option Artiste sur réglage seulement');
+const e = R.evenementVoulu(S('a', 'Option Festival', { venue: '**Festival Fictif** • FF', city: 'Bourg-Test', date_end: '2027-03-14' }));
+eq([e.summary, e.start, e.end], ['Option — Festival Fictif — Bourg-Test', { date: '2027-03-13' }, { date: '2027-03-15' }], 'journée entière, titre, fin exclusive');
+eq([e.reminders, JSON.stringify(e).includes('fee'), e.extendedProperties.private], [{ useDefault: false, overrides: [] }, false, { matrice: '1', matrice_show_id: 'a' }], 'aucun rappel, aucune donnée financière, marque MATRICE');
+eq([R.couleurProche('#4A86D4'), R.couleurProche('#1D6B3A'), R.couleurProche('#5DBB6E')], ['9', '10', '10'], 'couleur Google la plus proche');
+eq(R.evenementVoulu(S('b', 'Confirmée Salle', { archived_at: '2027-01-01' })), null, 'date archivée : absente');
+const g = (id, show, extra = {}) => ({ id, summary: 'Option — Salle Exemple — Villeexemple', start: { date: '2027-03-13' }, end: { date: '2027-03-14' }, colorId: '10', extendedProperties: { private: { matrice: '1', matrice_show_id: show } }, ...extra });
+const manuel = { id: 'perso', summary: 'Anniversaire', start: { date: '2027-03-13' }, end: { date: '2027-03-14' } };
+let p = R.plan([S('a', 'Option Salle')], [], [manuel]);
+eq([p.creer.length, p.supprimer.length, p.modifier.length], [1, 0, 0], 'création ; événement personnel intact');
+p = R.plan([S('a', 'Option Salle')], [{ show_id: 'a', event_id: 'g1' }], [g('g1', 'a'), manuel]);
+eq([p.inchanges, p.creer.length, p.supprimer.length], [1, 0, 0], 'aucun doublon, aucune réécriture inutile');
+p = R.plan([S('a', 'Confirmée Salle', { date: '2027-04-02' })], [{ show_id: 'a', event_id: 'g1' }], [g('g1', 'a')]);
+eq([p.modifier[0].event_id, p.modifier[0].deplace, p.modifier[0].evenement.summary], ['g1', true, 'Confirmé — Salle Exemple — Villeexemple'], 'report et changement de statut : même événement déplacé');
+p = R.plan([S('a', 'Annulée')], [{ show_id: 'a', event_id: 'g1' }], [g('g1', 'a'), manuel]);
+eq(p.supprimer.map(x => x.event_id), ['g1'], 'annulée : événement MATRICE supprimé, le reste intact');
+p = R.plan([S('a', 'Option Salle')], [{ show_id: 'a', event_id: 'g1' }], []);
+eq(p.recreer.length, 1, 'supprimé dans Google alors que la date doit y être : recréé');
+p = R.plan([S('a', 'Option Salle')], [{ show_id: 'a', event_id: 'g1' }], [g('g1', 'a'), g('g2', 'a')]);
+eq(p.supprimer.map(x => [x.event_id, x.motif]), [['g2', 'doublon']], 'doublon supprimé');
+p = R.plan([], [], [g('g9', 'disparue')]);
+eq(p.supprimer.map(x => x.motif), ['date supprimée de MATRICE'], 'date supprimée de MATRICE : événement retiré');
+// A32 (04/12/2026) : un agenda partagé par deux projets — chacun ne touche que ses propres événements
+const gp = (id, show, projet) => g(id, show, { extendedProperties: { private: { matrice: '1', matrice_show_id: show, matrice_project_id: projet } } });
+p = R.plan([S('a', 'Option Salle')], [{ show_id: 'a', event_id: 'g1' }], [gp('g1', 'a', 'P1'), gp('autre', 'b', 'P2'), gp('autre2', 'c', 'P2')], {}, 'P1');
+eq([p.supprimer.length, p.modifier.length, p.inchanges], [0, 0, 1], 'agenda partagé : les événements du projet P2 ne sont ni supprimés ni modifiés par P1');
+p = R.plan([], [], [gp('autre', 'b', 'P2')], {}, 'P1');
+eq(p.supprimer.length, 0, 'agenda partagé : une date de P2 absente des dates de P1 n’est jamais prise pour « supprimée de MATRICE »');
+p = R.plan([], [], [g('ancien', 'b')], {}, 'P1');
+eq(p.supprimer.length, 0, 'ancien événement sans marque de projet, date inconnue de P1 : laissé intact');
+p = R.plan([], [{ show_id: 'x', event_id: 'gx' }], [g('gx', 'x')], {}, 'P1');
+eq(p.supprimer.map(e => e.event_id), ['gx'], 'ancien événement lié à P1, date supprimée : retiré');
+eq(R.evenementVoulu(S('a', 'Option Salle'), {}, 'P1').extendedProperties.private.matrice_project_id, 'P1', 'événement créé : marque du projet');
+p = R.plan([S('a', 'Annulée')], [], [gp('g1', 'a', 'P1'), gp('g2', 'a', 'P2')], {}, 'P1');
+eq(p.supprimer.map(e => e.event_id), ['g1'], 'même identifiant de date sur un autre projet : jamais touché');
+{ const { readFileSync } = await import('node:fs');
+  const gs = readFileSync(new URL('../../apps-script/agenda-ecriture/AgendaEcriture.gs', import.meta.url), 'utf8'), fn = readFileSync(new URL('../../supabase/functions/agenda-ecrire/index.ts', import.meta.url), 'utf8');
+  eq([(gs.match(/autreProjet_\(cur, b\.projet\)/g) || []).length, /projet: cal\.project_id/.test(fn), /\}, cal\.project_id\)/.test(fn)], [2, true, true], 'script et fonction : projet transmis, modification et suppression refusées pour un autre projet'); }
+console.log(`agenda-ecriture : ${n}/${n} essais passés`);

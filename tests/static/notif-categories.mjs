@@ -10,7 +10,10 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 const lire = p => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 const C = await import('data:text/javascript;base64,' + Buffer.from(lire('js/notif-categories.js')).toString('base64'));
-const gs = lire('apps-script/Code.gs'), sql = lire('supabase/migrations/2026-12-02_v1.82_notifications_preferences.sql');
+const { readdirSync } = await import('node:fs');
+// dernière définition de notif_categories_desactivables() dans les migrations (ordre des fichiers) : v1.82, puis chantier v2 (v2_15)
+const sql = readdirSync(new URL('../../supabase/migrations/', import.meta.url)).sort().map(f => lire('supabase/migrations/' + f)).filter(t => /function public\.notif_categories_desactivables/.test(t)).pop();
+const gs = lire('apps-script/Code.gs');
 let n = 0; const eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; }; const ok = (c, m) => { assert.ok(c, m); n++; };
 
 // ── 1. trois copies identiques ──

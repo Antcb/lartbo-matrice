@@ -19,6 +19,12 @@ import { templateForm } from '../budget-template.js';
 import { AVENANT_BALISES } from '../avenant.js';
 import { FONTS, SIZES, mailFont, rtStyle, rtToolbar } from '../ui/richtext.js';
 import { notifPrefsPanel } from '../notif-prefs.js';
+import { tvaPanel } from '../tva.js';
+import { vehiculesPanel } from '../trajets.js';
+import { ndfReglagesPanel } from '../ndf.js';
+import { tmReglagesPanel } from '../tournees.js';
+import { peutFaire, securitePanel } from '../securite.js';
+import { messageriePanel } from '../messagerie-comptes.js';
 
 /** Réglages › Brevo : mode essai (listeEssaiBrevo, même règle que brevo-sync) — adresses réellement retenues, ou tout bloqué */
 function essaiBrevoNote(){
@@ -28,6 +34,9 @@ function essaiBrevoNote(){
     : 'aucune adresse valide : tout est bloqué, aucun contact n’est synchronisé'} et « Envoyer tous les contacts existants à Brevo » est désactivé.</p>`;
 }
 export function viewSettings(){
+  // A34 : droit « Paramètres opérationnels » sans le droit Réglages : seulement ses préférences et le panneau Véhicules et carburant
+  if (!peutFaire('reglages', 'consultation') && peutFaire('parametres', 'consultation'))
+    return viewHead('Réglages') + `<div class="grid-cards">${notifPrefsPanel()}${vehiculesPanel()}</div>`;
   const acRaw = setting('default_acompte_pct'), ac = settingAcompte(), acShown = acRaw == null || String(acRaw).trim() === '' ? '' : ac;   // vide : affiché vide (50 % appliqué), jamais 0 (§6.4)
   return viewHead('Réglages') + `
   <div class="grid-cards" style="grid-template-columns:repeat(auto-fill,minmax(360px,1fr))">
@@ -44,6 +53,12 @@ export function viewSettings(){
       </div>
       <p class="help mt mb-sm">Les nouvelles dates confirmées prennent ces pourcentages. Les dates déjà confirmées gardent les leurs, sauf si tu les mets à jour :</p>
       ${ac === 0 ? '' : `<button class="btn sm" data-act="applyAcompte">Appliquer ${esc(pct(ac))} / ${esc(pct(100-ac))} aux acomptes et soldes pas encore envoyés</button>`}</div>
+    ${tvaPanel()}
+    ${vehiculesPanel()}
+    ${ndfReglagesPanel()}
+    ${tmReglagesPanel()}
+    ${securitePanel()}
+    ${messageriePanel()}
     <div class="panel pad"><h3 class="panel-title">Budget type</h3>
       <p class="help mb">Le budget prévisionnel posé sur chaque nouvelle date confirmée en production.</p>
       ${templateForm('settings')}</div>

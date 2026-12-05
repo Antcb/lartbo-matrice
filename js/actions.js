@@ -6,6 +6,17 @@ import { CAL_ACTIONS, calCheckBeforeSave } from './calendars.js';
 import { IMPORT_ACTIONS } from './import.js';
 import { MAIL_ACTIONS } from './mailbox.js';
 import { TEXT_ACTIONS } from './textes-journal.js';
+import { TVA_ACTIONS } from './tva.js';
+import { TRAJETS_ACTIONS, majPrixCarburant } from './trajets.js';
+import { BILLETTERIE_ACTIONS } from './billetterie.js';
+import { NDF_ACTIONS } from './ndf.js';
+import { TM_ACTIONS } from './tournees.js';
+import { ESP_ACTIONS } from './espaces.js';
+import { SEC_ACTIONS } from './securite.js';
+import { MESS_ACTIONS } from './messagerie-comptes.js';
+import { IMAP_ACTIONS } from './messagerie-imap.js';
+import { CAMP_ACTIONS } from './campagnes.js';
+import { PAIE_ACTIONS } from './paie.js';
 import { afterFeeChange, askConfirmation, becameConfirmed, sendConfirmation, validateTerms } from './confirm-flow.js';
 import { go, render } from './app.js';
 import { BILL_KINDS, payeeParMouvements, billLockReason, billPct, changeBlocked, insertBlocked, commissionState, emittedLinesOf, isProdCommission, freezeOnEmit, isInvoiced, payAmount, paymentsOf, payVat, soldeInvoiced } from './calc.js';
@@ -15,7 +26,7 @@ import { reactivateRemindersWindow, createArtistFolder, editContact, prospection
 import { lienStructure, departments, attachmentsOf, byId, eventsOfStructure, placeOfStructure, contactsExclusPartages, filesOf, linkLabel, logsOf, projIds, projNames, publicLink, setting, showLabel, showsFiltered, structName, unreadNotifs } from './selectors.js';
 import { CFG } from './config.js';
 import { propagateCommission } from './commission.js';
-import { payerLabel } from './budget.js';
+import { gardePrevu, payerLabel } from './budget.js';
 import { S, localSet, setProjects, touch } from './state.js';
 import { MODALS, openModal } from './ui/modal.js';
 import { ask, askText, confirmAsk, copyText } from './ui/dialog.js';
@@ -41,7 +52,7 @@ async function newSuivi(structureId){
   // artiste(s) choisi(s) explicitement dans le suivi : jamais repris du filtre d'affichage (v1.56, comme la prospection v1.53)
   const row = await insert('prospects', {name:'Suivi', status:'Mailed', last_contact: today(), structure_id: structureId || null, project_ids: [], project_id: null});
   if (!row) return;
-  S.draftSuivi = row.id; S.view='prospects'; S.suiviPage=row.id; S.wsTarget=undefined; S.wsFor=null; S.wsProject=null; S.lieuLarge=null;
+  S.draftSuivi = row.id; S.view='prospects'; S.suiviPage=row.id; S.wsTarget=undefined; S.wsFor=null; S.wsProject=null;
   render(); window.scrollTo(0,0);
 }
 /** Un nouveau suivi laissé vide (sans structure ni échange) est supprimé quand on le quitte */
@@ -53,7 +64,7 @@ export async function cleanupDraft(){
 
 setSaveGuard(changeBlocked);   // aucune facture émise ne change, par aucun écran (§6.4)
 setInsertGuard(insertBlocked);   // (v1.72) aucune ligne de facturation ajoutée à une date annulée
-setSaveComplement(freezeOnEmit);   // montant figé au moment où la ligne est émise ou versée (lot C1 solde, lot D1 toutes)
+setSaveComplement((t, id, p) => ({...freezeOnEmit(t, id, p), ...gardePrevu(t, id, p)}));   // + estimation initiale gardée (§6, 05/12/2026)   // montant figé au moment où la ligne est émise ou versée (lot C1 solde, lot D1 toutes)
 // Avertissement (lot D1) : cachet, %, TVA ou mode d'une date qui a déjà des factures émises ou des commissions / parts versées.
 // Leurs montants sont figés et ne changeront pas ; on demande quand même une confirmation (fenêtre de l'application, jamais confirm()).
 // corea_share : pas ici — « Valider la part du résultat » montre déjà la commission figée et la régularisation (v1.51)
@@ -78,17 +89,33 @@ setSaveConfirm(async (table, id, patch) => {
     extraTop: `<p class="mb">${esc(s.venue || '')} · ${fmtDate(s.date)} : ${lines.length > 1 ? 'ces lignes sont déjà émises ou versées' : 'cette ligne est déjà émise ou versée'}. Leur montant reste celui qui a été facturé ou versé : le changement ne s’applique qu’aux lignes pas encore émises.</p><ul class="mb">${list}</ul>`}));
 });
 
+let DOCK_Z = 0;   // ordre des rédactions rouvertes (la dernière devant), sans retour à zéro
 export const ACTIONS = {
   ...EMP_ACTIONS,
   ...CAL_ACTIONS,
   ...IMPORT_ACTIONS,   // import Excel, export prospection, sélection des structures (v1.81)
   ...MAIL_ACTIONS,
   ...TEXT_ACTIONS,
+  ...TVA_ACTIONS,
+  ...TRAJETS_ACTIONS,
+  ...BILLETTERIE_ACTIONS,
+  ...NDF_ACTIONS,
+  ...TM_ACTIONS,
+  ...ESP_ACTIONS,
+  ...SEC_ACTIONS,
+  ...MESS_ACTIONS,
+  ...IMAP_ACTIONS,
+  ...CAMP_ACTIONS,
+  ...PAIE_ACTIONS,
+  fuelPrice: t => majPrixCarburant(t.dataset.fuel, t.value),   // chantier v2, §12 : prix de référence du carburant
   ...BUDGET_ACTIONS,
   ...ANNUL_ACTIONS,
   ...REPORT_ACTIONS,
   employeeCard: t => editEmployee(t.dataset.id),
-  closeModal: t => (t.dataset.level==='2' ? $('#modal2') : $('#modal')).close(),
+  dockReduire: async t => { const d = t.closest('dialog'); d?.classList.toggle('reduit'); if (d && !d.classList.contains('reduit')) d.style.setProperty('--dock-z', String(1000 + (++DOCK_Z))); (await import('./ui/modal.js')).placerDocks(); },   // rédactions non bloquantes, plusieurs à la fois (§36, §7 du 05/12)
+  ongletsDefiler: t => { const nav = document.querySelector('header .tabs'); if (nav) nav.scrollBy({left: Number(t.dataset.sens) * nav.clientWidth * 0.6, behavior: 'smooth'}); },   // §12 (05/12/2026)
+  dockAgrandir: t => { const d = t.closest('dialog'); d?.classList.remove('reduit'); d?.classList.toggle('plein'); },
+  closeModal: t => (t.closest('dialog[id^="modal-mail-"]') || (t.dataset.level==='2' ? $('#modal2') : $('#modal'))).close(),
   // suppression depuis une fenêtre : fenêtre de dialogue de l'application (Q20) — Annuler, Échap ou clic dehors ne suppriment jamais rien
   modalDelete: async t => { const lvl = Number(t.dataset.level||1), m = MODALS[lvl];
     // question éventuellement calculée par le serveur (date, v1.60.3) ; null = suppression refusée (motif déjà affiché)
@@ -428,8 +455,8 @@ export const ACTIONS = {
     // structure inactive (v1.56) : nouveau suivi seulement sur choix explicite, comme la prospection
     if (st?.inactive_at && !(await confirmAsk('Structure inactive', `« ${st.name} » est marquée inactive (fermée). Créer quand même un nouveau suivi ?`, 'Continuer'))) return;
     newSuivi(t.dataset.id); },
-  openSuivi: async t => { await cleanupDraft(); S.view='prospects'; S.suiviPage=t.dataset.id; S.wsTarget=undefined; S.wsFor=null; S.wsProject=null; S.lieuLarge=null; render(); window.scrollTo(0,0); },
-  closeSuivi: async () => { await cleanupDraft(); S.suiviPage=null; S.lieuLarge=null; render(); },
+  openSuivi: async t => { await cleanupDraft(); S.view='prospects'; S.suiviPage=t.dataset.id; S.wsTarget=undefined; S.wsFor=null; S.wsProject=null; render(); window.scrollTo(0,0); },
+  closeSuivi: async () => { await cleanupDraft(); S.suiviPage=null; render(); },
   wsSetTarget: t => { S.wsTarget = t.dataset.d; render(); },
   toggleClosed: () => { S.showClosed = !S.showClosed; render(); },
   exportSuivis: t => exportSuivis(t.dataset.project),
@@ -440,13 +467,9 @@ export const ACTIONS = {
     editShow(null, S.wsProject && projIds(p).includes(S.wsProject) ? S.wsProject : projIds(p)[0], {...showPrefillFromSuivi(p, st), date:S.wsTarget||null, status: fest?'Option Festival':'Option Salle', prospect_id: p.id}); },
   suiviLieuClear: t => setSuiviPlace(t.dataset.id, null),
   // v1.77 (point 12) : recherche élargie ouverte seulement par ce clic (rien n'est modifié tant qu'aucune ligne n'est choisie)
-  suiviLieuLarge: t => { S.lieuLarge = t.dataset.id; render(); focusLieu(true); },
-  suiviLieuLocal: () => { S.lieuLarge = null; render(); },
   // « Lieu à confirmer » d'un suivi : l'adresse de la structure confirmée explicitement comme lieu du concert
   suiviLieuStructure: t => { const p = byId('prospects', t.dataset.id), st = byId('structures', p?.structure_id); if (st) return setSuiviPlace(p.id, placeOfStructure(st)); },
-  suiviLieuChoisir: t => { const p = byId('prospects', t.dataset.id);
-    if (!eventsOfStructure(p?.structure_id).length){ S.lieuLarge = t.dataset.id; render(); }
-    focusLieu(S.lieuLarge === t.dataset.id); },
+  suiviLieuChoisir: () => focusLieu(),
   lieuAConfirmer: t => lieuAConfirmer(t.dataset.id),
   detachShow: t => detachShowFromSuivi(t.dataset.id, t.dataset.p),   // lien date ↔ suivi retiré, rien supprimé (10/11/2026)
   wsTask: t => { const p = byId('prospects', t.dataset.id); editTask(null, {structure_id:p.structure_id, project_ids:projIds(p), department:'Booking', prospect_id:p.id}); },
@@ -708,29 +731,9 @@ ACTIONS['change:shows.fee_ht'] = async (t, v) => {
   render();
 };
 
-// « Rechercher un autre lieu ou une ville » choisi dans la liste des lieux de la structure (v1.79, point 15) : même effet que le bouton
-document.addEventListener('ac-action', e => { if (e.detail?.act !== 'lieuLarge') return;
-  const id = e.target.querySelector?.('.ac-val[data-suivi-lieu]')?.dataset.suiviLieu; if (id) ACTIONS.suiviLieuLarge({dataset: {id}}); });
-
-// Quitter la recherche élargie sans choisir la termine (v1.79, point 15 — option A d'Anthony du 01/12/2026) : rouvert dans le même suivi,
-// le champ ne montre que les lieux de la structure ; il faut recliquer « Rechercher un autre lieu ou une ville ». Aucune écriture (seul
-// l'état d'affichage change) et pas de réaffichage à la sortie, pour ne jamais perdre le clic qui l'a provoquée : le champ se remet en
-// « lieux de la structure » à son prochain focus. Fenêtre du navigateur quittée (autre onglet, autre application) : la recherche reste.
-const lieuLargeId = el => el.closest('.ac')?.querySelector('.ac-val[data-suivi-lieu]')?.dataset.suiviLieu;
-document.addEventListener('focusout', e => {
-  const inp = e.target.closest?.('.ws-who [data-lieu-large]'); if (!inp || !document.hasFocus()) return;
-  const id = lieuLargeId(inp); if (id && S.lieuLarge === id) S.lieuLarge = null;
-});
-document.addEventListener('focusin', e => {   // phase de capture : avant le moteur de suggestions (aucune recherche élargie ne part)
-  const inp = e.target.closest?.('.ws-who [data-lieu-large]'); if (!inp) return;
-  const id = lieuLargeId(inp); if (!id || S.lieuLarge === id) return;
-  e.stopPropagation(); inp.blur(); render(); focusLieu(false);
-}, true);
-
-/** Champ du lieu d'un suivi : focus (la liste des lieux de la structure, ou la recherche élargie, s'ouvre) */
-function focusLieu(large){
-  requestAnimationFrame(() => { const el = document.querySelector(large ? '.ws-who [data-lieu-large]' : '.ws-who .ac[data-ac=lieuxStructure] .ac-input');
-    if (el){ el.focus(); if (!large) el.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true})); } });
+/** Champ du lieu d'un suivi : focus, la liste des salles et festivals de la structure s'ouvre (v2 : un seul champ) */
+function focusLieu(){
+  requestAnimationFrame(() => { const el = document.querySelector('.ws-who .ac[data-ac=lieuxSuivi] .ac-input'); if (el) el.focus(); });
 }
 
 /**

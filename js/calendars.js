@@ -13,7 +13,7 @@
 import { render } from './app.js';
 import { insert, save, sb } from './data.js';
 import { byId, isArchived, projName } from './selectors.js';
-import { S } from './state.js';
+import { S, touch } from './state.js';
 import { ask, confirmAsk, copyText } from './ui/dialog.js';
 import { esc, fmtDate, toast } from './utils.js';
 import { isOff } from './constants.js';
@@ -124,7 +124,22 @@ export function calPanelHTML(projectId){
       ${cal.status === 'actif' ? `<button type="button" class="btn sm" data-act="calRefresh" data-id="${projectId}">Actualiser</button><button type="button" class="btn sm" data-act="calPause" data-id="${projectId}">Suspendre</button>`
         : `<button type="button" class="btn sm" data-act="calResume" data-id="${projectId}">${cal.status === 'deconnecte' ? 'Reconnecter' : 'Reprendre'}</button>`}
       <button type="button" class="btn sm" data-act="calConnect" data-id="${projectId}">Changer d’agenda</button>
-      ${cal.status !== 'deconnecte' ? `<button type="button" class="btn sm ghost danger" data-act="calDisconnect" data-id="${projectId}">Déconnecter</button>` : ''}</div></div>`;
+      ${cal.status !== 'deconnecte' ? `<button type="button" class="btn sm ghost danger" data-act="calDisconnect" data-id="${projectId}">Déconnecter</button>` : ''}</div>
+    ${ecritureHTML(cal, projectId)}</div>`;
+}
+/** Écriture des dates Option / Confirmé dans l'agenda (chantier v2, §20–§22 ; fonction agenda-ecrire) : activation par agenda,
+ *  première synchronisation prévisualisée puis validée, erreurs affichées. Rien n'est relu de Google vers les dates. */
+function ecritureHTML(cal, projectId){
+  return `<div class="cal-ecriture mt-sm" data-cal-ecriture="${esc(cal.id)}"><p class="m0"><b>Dates dans l’agenda de l’artiste</b> · ${!cal.ecriture ? 'désactivé'
+      : cal.ecriture_validee_le ? `actif depuis le ${esc(fmtDate(cal.ecriture_validee_le))}${cal.ecriture_le ? ' · dernière écriture ' + esc(new Date(cal.ecriture_le).toLocaleString('fr-FR', {timeZone: 'Europe/Paris'})) : ''}` : 'activé, première synchronisation à valider'}
+      ${cal.ecriture_erreur ? `<br><span class="warn-txt">Erreur : ${esc(cal.ecriture_erreur)}</span>` : ''}</p>
+    <p class="help m0">Seulement les statuts Option et Confirmé, en journée entière : « Option — Lieu — Ville ». Aucune information financière ; les événements de l’artiste ne sont jamais touchés.</p>
+    <div class="cal-actions">${cal.ecriture ? `<button type="button" class="btn sm" data-act="calEcrireApercu" data-id="${projectId}">${cal.ecriture_validee_le ? 'Vérifier l’agenda' : 'Prévisualiser la première synchronisation'}</button>
+      <button type="button" class="btn sm ghost" data-act="calEcriture" data-id="${projectId}" data-on="0">Désactiver</button>` : `<button type="button" class="btn sm" data-act="calEcriture" data-id="${projectId}" data-on="1">Activer l’écriture des dates</button>`}</div></div>`;
+}
+async function ecrire(mode, projectId){
+  const {data, error} = await sb.functions.invoke('agenda-ecrire', {body: {mode, project_id: projectId}});
+  return data || {ok: false, error: error?.message || 'Fonction agenda-ecrire injoignable (non déployée)'};
 }
 
 async function invoke(body){
@@ -138,6 +153,17 @@ async function reload(){
 }
 
 export const CAL_ACTIONS = {
+  calEcriture: async t => { const cal = calOf(t.dataset.id); if (!cal) return; const on = t.dataset.on === '1';
+    if (on && !(await confirmAsk('Écrire les dates dans l’agenda', 'L’artiste doit avoir donné à production@ le droit de modifier les événements de son agenda. Une prévisualisation sera proposée avant toute écriture.', 'Activer'))) return;
+    await save('artist_calendars', cal.id, {ecriture: on}); },
+  calEcrireApercu: async t => { const r = await ecrire('apercu', t.dataset.id); if (!r.ok) return toast(r.error, true);
+    const p = r.plan, lignes = [...p.creer.map(x => '+ ' + x.evenement.summary + ' (' + fmtDate(x.evenement.start.date) + ')'), ...p.recreer.map(x => '↺ ' + x.evenement.summary + ' (recréé)'),
+      ...p.modifier.map(x => '✎ ' + x.evenement.summary + (x.deplace ? ' — déplacé au ' + fmtDate(x.evenement.start.date) : '')), ...p.supprimer.map(x => '− événement MATRICE retiré (' + x.motif + ')')];
+    if (!lignes.length) return toast(`Agenda à jour (${p.inchanges} date(s))`);
+    const ok = await confirmAsk('Synchronisation de l’agenda', lignes.slice(0, 40).join('\n') + (lignes.length > 40 ? `\n… et ${lignes.length - 40} autre(s)` : '') + `\n\n${p.inchanges} date(s) déjà à jour.`, 'Valider et écrire');
+    if (!ok) return; const a = await ecrire('appliquer', t.dataset.id); if (!a.ok) return toast(a.error, true);
+    toast(`Agenda mis à jour : ${a.resultat.crees} créé(s), ${a.resultat.modifies} modifié(s), ${a.resultat.supprimes} retiré(s)${a.resultat.erreurs.length ? ` · ${a.resultat.erreurs.length} erreur(s)` : ''}`, !!a.resultat.erreurs.length);
+    const cal = calOf(t.dataset.id); if (cal && !cal.ecriture_validee_le){ cal.ecriture_validee_le = new Date().toISOString(); touch('artist_calendars'); render(); } },
   copyCalendarScript: async () => { try { await copyText(await (await fetch('apps-script/calendrier/Calendrier.gs?v=' + Date.now())).text(), 'Code copié : colle-le dans Code.gs du projet « Matrice Agendas »'); } catch (err) { toast('Copie impossible : ' + err.message, true); } },
   copyCalendarManifest: async () => { try { await copyText(await (await fetch('apps-script/calendrier/appsscript.json?v=' + Date.now())).text(), 'appsscript.json copié : remplace le contenu du manifeste du projet « Matrice Agendas »'); } catch (err) { toast('Copie impossible : ' + err.message, true); } },
   testCalendarScript: async () => { const out = await invoke({mode: 'calendars'}); toast(out.ok ? `Script des agendas OK : ${out.calendars.length} agenda${out.calendars.length > 1 ? 's' : ''} visible${out.calendars.length > 1 ? 's' : ''} par production@${out.version ? ` (script ${out.version})` : ' (script sans numéro de version : à mettre à jour)'}` : out.error, !out.ok); },

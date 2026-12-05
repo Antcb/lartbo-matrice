@@ -117,6 +117,17 @@ export const missingCostText = ls => `${INCOMPLETE} : ${ls.map(missingCostName).
 /** Montant retenu : le réel s'il est connu, sinon le prévu */
 export const lineValue = l => l.amount != null ? Number(l.amount) : (lineForecast(l) || 0);
 export const lineStatus = l => l.paid_at || l.reimbursed_at ? 'paid' : (l.doc_number || l.file_path || l.amount != null) ? 'doc' : 'planned';
+/** §6 (05/12/2026) — état d'une dépense, quatre étapes distinctes, jamais confondues :
+ *   « payé » : date de paiement (ou de remboursement) notée ; « réalisé » : montant réel connu (pièce lue ou saisi), pas encore payé ;
+ *   « engagé » : pièce reçue (numéro, date ou fichier) ou facture de prestataire rattachée, montant réel encore inconnu ;
+ *   « prévu » : seulement un prévu (saisi ou calculé) ; « à renseigner » : ni prévu ni réel. */
+export const ETATS_LIGNE = {paye: 'Payé', realise: 'Réalisé', engage: 'Engagé', prevu: 'Prévu', inconnu: 'À renseigner'};
+export function etatLigne(l, facturesRattachees = []){
+  if (l.paid_at || l.reimbursed_at) return 'paye';
+  if (l.amount != null && l.amount !== '') return 'realise';
+  if (l.doc_number || l.doc_date || l.file_path || facturesRattachees.some(f => f.budget_line_id === l.id && ['validee', 'reglee', 'transmise'].includes(f.statut))) return 'engage';
+  return lineForecast(l) != null ? 'prevu' : 'inconnu';
+}
 
 /** Rémunération brute − commission − dépenses (hors solde artiste) = ce qui peut revenir à l'artiste.
  *  Brute = cachet HT (MG), plus la part du résultat validée en coréalisation (v1.51) ; la commission n'est retirée qu'une fois. */
@@ -244,4 +255,16 @@ export function accountMoves(projectId){
 /** Libellés des payeurs pour un projet */
 export function payerLabel(code, project){
   return ({compte: project?.account_name || 'Compte dédié', artbo: "L'ArtBo", artiste: project?.artist_payee || 'Artiste', organisateur: 'Organisateur', partenaire: 'Coproducteur', autre: 'Autre'})[code || 'compte'] || code;
+}
+
+/** §6 (05/12/2026) — estimation initiale gardée : quand le PREMIER réel arrive sur une ligne dont le prévu n'est pas enregistré mais
+ *  calculé (quantité × prix unitaire), ce prévu est enregistré tel qu'il était à ce moment-là ; il ne bouge plus si la quantité ou le
+ *  prix changent ensuite (prévu ≠ réel, jamais écrasé). Lignes automatiques (bulletins, CNM, solde artiste) : inchangées. Complément
+ *  d'enregistrement (data.save), comme freezeOnEmit. */
+export function gardePrevu(table, id, patch){
+  if (table !== 'budget_lines' || !patch || !('amount' in patch) || patch.amount == null || patch.amount === '' || 'forecast' in patch) return {};
+  const l = byId('budget_lines', id);
+  if (!l || l.auto || (l.amount != null && l.amount !== '') || (l.forecast != null && l.forecast !== '')) return {};
+  const f = lineForecast(l);
+  return f == null ? {} : {forecast: f};
 }

@@ -5,6 +5,106 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.100.2 — 06/12/2026
+- Alertes CodeQL corrigées : adresse d'un lien affichée en texte, aperçu des blocs de lettre sans nettoyage par expression régulière, rôle des dossiers IMAP
+
+
+## 1.100.1 — 05/12/2026
+- Corrections de la relecture indépendante : lecture d'un document Drive limitée aux pièces autorisées et au titulaire, historique des montants réservé à l'accès financier, brouillons serveur mis à jour à chaque frappe, report de facture prestataire limité à sa ligne, marqueur de brouillon IMAP, licences intégrées
+
+
+## 1.100.0 — 05/12/2026
+- Finalisation du chantier v2 : risques de calcul (report ajouté, coûts inconnus jamais à 0, transports de tournée et notes de frais), messagerie (pièces jointes IMAP, transfert, plusieurs fenêtres, brouillons serveur, glisser-déposer), note de frais en PDF complet, frais de billetterie au résultat, état des lignes de budget, régisseur sans accès financier, annonces de tournée par mail, sélection Brevo, accessibilité, barre d'onglets
+
+
+## 1.99.1 — 04/12/2026
+- Corrections de la relecture : feuilles de route publiées, liens, disponibilités, agendas, campagnes et notifications soumis aux droits des profils ; aucune dépense ajoutée à la note d’une autre personne ou à une note transmise ; déplacement de tournée au budget seulement s’il est payé par L’ArtBoristerie (jamais en double avec la note de frais) ; envoi programmé interrompu signalé ; droits Messagerie vérifiés par le serveur
+
+
+## 1.99.0 — 04/12/2026
+- Messagerie IMAP : contenu complet des messages relu sur le serveur, dossiers personnalisés (création, renommage, suppression d’un dossier vide), actions groupées, recherche dans tout l’historique du serveur, envoi programmé annulable ; pièces jointes refusées clairement pour un compte IMAP (R33, R36, R37, R39)
+
+
+## 1.98.0 — 04/12/2026
+- Budgets et billetterie : coût des déplacements de tournée au budget de la date desservie, break calculé dans Ticketing, résultats prévisionnel / actualisé / réel, catégories tarifaires des dates en cession ; paie : sélection depuis une tournée ; projet de registre RGPD (R14, R15, R24, R26, R28, R78)
+
+
+## 1.97.0 — 04/12/2026
+- Tour Management : documents (événements, journées, hébergements, matériel, carnets ATA), contacts locaux et étapes de transport dans la feuille de route ; factures de prestataires rattachées à une tournée et à une ligne de budget, report du HT en réel sur demande (R51–R57, R68)
+
+
+## 1.96.0 — 04/12/2026
+- décisions A30 à A34 : nouveaux comptes sans droits implicites (profil Administrateur explicite pour les comptes existants), éléments sans projet, confirmation d'une date sans accès financier, agendas partagés entre projets, montants des notes de frais protégés, paramètres opérationnels
+
+
+## 1.95.1 — 03/12/2026
+- chantier v2 — corrections de la relecture : droits (administrateur, réglages, projets reliés, fonctions serveur), messagerie (rattachements en lecture seule, adresses SMTP contrôlées), Brevo (test et programmation), notes de frais, tournées, cache hors connexion
+
+
+## 1.95.0 — 03/12/2026
+- chantier v2 — notifications des nouveaux modules (R82) : tournées et feuilles de route, disponibilités, invitations, notes de frais, validations et documents, échéances ATA ; mêmes préférences, canaux et fréquences
+
+
+## 1.94.0 — 03/12/2026
+- chantier v2 — embauches et paie (R76–R81) : récapitulatif des embauches, informations manquantes, types de rémunération, suivi, export pour Movinmotion, import des coûts employeurs définitifs ; étude de faisabilité
+
+
+## 1.93.0 — 03/12/2026
+- chantier v2 — campagnes Brevo (R41–R47) : campagnes, modèles copiés sans les modifier, lettres par blocs, destinataires (une adresse = un envoi, exclusions expliquées), expéditeurs, test, programmation, envoi après confirmation, statistiques
+
+
+## 1.92.0 — 03/12/2026
+- chantier v2 — messagerie multicomptes (R30–R39) : comptes IMAP / SMTP (OVH…) et identités d'expédition, réponse depuis une autre adresse dans le même fil, boîte unifiée en trois colonnes, rédaction non bloquante, rattachements multiples, ordre des messages, confidentialité des boîtes personnelles
+
+
+## 1.91.0 — 03/12/2026
+- chantier v2 — agendas Google des artistes (R20–R22) : dates Option et Confirmé écrites en journée entière (aperçu et validation de la première synchronisation, file de resynchronisation, aucun doublon, événements de l'artiste intacts)
+
+
+## 1.90.0 — 03/12/2026
+- chantier v2 — sécurité (R15–R19) : double authentification (obligation par entreprise ou par compte), profils et droits appliqués par la base, historique des modifications et corbeille, entreprise propriétaire des données
+
+
+## 1.89.0 — 03/12/2026
+- chantier v2 — espaces individuels (R64–R68) : comptes sur invitation, droits par type de poste réglés par Anthony, disponibilités et demandes, dossier administratif (modifications sensibles validées), notes de frais et factures des prestataires depuis l'espace
+
+
+## 1.88.0 — 03/12/2026
+- chantier v2 — Tour Management (R48–R63) : tournées et dates isolées, équipe, planning dynamique (relatif, après minuit, fuseaux, conflits), hébergements et chambres, repas / per diem, transports, carte, matériel et carnets ATA (préparatoires), invitations, feuilles de route publiées, liens privés révocables, annonces ciblées, consultation mobile hors connexion
+
+
+## 1.87.0 — 03/12/2026
+- Chantier v2 — notes de frais : dépenses (plusieurs taux de TVA, devise, justificatif, trajets et indemnités kilométriques sans double compte), notes, validation et refus motivés, avances, remboursements, document et export, report au budget (R69–R75)
+
+
+## 1.86.2 — 03/12/2026
+- Chantier v2 — TVA : jamais de taux réel sur une facture à 0 € HT, client réel relevé dans Pennylane, part du partenaire à destinataire inconnu ; trajets : prévu et réel consultables par date
+
+
+## 1.86.1 — 03/12/2026
+- Chantier v2 — relecture : taux de TVA réel calculé sur le HT relevé dans Pennylane (arrondi au dixième) ; relevés et trajets sans vidage global
+
+
+## 1.86.0 — 03/12/2026
+- Chantier v2 — billetterie : relevés des ventes, évolution, recettes estimées ou ventilées, frais, encaissements, import CSV / Excel, reprise dans le budget (R23–R29) ; notifications : canal et fréquence du récapitulatif par compte (R82–R83)
+
+
+## 1.85.0 — 03/12/2026
+- Chantier v2 — rattachement des mails par identité seulement, correspondance d'adresse en suggestion à valider (R38) ; véhicules, prix du carburant, trajets et répartition dans les budgets (R11–R14)
+
+
+## 1.84.0 — 03/12/2026
+- Chantier v2 — TVA et autoliquidation (R10) : règles par parties dans les Réglages, régime d'autoliquidation distinct d'un taux à 0 %, TTC réellement facturé comme référence des factures émises, TVA présumée signalée, factures émises à qualifier
+
+
+## 1.83.1 — 03/12/2026
+- Chantier v2 (non publié) : liens des éditeurs de mails et de modèles — clic sur un lien : adresse complète, Ouvrir, Modifier (texte, gras, variables gardés), Copier, Retirer (texte ou image gardés) ; bouton Lien sur un lien existant le modifie
+
+
+## 1.83.0 — 03/12/2026
+- Chantier v2 (en cours, non publié) : « Lieu du concert » d'un suivi sans bouton (lieux de la structure au clic, recherche élargie automatique en groupes dès la saisie) ; salles et festivals avec code postal et configuration (intérieur, plein air, mixte) reprise par défaut sur les dates, filtre des structures, import/transfert Excel et export des dates
+
+
 ## 1.82.1 — 02/12/2026
 - Notifications personnalisables : réactiver une catégorie ne ramène pas ce qui est arrivé pendant la coupure (coupures gardées par le serveur) ; Suivi › Relances à vérifier, consultables et rétablissables par toute l'équipe même si la notification est coupée
 

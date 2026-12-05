@@ -232,26 +232,18 @@ function suiviPage(p){
 }
 
 /**
- * Lieu du suivi (v1.60.2 ; v1.77, point 12 — demande d'Anthony du 30/11/2026) : par défaut, seulement les salles et festivals de la
- * fiche de la structure suivie (leurs propres adresse et ville) ; « Rechercher un autre lieu ou une ville » ouvre la recherche élargie
- * (salle, festival, adresse, ville seule). Sans lieu : « Lieu à confirmer » — la carte part provisoirement de la structure — avec
- * « Le concert a lieu à cette adresse » et « Choisir le lieu du concert ». Seul un choix modifie le lieu (events.js).
+ * Lieu du suivi (v1.60.2 ; v2, §8 du cahier du 03/12/2026) : un seul champ. Au clic, les salles et festivals de la fiche de la
+ * structure suivie (leurs propres adresse et ville) ; dès la saisie, recherche élargie automatique en groupes distincts (lieux de la
+ * structure, autres lieux connus, villes et adresses, nom libre) — plus de bouton « Rechercher un autre lieu ou une ville ». Sans lieu :
+ * « Lieu à confirmer » — la carte part provisoirement de la structure — avec « Le concert a lieu à cette adresse » et « Choisir le lieu
+ * du concert ». Seul un choix dans la liste modifie le lieu (events.js).
  */
 function lieuField(p){
   const pl = placeOfSuivi(p), lieuTxt = pl ? (pl.venue || pl.address || pl.city) : '', st = byId('structures', p.structure_id);
-  const evs = st ? eventsOfStructure(st.id) : [], large = S.lieuLarge === p.id;
-  const chercher = `<button type="button" class="btn sm" data-act="suiviLieuLarge" data-id="${p.id}">Rechercher un autre lieu ou une ville</button>`;
-  const champ = large
-    ? `${acInput('lieuxLarge', {value: lieuTxt, text: lieuTxt, attrs: `data-suivi-lieu="${p.id}" aria-label="Rechercher un autre lieu ou une ville"`, inputAttrs: 'data-lieu-large="1"',
-        placeholder: 'Chercher une salle, un festival, une adresse ou une ville…'})}
-      <p class="help mb-sm">Recherche élargie : rien n’est modifié tant que tu ne choisis pas une ligne.
-        <button type="button" class="btn sm ghost" data-act="suiviLieuLocal" data-id="${p.id}">Revenir aux lieux de la structure</button></p>`
-    : !st ? '<p class="help mb-sm">Choisis d’abord la structure suivie.</p>'
-    : evs.length
-      ? `${acInput('lieuxStructure', {value: lieuTxt, text: lieuTxt, attrs: `data-suivi-lieu="${p.id}" aria-label="Lieu du concert"`, boxAttrs: `data-structure="${st.id}"`,
-          placeholder: `Salles et festivals de ${st.name}…`})}
-        <p class="help mb-sm">${evs.length} salle${evs.length > 1 ? 's' : ''} ou festival${evs.length > 1 ? 's' : ''} enregistré${evs.length > 1 ? 's' : ''} sur la fiche de ${esc(st.name)}. ${chercher}</p>`
-      : `<p class="help mb-sm">Aucune salle ni aucun festival n’est enregistré sur la fiche de ${esc(st.name)}. ${chercher}</p>`;
+  const evs = st ? eventsOfStructure(st.id) : [];
+  const champ = `${acInput('lieuxSuivi', {value: lieuTxt, text: lieuTxt, attrs: `data-suivi-lieu="${p.id}" aria-label="Lieu du concert"`, boxAttrs: `data-structure="${st?.id || ''}"`,
+      placeholder: st ? `Salle, festival, ville ou adresse (${evs.length} lieu${evs.length > 1 ? 'x' : ''} sur la fiche de ${st.name})` : 'Salle, festival, ville ou adresse…'})}
+    <p class="help mb-sm">${st ? `Au clic : les salles et festivals de ${esc(st.name)}. ` : ''}En tapant : tous les lieux connus, les villes et les adresses. Rien n’est modifié tant que tu ne choisis pas une ligne.</p>`;
   let etat = '';
   if (pl){
     const aPreciser = !!pl.venue && !pl.address;

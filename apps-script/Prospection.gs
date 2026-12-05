@@ -21,7 +21,7 @@
  * Ordre de bascule : poser SECRET_PROSPECTION AVANT de redéployer ce code (sinon tout est refusé jusqu'à ce qu'elle soit posée).
  */
 /** Version du code (renvoyée par « ping », pour vérifier le redéploiement) */
-var SCRIPT_VERSION = 'v1.63.1';
+var SCRIPT_VERSION = 'v2.0.0';   // 05/12/2026 (§7) : réponse depuis cette boîte à un message d'un autre compte, documents Drive pour un compte IMAP
 // (v1.61.1, réserve sécurité du 10/11/2026) code DÉDIÉ : jamais de repli sur WEBHOOK_SECRET (code commun avec production@)
 var SECRET = PropertiesService.getScriptProperties().getProperty('SECRET_PROSPECTION') || '';
 
@@ -40,7 +40,7 @@ function doPost(e) {
     if (!refus && ESSAI_ && a !== 'ping') refus = essaiGarde_(a, body);
     // (v1.61.1) pièces jointes contrôlées avant toute création ou envoi : prospection (mail, reply) et messagerie (compose : nouveau
     // mail, réponse, transfert, brouillon)
-    if (!refus && (a === 'mail' || a === 'reply' || a === 'compose')) refus = attRefused_(body);
+    if (!refus && (a === 'mail' || a === 'reply' || a === 'compose' || a === 'drive_fichier')) refus = attRefused_(body);
     if (refus) out = refus;
     else if (a === 'ping') out = { ok: true, account: Session.getEffectiveUser().getEmail(), version: SCRIPT_VERSION, mode_essai: ESSAI_ ? (essaiConfig_() || 'actif') : '' };
     else if (a === 'mail') out = mail_(body);
@@ -55,6 +55,7 @@ function doPost(e) {
     else if (a === 'modify') out = modify_(body);
     else if (a === 'compose') out = compose_(body);
     else if (a === 'attachment') out = attachment_(body);
+    else if (a === 'drive_fichier') out = driveFichier_(body);   // 05/12/2026 (§7) : document Drive joint à un envoi depuis un compte IMAP
     else if (a === 'history') out = history_(body);
     else if (a === 'files_info') out = filesInfo_(body);   // v1.63 : taille et accès des documents Drive (lecture seule)
     else out = { ok: false, error: 'Action inconnue : ' + a };
@@ -140,7 +141,7 @@ function blobs_(list) {
  * dit sa vraie cause. Aucune adresse écrite ici.
  */
 /** Actions de boîte (v1.63) : réservées au titulaire, chacune vérifiée par ownerOnly_ avant d'être exécutée */
-var BOITE_ = { mail_by_msgid: 1, thread_by_msgid: 1, threads: 1, thread: 1, labels: 1, modify: 1, compose: 1, attachment: 1, history: 1, files_info: 1 };
+var BOITE_ = { mail_by_msgid: 1, thread_by_msgid: 1, threads: 1, thread: 1, labels: 1, modify: 1, compose: 1, attachment: 1, history: 1, files_info: 1, drive_fichier: 1 };
 var RESERVES_ = ['action', 'secret', 'caller', 'caller_ts', 'caller_sig', 'att_sig'];   // att_sig : liste signée à part (attRefused_)
 /** Forme canonique d'une valeur JSON (clés triées) : même calcul que canon() du relais (identite.ts) */
 function canon_(v) {
@@ -577,11 +578,15 @@ function compose_(b) {
   }
   var rfc = base ? hdr_(base.payload.headers, 'Message-ID') : '', refs = base ? ((hdr_(base.payload.headers, 'References') || '') + ' ' + rfc).trim() : '';
   var reply = mode === 'reply' || mode === 'reply_all';
+  // 05/12/2026 (§7) : réponse depuis cette boîte à un message reçu sur un AUTRE compte (OVH…) : nouveau message Gmail qui porte
+  // In-Reply-To / References du message d'origine (le fil continue chez le destinataire) ; identifiants de message seulement
+  var croise = mode === 'new' && /^<[^<>\s]{1,250}>$/.test(String(b.in_reply_to || ''));
+  if (croise) { rfc = String(b.in_reply_to); refs = String(b.references || rfc).split(/\s+/).filter(function (x) { return /^<[^<>\s]{1,250}>$/.test(x); }).slice(-20).join(' ') || rfc; }
   var out = mimeDraft_({ to: b.to, cc: b.cc, bcc: b.bcc, subject: subject, html: (b.html || '') + quoted,
     attachments: strictBlobs_(b.attachments).concat(extra), threadId: reply ? String(b.thread_id) : (b.thread_id && mode === 'forward' ? String(b.thread_id) : null),
-    inReplyTo: reply ? rfc : null, references: reply ? refs : null, fromName: b.from_name || "L'ArtBoristerie Productions",
+    inReplyTo: reply || croise ? rfc : null, references: reply || croise ? refs : null, fromName: b.from_name || "L'ArtBoristerie Productions",
     send: !!b.send, draftId: b.draft_id || null });
-  out.ok = true; out.subject = subject;
+  out.ok = true; out.subject = subject; if (croise) out.en_reponse = true;
   return out;
 }
 
@@ -602,6 +607,17 @@ function strictBlobs_(list) {
   });
   if (total * 4 / 3 > MAX_MESSAGE_BYTES_) throw new Error('Pièces jointes trop lourdes pour Gmail (plus de 25 Mo une fois encodées). Rien n’est parti.');
   return out;
+}
+
+/** Document Drive (05/12/2026, §7) : contenu d'un fichier que ce compte peut lire, pour un envoi depuis un compte IMAP ; 20 Mo au plus */
+function driveFichier_(b) {
+  // (relecture du 05/12) titulaire seulement (BOITE_) ET un seul fichier de la liste SIGNÉE par le relais (attRefused_ : modèles de mail
+  // et documents des fiches artistes de la Matrice) — jamais un identifiant quelconque
+  var list = Array.isArray(b.attachments) ? b.attachments : [];
+  if (list.length !== 1 || !list[0] || typeof list[0].id !== 'string' || !b.att_sig) throw new Error('fichier Drive non autorisé par le serveur de la Matrice');
+  var f = DriveApp.getFileById(list[0].id), blob = f.getBlob();
+  if (blob.getBytes().length > 20 * 1024 * 1024) throw new Error('Document trop lourd pour être joint (plus de 20 Mo)');
+  return { ok: true, name: f.getName(), mimeType: blob.getContentType(), size: blob.getBytes().length, data: Utilities.base64Encode(blob.getBytes()) };
 }
 
 /** Pièce jointe reçue (aperçu ou « Conserver dans le projet », toujours sur action explicite) */

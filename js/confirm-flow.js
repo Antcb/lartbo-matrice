@@ -17,6 +17,7 @@ import { S, setProjects } from './state.js';
 import { openModal } from './ui/modal.js';
 import { esc, eur2, fmtDate, toast, r2, pct } from './utils.js';
 import { rebalanceSolde } from './actions.js';
+import { accesFinancier } from './securite.js';
 
 export const DUE_FIRST = 'à la signature du contrat';
 export const becameConfirmed = (before, after) => CONFIRMED_PROD.includes(after) && !CONFIRMED_PROD.includes(before);
@@ -24,6 +25,17 @@ export const becameConfirmed = (before, after) => CONFIRMED_PROD.includes(after)
 /** Juste après le passage en « Confirmée » : envoyer la confirmation maintenant ? */
 export async function askConfirmation(showId){
   const s = byId('shows', showId); if (!s) return;
+  // A31 (04/12/2026) : sans accès financier, la date est confirmée et ses lignes de facturation sont créées par la base ; le budget type
+  // et le mail de confirmation (qui contient le cachet) attendent une personne qui a l'accès financier (prévenue par une notification)
+  if (!accesFinancier()){
+    if (!s.confirmation_a_finaliser) await save('shows', s.id, {confirmation_a_finaliser: true}, {rerender: false});
+    await openModal({title: 'Date confirmée', fields: [], saveLabel: 'Compris',
+      extra: `<p class="mb-sm"><b>${esc(s.venue || '')}</b>${s.city ? ` · ${esc(s.city)}` : ''} · ${fmtDate(s.date)}</p>
+        <p class="muted m0">Les lignes de facturation sont créées automatiquement. La validation des conditions (cachet, acomptes) et le mail de
+        confirmation à l’organisateur sont faits par une personne qui a l’accès aux informations financières : elle vient d’être prévenue.</p>`,
+      onSave: () => true});
+    render(); return;
+  }
   await refreshShowSide(showId);   // acompte, solde et commission créés par la base au passage en confirmée
   await applyTemplate(byId('shows', showId), {quiet: true});   // budget prévisionnel : le budget type de l'artiste
   const ok = await openModal({title: 'Date confirmée', fields: [], saveLabel: 'Oui, envoyer la confirmation',
@@ -32,6 +44,16 @@ export async function askConfirmation(showId){
       Sinon, le bouton « Envoyer la confirmation » t’attend en haut de la date, dans Production.</p>`,
     onSave: () => true});
   if (ok) openConfirmation(showId);
+}
+
+/** A31 : à l'ouverture de MATRICE par une personne qui a l'accès financier, le budget type des dates confirmées sans elle est posé
+ *  (une seule fois : applyTemplate ne fait rien si la date a déjà des lignes) ; la validation des conditions et le mail restent à faire
+ *  (bouton « Envoyer la confirmation » de la date, notification « Date confirmée : … à finaliser »). */
+export async function finaliserConfirmationsEnAttente(){
+  if (!accesFinancier()) return 0;
+  let n = 0;
+  for (const s of (S.db.shows || []).filter(x => x.confirmation_a_finaliser && CONFIRMED_PROD.includes(x.status))) if (await applyTemplate(s, {quiet: true})) n++;
+  return n;
 }
 
 /** Va sur la date dans Production (dépliée) puis lance la confirmation */
@@ -111,6 +133,7 @@ export async function validateTerms(showId){
       if (!(await save('shows', s.id, {...v, terms_validated_at: new Date().toISOString()}, {rerender: false}))) return false;
       if (!booking && !(await syncAcomptes(s.id, rows, {duesOnly: soldeLock, coproduction: v.contract_type === 'Co-Production'}))){ toast('Les acomptes n’ont pas pu être enregistrés : vérifie l’onglet Factures', true); return false; }
       if (!booking && Number(v.fee_ht) !== Number(oldFee)) await afterFeeChange(s.id, {level: 2});   // montants saisis : on demande (Q5)
+      if (byId('shows', s.id)?.confirmation_a_finaliser) await save('shows', s.id, {confirmation_a_finaliser: false}, {rerender: false});   // A31 : suite faite
       toast('Conditions validées');
       return true;
     }});

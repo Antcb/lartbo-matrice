@@ -417,3 +417,36 @@ test('relecture f95da56 : adresse du script de la boîte modifiable par son titu
   await expect.poll(() => page.evaluate(() => window.__DB.settings.find(s => s.key === 'prospect_script_url')?.value ?? null)).toBe('https://script.google.com/macros/s/AKfy-titulaire_1/exec');
   expectClean(ctx);
 });
+
+// Chantier v2, §38 (POINT IMPÉRATIF) : une correspondance d'adresse ne rattache plus, elle SUGGÈRE ; la suggestion se valide à la main
+test('v2 §38 : boucle de confirmation suggérée (jamais rattachée d’office), « Valider la suggestion » demande confirmation puis rattache à la main', async ({ page }) => {
+  const ctx = await openApp(page);
+  await preparer(page);
+  await page.evaluate(async () => { const { S, touch } = await import('./js/state.js');
+    for (const db of [S.db, window.__DB]) db.mail_threads.push({ id: 'mt-s', mailbox: 'anthony', gmail_thread_id: 'sss999', subject: 'Confirmation Artiste Bêta', snippet: 'Boucle',
+      participants: ['camille@example.com'], last_message_at: '2026-11-06T09:00:00Z', message_count: 1, unread: false, labels: ['INBOX'], link_status: 'a_rattacher',
+      link_reason: 'Suggestion à valider : contact connu d’une seule structure et d’un seul suivi ouvert (jamais rattaché sans validation)',
+      suggested_prospect_id: 'pr-1', suggested_structure_id: 'st-1' });
+    touch('mail_threads'); window.__FN_REPLY['script-google'] = b => { window.__script.push(b); return b.action === 'thread' ? { ok: true, thread: { id: 'sss999', messages: [{ id: 's-1', from: { name: 'Camille', email: 'camille@example.com' }, reply_to: [], to: [], cc: [], subject: 'Confirmation Artiste Bêta', date: '2026-11-06T09:00:00Z', direction: 'in', attachments: [], html: '<p>Boucle</p>' }] } } : { ok: true }; };
+    (await import('./js/app.js')).render(); });
+  await page.locator('[data-act=mailFilter][data-f=link]').click();
+  await ouvrir(page, 'Confirmation Artiste Bêta');
+  const box = page.locator('.mail-linkbox');
+  await expect(box).toContainText('À rattacher');
+  await expect(box.locator('[data-suggestion]')).toContainText('Suggestion : suivi');
+  await expect(box.locator('[data-suggestion]')).toContainText('vérifie l’artiste et la date');
+  expect(await rpcs(page, 'mail_link_manual')).toEqual([]);
+  // Annuler : rien n'est rattaché
+  await box.locator('[data-act=mailLinkSuggest]').click();
+  await dlg(page).locator('button', { hasText: 'Annuler' }).click();
+  expect(await rpcs(page, 'mail_link_manual')).toEqual([]);
+  // « Rattacher » : la suggestion est présélectionnée (modifiable)
+  await box.locator('[data-act=mailLink]').click();
+  await expect(page.locator('#modal [name=prospect_id]')).toHaveValue('pr-1');
+  await page.locator('#modal [data-act=closeModal]').first().click();
+  expect(await rpcs(page, 'mail_link_manual')).toEqual([]);
+  await box.locator('[data-act=mailLinkSuggest]').click();
+  await dlg(page).locator('button', { hasText: 'Rattacher' }).click();
+  await expect.poll(() => rpcs(page, 'mail_link_manual')).toEqual([{ p_thread: 'mt-s', p_structure: 'st-1', p_prospect: 'pr-1', p_project: 'art-a', p_show: null }]);
+  expectClean(ctx);
+});

@@ -10,7 +10,8 @@ import { callScript } from '../mail.js';
 import { RH_DOCS, RH_FIELDS, RH_PARTS, RH_SECTIONS, RH_TEAM_FIELDS, fullName } from '../rh-fields.js';
 import { byId, linkLabel, publicLink, setting } from '../selectors.js';
 import { S } from '../state.js';
-import { viewHead } from '../ui/bits.js';
+import { curTab, tabsBar, viewHead } from '../ui/bits.js';
+import { paieHTML } from '../paie.js';
 import { openModal } from '../ui/modal.js';
 import { copyText } from '../ui/dialog.js';
 import { esc, fmtDate, matches, norm, parseCSV, toast, today } from '../utils.js';
@@ -21,6 +22,9 @@ const docKinds = e => new Set((e.docs || []).map(d => d.kind));
 const pending = e => (e.docs || []).filter(d => d.path && !d.file_id).length;
 
 export function viewEmployees(){
+  // (chantier v2, §76–§81) embauches et paie : récapitulatif, export pour Movinmotion, coûts définitifs
+  const onglets = tabsBar('sal', [['fiches', 'Salariés'], ['paie', 'Embauches et paie']]);
+  if (curTab('sal', 'fiches') === 'paie') return viewHead('Salariés', {sub: 'Embauches et paie (Movinmotion garde contrats, déclarations et bulletins)'}) + onglets + paieHTML();
   const q = S.search.employees || '';
   const showOff = !!S.showInactiveEmployees;
   const all = S.db.employees.slice().sort((a,b) => fullName(a).localeCompare(fullName(b)));
@@ -32,7 +36,7 @@ export function viewEmployees(){
     actions: `<label class="btn file-btn">Importer l’export Movinmotion<input type="file" class="file-input" accept=".csv,text/csv" data-mm-import="1"></label>
       ${waiting ? `<button class="btn" data-act="rhFileDocs">Ranger ${waiting} pièce${waiting > 1 ? 's' : ''} dans le Drive</button>` : ''}
       <button class="btn primary" data-act="newEmployee">Nouveau salarié</button>`});
-  return head + `<div class="tbl-wrap panel"><table class="emp-table"><thead><tr><th>Nom</th><th>Poste</th><th>Mail</th><th>Téléphone</th><th>Fiche</th><th>Pièces</th><th>Drive</th></tr></thead><tbody>
+  return head + onglets + `<div class="tbl-wrap panel"><table class="emp-table"><thead><tr><th>Nom</th><th>Poste</th><th>Mail</th><th>Téléphone</th><th>Fiche</th><th>Pièces</th><th>Drive</th></tr></thead><tbody>
     ${rows.map(e => {
       const filled = REQ.filter(f => val(e, f)).length, kinds = docKinds(e);
       return `<tr class="${e.active ? '' : 'muted'} click" data-act="openEmployee" data-id="${e.id}">

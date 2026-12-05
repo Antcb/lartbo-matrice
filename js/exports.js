@@ -3,12 +3,12 @@
  * ou CSV brut. Un CSV ne peut pas contenir d'image : le logo n'existe que dans la version Excel (.xlsx),
  * qui s'ouvre aussi dans Numbers et Google Sheets.
  */
-import { STATUSES, isOff } from './constants.js';
+import { STATUSES, isOff, lieuConfigLabel } from './constants.js';
 import { montantsHT } from './export-dates.js';
 import { venueSource } from './fiche-fields.js';
 import { commissionAmount, commissionOf, showBudget } from './budget.js';
 import { payAmount } from './calc.js';
-import { byId, projName, showCommissionPct, structName } from './selectors.js';
+import { byId, configOfShow, projName, showCommissionPct, structName } from './selectors.js';
 import { S } from './state.js';
 import { openModal } from './ui/modal.js';
 import { downloadCSV, fmtDate, r2, toast, today } from './utils.js';
@@ -108,7 +108,7 @@ export function exportShows(){
   const years = [...new Set(S.db.shows.map(s => (s.date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
   if (!years.includes(String(y))) years.unshift(String(y));
   openModal({title: 'Exporter les dates', saveLabel: 'Télécharger',
-    values: {project: S.project || '', mode: 'year', year: String(S.year || y), statuses: STATUSES.filter(st => !isOff(st)), price: false, net: false, structure: false, format: 'xlsx'},
+    values: {project: S.project || '', mode: 'year', year: String(S.year || y), statuses: STATUSES.filter(st => !isOff(st)), price: false, net: false, structure: false, config: false, format: 'xlsx'},
     fields: [
       {k:'project', label:'Artiste', type:'project', full:true},
       {k:'mode', label:'Période', type:'select', blank:false, options:[['year','Une année complète'], ['range','Des dates précises']]},
@@ -119,6 +119,7 @@ export function exportShows(){
       {k:'price', label:'Cachet HT', type:'checkbox'},
       {k:'net', label:'Montant HT après déduction de la commission', type:'checkbox'},
       {k:'structure', label:'Inclure la structure', type:'checkbox'},
+      {k:'config', label:'Inclure la configuration (intérieur, plein air, mixte)', type:'checkbox'},   // chantier v2, §40
       FORMAT_FIELD,
     ],
     onSave: async v => {
@@ -138,10 +139,12 @@ export function exportShows(){
         {header:'Ville', key:'ville', width:18}, {header:'Dépt / pays', key:'department', width:11},
         {header:'Statut', key:'status', width:20},
         ...(v.structure ? [{header:'Structure', key:'structure', width:28}] : []),
+        ...(v.config ? [{header:'Configuration', key:'config', width:14}] : []),
         ...(v.price ? [{header:'Cachet HT', key:'cachet', type:'eur2', width:14}] : []),
         ...(v.net ? [{header:'Montant HT après déduction de la commission', key:'net', type:'eur2', width:18}] : []),
       ];
       const rows = list.map(s => ({...s, venue: String(s.venue || '').replace(/\*\*/g, '').replace(/\s*•\s*[A-Z/]{1,5}(\s*\([^)]*\))?\s*$/, ''),
+        config: (c => c.value ? lieuConfigLabel(c.value) : c.source === 'mixte' ? 'Mixte (à préciser)' : '')(configOfShow(s)),
         day: new Date(s.date + 'T12:00:00').toLocaleDateString('fr-FR', {weekday: 'long'}).replace(/^./, c => c.toUpperCase()), structure: structName(s.structure_id),
         ...lieu(s), ...montantsHT(showBudget(s), s.fee_ht, r2, commissionLue(s))}));
       const period = v.mode === 'year' ? `année ${v.year}` : `du ${from.split('-').reverse().join('/')} au ${to.split('-').reverse().join('/')}`;

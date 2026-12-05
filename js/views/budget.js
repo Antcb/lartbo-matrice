@@ -2,7 +2,7 @@
  * Budget dans l'onglet Production : le budget de chaque date (prévu / réel, pièces, qui paie)
  * et la vue d'ensemble d'un artiste (compte dédié, toutes les dates, frais hors date).
  */
-import { CNM_TODO, INCOMPLETE, bulletinsProposed, isCnmToFill, missingCostName, cnmViaShare, isFacture, accountMoves, accountOf, availableForArtist, coreaCommissionCheck, cnmPct, commissionAmount, commissionOf, isFree, isSolde, lineForecast, lineStatus, lineValue, linesOf, missingCostLines, offLinesOf, payerLabel, payslipCost, prodShowsOf, showBudget } from '../budget.js';
+import { CNM_TODO, INCOMPLETE, bulletinsProposed, isCnmToFill, missingCostName, cnmViaShare, isFacture, accountMoves, accountOf, availableForArtist, coreaCommissionCheck, cnmPct, commissionAmount, commissionOf, isFree, isSolde, ETATS_LIGNE, etatLigne, lineForecast, lineStatus, lineValue, linesOf, missingCostLines, offLinesOf, payerLabel, payslipCost, prodShowsOf, showBudget } from '../budget.js';
 import { costFillPlan, costGaps, templateSource } from '../budget-template.js';
 import { BUDGET_CATS, PAYERS, TICKETING } from '../constants.js';
 import { commissionState, encaisseHt, mouvementsOf, payAmount, paymentsOf } from '../calc.js';
@@ -14,6 +14,7 @@ import { dateInput } from '../ui/datefield.js';   // dates du budget de producti
 import { HOLDERS, breakFromText, cnmBearer, cnmOf, coreaCalc, holderLabel, isCnmLine, isCorea } from '../corea.js';
 import { esc, eur2, fmtDate, today, r2, pct as fmtPct } from '../utils.js';
 import { coreaBreaks, productionBreaks } from '../break.js';
+import { trajetsHTML } from '../trajets.js';
 import { COPROD_ROLES, PROD_CATS, PROMO_DEBTORS, PROMO_LEGACY_LABEL, PROMO_PAYERS, coprodClose, coprodLines, isProductionShow, productionBudget, promoDebtorOf } from '../production-budget.js';
 
 const STATUS = {paid:['Payé','ok-badge'], doc:['Pièce reçue','warn-badge'], planned:['Prévu','badge']};
@@ -38,7 +39,7 @@ function lineRow(l, project, {qtyAll = false} = {}){
   const mode = l.category === 'Staff' ? `<div class="pay-mode">${cSelText('budget_lines', l.id, 'pay_mode', isFacture(l) ? 'facture' : 'cachet', [['cachet', 'Au cachet (bulletin)'], ['facture', 'Sur facture (HT)']], {name: 'Mode de rémunération'})}</div>` : '';
   return `<tr data-budget-line="${l.id}" class="${st==='paid'?'is-paid':st==='doc'?'has-doc':''}" title="${st==='paid'?'Payé':st==='doc'?'Pièce reçue, pas encore payée':'Prévu'}">
     <td>${cSel('budget_lines', l.id, 'category', l.category, BUDGET_CATS)}</td>
-    <td class="bl-label">${cIn('budget_lines', l.id, 'label', l.label, 'text', 'placeholder="Libellé"')}${calc?`<div class="muted calc-note">calcul : ${calc}</div>`:''}</td>
+    <td class="bl-label">${cIn('budget_lines', l.id, 'label', l.label, 'text', 'placeholder="Libellé"')}${(e => `<span class="tiny muted bl-etat" data-etat="${e}">${ETATS_LIGNE[e]}</span>`)(etatLigne(l, S.db.prestataire_factures || []))}${calc?`<div class="muted calc-note">calcul : ${calc}</div>`:''}</td>
     <td class="bl-sup">${cIn('budget_lines', l.id, 'supplier', l.supplier, 'text', `placeholder="${staff?(isFacture(l) ? 'Prestataire' : 'Salarié'):'Fournisseur'}"`)}${mode}</td>
     <td>${cSelText('budget_lines', l.id, 'payer', l.payer || 'compte', payers, {name: 'Payé par'})}</td>
     <td class="num">${prev}</td>
@@ -193,6 +194,7 @@ export function showBudgetHTML(s){
       ${b.lines.length ? '' : `<button class="btn sm primary" data-act="prefillBudget" data-id="${s.id}">Préremplir (budget type)</button>`}
       <button class="btn sm ghost" data-act="copyBudget" data-id="${s.id}">Copier les lignes d'une autre date</button>
     </div>
+    ${trajetsHTML(s)}
     ${dropZone(`data-budget-drop='${JSON.stringify({show_id:s.id})}'`, 'Glisse ici une facture, un bulletin ou une note de frais (ou sur une ligne précise) : l’IA la lit, met la ligne à jour et la range dans le Drive de la date (02_Finance). La date de paiement se note à part : une pièce reçue n’est pas une dépense payée.')}
     ${artistBlock(s, b, p)}
     <p class="muted small mt-sm">Montants HT ; salaires en coût total. Ligne verte : payée ; jaune : pièce reçue, pas encore payée. Prévu en orange : montant tapé à la place du calcul automatique (Movinmotion, CNM) ; efface-le pour revenir au calcul.</p>
@@ -419,6 +421,7 @@ function coprodBlock(s){
     ${!closed && k.issues.length ? `<ul class="warn-txt warn-list">${k.issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
     ${k.warnings.length && !closed ? `<p class="muted">${k.warnings.map(esc).join(' · ')}</p>` : ''}
     <div class="tbl-wrap"><table class="budget-table prod-table"><tbody>
+      ${x.frais_billetterie ? row('Frais de billetterie à la charge de la production', -x.frais_billetterie) : ''}
       ${row('<b>Résultat global réel (DL inclus)</b>', x.result, 'bill-total')}
       ${x.shared_result != null && Math.abs(x.shared_result - x.result) >= 0.005 ? row(`Résultat partagé (promotion locale à la charge ${x.promo_debtor === 'artbo' ? 'de L’ArtBo' : 'du coproducteur'}, retirée de sa part)`, x.shared_result) : ''}
       ${row(`Part de L’ArtBo (${loss ? 'pertes : ' : ''}${pctTxt(pA)})`, x.artbo_part)}
@@ -552,6 +555,7 @@ export function productionBudgetHTML(s){
       <tr><td>Promo locale (sur la recette nette)</td><td class="num">${pin(s, 'promo_net_pct', p.promo_net_pct, 'class="narrow"')} %</td><td colspan="2"></td></tr>
       <tr><td>Promo locale (sur les DL)</td><td class="num">${pin(s, 'promo_dl_pct', p.promo_dl_pct, 'class="narrow"')} %</td>${two(-f.promo, R(-r.promo))}</tr>
       ${s.contract_type === 'Co-Production' ? `<tr><td>Promo locale supportée par <span class="muted">(selon le contrat ; distinct de qui la paie et de qui encaisse la billetterie, notés à la clôture)</span>${f.promo && !promoDebtorOf(s, p).debtor ? ' <span class="warn-txt">à choisir avant la clôture</span>' : f.promo && promoDebtorOf(s, p).assumed ? ` <span class="warn-txt">${esc(PROMO_LEGACY_LABEL)}</span>` : ''}</td><td colspan="3">${prodSel(s, 'promo_debtor', p.promo_debtor, PROMO_DEBTORS)}</td></tr>` : ''}
+      ${f.ticketFees || r.ticketFees ? `<tr data-frais-billetterie><td>Frais de billetterie à la charge de la production <span class="muted">(Ticketing › Frais, montant saisi)</span></td><td></td>${two(-f.ticketFees, R(-r.ticketFees))}</tr>` : f.ticketFeesInLine ? `<tr><td colspan="4" class="muted small">Frais de billetterie : portés par la ligne de budget « billetterie » (jamais comptés deux fois)</td></tr>` : ''}
       ${f.extra ? `<tr><td>Recettes complémentaires de coproduction (lignes de Factures qualifiées)</td><td></td>${two(f.extra, R(r.extra))}</tr>` : ''}
       <tr><td><b>Résultat hors DL</b></td><td></td>${two(f.result, R(r.result), 'strong')}</tr>
       <tr class="bill-total"><td><b>Résultat DL inclus</b></td><td></td>${two(f.resultDl, R(r.resultDl), 'strong')}</tr>

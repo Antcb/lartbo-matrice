@@ -39,7 +39,7 @@ t('une seule règle : toutes les actions de boîte du script sont réservées au
   const relais = readFileSync(new URL('../../supabase/functions/script-google/index.ts', import.meta.url), 'utf8');
   const gs = readFileSync(new URL('../../apps-script/Prospection.gs', import.meta.url), 'utf8');
   const boite = Object.keys(JSON.parse((gs.match(/var BOITE_ = (\{[^}]*\})/) || [])[1].replace(/(\w+):/g, '"$1":')));
-  assert.deepEqual(boite.sort(), ['attachment', 'compose', 'files_info', 'history', 'labels', 'mail_by_msgid', 'modify', 'thread', 'thread_by_msgid', 'threads']);   // thread_by_msgid : import Apple Mail v1.60.8
+  assert.deepEqual(boite.sort(), ['attachment', 'compose', 'drive_fichier', 'files_info', 'history', 'labels', 'mail_by_msgid', 'modify', 'thread', 'thread_by_msgid', 'threads']);   // thread_by_msgid : import Apple Mail v1.60.8 ; drive_fichier : relecture du 05/12/2026
   for (const a of boite) assert.ok(gs.includes(`a === '${a}'`), 'action absente du script : ' + a);
   for (const a of ['mail', 'reply', 'status', 'ping']) assert.ok(!boite.includes(a), 'prospection : droits de l’équipe conservés (' + a + ')');
   assert.ok(!/OWNER_ONLY|is_mailbox_owner/.test(relais), 'aucun second mécanisme dans le relais');

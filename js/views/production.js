@@ -3,7 +3,8 @@
  * Chaque date se déplie : suivi admin, commissions, dossier Drive, facturation.
  * Projet en « booking seul » : seulement la conf, le contrat co-signé et la facture de commission.
  */
-import { annulationOf, compteDansTotaux, etatAnnulation, vatConflict, payeeParMouvements, avoirsVisiblesOf, facturesRemplaceesOf, avoirsHorsMatrice, QUALIFICATIONS_AVOIR, virementGroupeEtat, BILL_KINDS, avoirsARattacher, avoirsAVerifier, avoirsOf, origineEcart, resteDu, restesDate, soldeeParAvoir, reglementsTousOf, mouvementsOf, factureNetTtc, encaisseTtc, resteDuTtc, aRembourserTtc, tropPercuTtc, htFiable, canFixInvoice, correctionsOf, acompteRetire, acompteState, allPaymentsOf, counted, isCoproduction, commissionState, billLockReason, billPct, billedPct, billingOf, financeOf, multiSolde, isInvoiced, netArtbo, allPiecesToAttach, pieceShowId, piecesToAttach, tracked, payAmount, payPct, payVat, paymentsOf, showVat, ttc } from '../calc.js';
+import { accesFinancier } from '../securite.js';
+import { annulationOf, compteDansTotaux, etatAnnulation, vatConflict, payeeParMouvements, avoirsVisiblesOf, facturesRemplaceesOf, avoirsHorsMatrice, QUALIFICATIONS_AVOIR, virementGroupeEtat, BILL_KINDS, avoirsARattacher, avoirsAVerifier, avoirsOf, origineEcart, resteDu, restesDate, soldeeParAvoir, reglementsTousOf, mouvementsOf, factureNetTtc, encaisseTtc, resteDuTtc, aRembourserTtc, tropPercuTtc, htFiable, canFixInvoice, correctionsOf, acompteRetire, acompteState, allPaymentsOf, counted, isCoproduction, commissionState, billLockReason, billPct, billedPct, billingOf, financeOf, multiSolde, isInvoiced, netArtbo, allPiecesToAttach, pieceShowId, piecesToAttach, tracked, payAmount, payPct, payVat, paymentsOf, showVat, ttc, factureTtc } from '../calc.js';
 import { BOOKING_STEPS, CONFIRMED_PROD, OPTION_PROD, PROD_STEPS } from '../constants.js';
 import { byId, isArchived, projName, setting, showsFiltered, spectacleName, structName } from '../selectors.js';
 import { followedInvoice, lateSteps, remindersOf, staleOf } from '../reminders.js';
@@ -18,6 +19,8 @@ import { commissionTransferCell, productionBudgetHTML, projectBudgetHTML, showBu
 import { isProductionShow } from '../production-budget.js';
 import { ficheAnnulationHTML } from '../annulation.js';
 import { reportsHTML } from '../report.js';
+import { vatBadge } from '../tva.js';
+const VAT_REGIME_COURT = {autoliquidation: 'Autoliquidation', non_soumise: 'Non soumise'};
 
 const vatWarn = s => vatConflict(s) ? ' <span class="warn-txt small">Structure administrative de l’artiste non soumise à la TVA : à vérifier (TTC = HT)</span>' : '';
 
@@ -99,7 +102,7 @@ function prodRow(s){
   return `<div class="prod-row${annulee ? ' prod-annulee' : ''} ${open?'open':''}" id="prod-${s.id}">
     <div class="prod-head" data-act="toggleProd" data-id="${s.id}" aria-expanded="${open}">
       <div class="day"><b>${d?String(d.getDate()).padStart(2,'0'):'—'}</b><span>${d?d.toLocaleDateString('fr-FR',{month:'short', year:'2-digit'}):''}</span></div>
-      <div class="what"><b>${esc(s.venue)}</b> ${annulee ? annuleeBadge(s) + ' ' : ''}${booking?'<span class="badge tag">Booking seul</span>':''}${s.structure_id?` <a href="#" class="struct-link" data-act="openStructure" data-id="${s.structure_id}" title="Ouvrir la fiche de la structure">${esc(structName(s.structure_id))} ↗</a>`:''}<div class="sub">${s.spectacle_id ? `${esc(spectacleName(s.spectacle_id))} · ` : ''}${esc([s.city, s.department && '('+s.department+')'].filter(Boolean).join(' '))} · ${esc(s.contract_type||'Contrat ?')} · ${eur2(s.fee_ht)} HT · ${eur2(ttc(s.fee_ht, showVat(s)))} TTC${billWarn(s, booking)}${(n => n ? ` <span class="warn-badge" title="Factures déposées sans ligne sûre : onglet Factures">${n} pièce${n > 1 ? 's' : ''} à rattacher</span>` : '')(piecesToAttach(s).length)}</div></div>
+      <div class="what"><b>${esc(s.venue)}</b> ${annulee ? annuleeBadge(s) + ' ' : ''}${booking?'<span class="badge tag">Booking seul</span>':''}${s.structure_id?` <a href="#" class="struct-link" data-act="openStructure" data-id="${s.structure_id}" title="Ouvrir la fiche de la structure">${esc(structName(s.structure_id))} ↗</a>`:''}<div class="sub">${s.spectacle_id ? `${esc(spectacleName(s.spectacle_id))} · ` : ''}${esc([s.city, s.department && '('+s.department+')'].filter(Boolean).join(' '))} · ${esc(s.contract_type||'Contrat ?')} · ${eur2(s.fee_ht)} HT · ${eur2(ttc(s.fee_ht, showVat(s)))} TTC${!booking && (s.vat_rate == null || s.vat_rate === '') && s.fee_ht != null ? ' <span class="warn-badge" data-tva-defaut title="Taux de TVA de la date non renseigné : 5,5 % appliqué par défaut (CONVENTIONS §6, règle en place) — à confirmer selon les parties">TVA par défaut 5,5 %</span>' : ''}${billWarn(s, booking)}${(n => n ? ` <span class="warn-badge" title="Factures déposées sans ligne sûre : onglet Factures">${n} pièce${n > 1 ? 's' : ''} à rattacher</span>` : '')(piecesToAttach(s).length)}</div></div>
       <div class="progress" title="${checks.filter(c=>c.ok).length}/${checks.length} étapes faites${late.size?` · ${late.size} en retard`:''}">${checks.map(c=>`<i class="${c.ok?'ok':c.late?'late':''}"></i>`).join('')}</div>
       ${stSelect(s)}
       <span class="chev" aria-hidden="true">▸</span>
@@ -182,7 +185,7 @@ function actionsBar(s, booking){
     : `<span class="pa-item"><button class="btn sm ${s.fiche_validated_at ? 'primary' : 'ghost'}" data-act="genContract" data-id="${s.id}">Générer le contrat</button></span>`;
   return `<div class="prod-actions">
     <div class="pa-row">
-      ${mailBtn('confirmation', 'Envoyer la confirmation')}
+      ${accesFinancier() ? mailBtn('confirmation', 'Envoyer la confirmation') : s.confirmation_a_finaliser ? '<span class="pa-item muted small">Confirmation à finaliser par une personne qui a l’accès financier</span>' : ''}
       ${booking ? '' : mailBtn('boucle_tech', 'Boucle accueil & technique') + comBtn}
     </div>
     <div class="pa-row">
@@ -300,8 +303,8 @@ function billingTab(s, booking, pays, late){
           <td class="num">${BILL_KINDS.includes(p.kind) ? `<input type="number" step="any" inputmode="decimal" class="narrow" data-t="show_payments" data-id="${p.id}" data-f="pct" value="${pctVal(billedPct(p))}" aria-label="% du cachet" ${pctLock}>`
             : ['cnm','autre'].includes(p.kind) ? cIn('show_payments',p.id,'pct',p.pct,'number','class="narrow"') : `<span class="muted">${payPct(p)??'—'}</span>`}</td>
           <td class="num"><input type="number" step="any" data-t="show_payments" data-id="${p.id}" data-f="amount" value="${ov?p.amount:''}" placeholder="${a==null?'à saisir':a}" ${lock || 'title="Laisse vide pour le calcul automatique"'} class="${ov?'override':''}"></td>
-          ${selfPaid ? '<td class="num muted">—</td>' : `<td class="num"><input type="number" step="any" class="narrow" data-t="show_payments" data-id="${p.id}" data-f="vat_rate" value="${p.vat_rate??''}" placeholder="${payVat(p)}" aria-label="TVA %" ${lock}></td>`}
-          <td class="num nowrap">${BILL_KINDS.includes(p.kind) && s.fee_ht ? `<input type="number" step="any" inputmode="decimal" data-t="show_payments" data-id="${p.id}" data-f="amount_ttc" value="${a==null?'':ttc(a, payVat(p))}" aria-label="Montant TTC" ${lock || 'title="Saisis le TTC : le HT et le % se calculent"'}>` : eur2(ttc(a, payVat(p)))}</td>
+          ${selfPaid ? '<td class="num muted">—</td>' : `<td class="num">${p.vat_regime ? '' : `<input type="number" step="any" class="narrow" data-t="show_payments" data-id="${p.id}" data-f="vat_rate" value="${p.vat_rate??''}" placeholder="${payVat(p)}" aria-label="TVA %" ${lock}>`}${lock ? (p.vat_regime ? `<span class="small">${esc(VAT_REGIME_COURT[p.vat_regime])}</span>` : '') : `<div class="small">${cSel('show_payments', p.id, 'vat_regime', p.vat_regime, [['autoliquidation', 'Autoliq.'], ['non_soumise', 'Non soumise']], true).replace('<select ', '<select aria-label="Régime de TVA" title="Régime de TVA : vide = taux ; autoliquidation = TVA due par le client (0 € facturé)" ')}</div>`}</td>`}
+          <td class="num nowrap">${BILL_KINDS.includes(p.kind) && s.fee_ht ? `<input type="number" step="any" inputmode="decimal" data-t="show_payments" data-id="${p.id}" data-f="amount_ttc" value="${a==null?'':isInvoiced(p) ? factureTtc(p) : ttc(a, payVat(p))}" aria-label="Montant TTC" ${lock || 'title="Saisis le TTC : le HT et le % se calculent"'}>` : eur2(isInvoiced(p) ? factureTtc(p) : ttc(a, payVat(p)))}${vatBadge(p)}</td>
           <td>${payeeCell(s, p, booking)}</td>
           ${selfPaid ? `<td class="muted small">Pas de facture : tu te verses ta commission depuis le compte de l’artiste</td><td></td><td></td>
           <td class="${commissionState(p).full || commissionState(p).legacy ? 'done-cell' : late.has('artbo') ? 'late-cell' : ''}" title="Versements de la commission à L’ArtBo">${commissionTransferCell(p)}</td><td></td>` : `
@@ -354,6 +357,8 @@ function annulBadge(p, s){
 /** Total des factures (acomptes + solde) face au cachet */
 function billFoot(s){
   const b = billingOf(s), ok = Math.abs(b.gap) < 0.01;
+  // §6 (05/12/2026) : cachet inconnu → montants inconnus, jamais « 0 € » ni « il manque 0 € »
+  if ((s.fee_ht == null || s.fee_ht === '') && !b.annule) return `<tfoot><tr class="bill-total warn"><td colspan="12"><span class="warn-badge" data-cachet-inconnu>Cachet non renseigné : les montants calculés sur le cachet (commission, acomptes en %, solde) restent inconnus</span></td></tr></tfoot>`;
   return `<tfoot><tr class="bill-total ${ok ? 'ok' : 'warn'}">
     <td><b>Total factures</b><div class="muted tiny">acomptes + solde</div></td>
     <td class="num"><b>${pct(b.pct)}</b></td><td class="num nowrap"><b>${eur2(b.ht)}</b></td><td></td><td class="num nowrap"><b>${eur2(b.ttc)}</b></td>

@@ -133,6 +133,17 @@ export const estAvoir = (x: DocPl) => !!x && (x.credit_note === true || x.docume
   || Number(x.currency_amount_before_tax) < 0);
 /** Montant couvert par un avoir (HT, positif) — le signe renvoyé par Pennylane n'a pas d'importance */
 export const montantAvoir = (x: DocPl) => r2(Math.abs(Number(x.currency_amount_before_tax) || 0));
+/** (chantier v2, §10) Montants RÉELLEMENT facturés d'une facture de vente : référence du TTC d'une facture émise dans la Matrice
+ *  (même règle : js/tva-regles.js tvaLigne, SQL payment_vat / payment_ttc_facture). Brouillon, facture annulée, avoir ou montant
+ *  illisible : rien (null), la Matrice garde son calcul. */
+export function montantsFactures(x: DocPl): { ht: number; ttc: number; client: string | null } | null {
+  if (!x || x.draft === true || x.status === 'cancelled' || x.status === 'draft') return null;
+  const ht = Number(x.currency_amount_before_tax), ttc = Number(x.currency_amount ?? x.amount);
+  if (!plein(x.currency_amount_before_tax) || !plein(x.currency_amount ?? x.amount) || !Number.isFinite(ht) || !Number.isFinite(ttc) || ht < 0 || ttc < 0) return null;
+  // client de la facture (identifiant Pennylane) : destinataire RÉEL, comparé à structures.pennylane_id (A3 : jamais déduit d'un nom)
+  const c = (x as any).customer?.id ?? (x as any).customer_id ?? null;
+  return { ht: r2(ht), ttc: r2(ttc), client: c == null || String(c).trim() === '' ? null : String(c) };
+}
 
 export type LigneAvoir = { id: string; show_id: string; pennylane_id?: string | null; invoice_number?: string | null };
 export type Rattachement = { etat: 'rattache'; payment_id: string; show_id: string; reason: null }

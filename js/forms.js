@@ -10,10 +10,11 @@ import { propagateCommission } from './commission.js';
 import { allPaymentsOf, hasFinancialRecord, showRemovalState } from './calc.js';
 import { render } from './app.js';
 import { CFG } from './config.js';
-import { CONTACT_ROLES, STRUCT_TAGS, CONFIRMED_PROD, CONTRACTS, EVENT_KINDS, PRICING, PRIORITIES, PRIORITY_OPTS, PROSPECT, PROSPECT_LABEL, PROSPECT_OPTS, STATUSES, TASK_STATUS, TASK_STATUS_OPTS, TEAM_NAMES, TICKETING, isOff } from './constants.js';
+import { CONTACT_ROLES, STRUCT_TAGS, CONFIRMED_PROD, CONTRACTS, EVENT_KINDS, LIEU_CONFIGS, PRICING, PRIORITIES, lieuConfigLabel, PRIORITY_OPTS, PROSPECT, PROSPECT_LABEL, PROSPECT_OPTS, STATUSES, TASK_STATUS, TASK_STATUS_OPTS, TEAM_NAMES, TICKETING, isOff } from './constants.js';
 import { archiveShow, deleteShow, insert, reactivateReminders, purgeStored, refreshFor, remove, removeWhere, save, saveLinger, sb, showDeletionState, signedUrl, syncLinks, uploadFiles } from './data.js';
 import { fillCoords, geocode, geoFrance, searchPlaces } from './geo.js';
-import { contactMails, contactsWithMail, prospectionState, defaultCommission, settingAcompte, suiviClosed, attachmentsOf, byId, deptNames, isDone, eventsOfStructure, setting, lastExchange, linkRole, linksOfContact, linksOfStructure, logsOf, suiviCherche, placeOfSuivi, projIds, showPlaceNote, projName, projectOptions, prospectTitle, spectaclesOf, defaultSpectacleId } from './selectors.js';
+import { vehicules } from './trajets.js';
+import { configOfShow, contactMails, contactsWithMail, prospectionState, defaultCommission, settingAcompte, suiviClosed, attachmentsOf, byId, deptNames, isDone, eventsOfStructure, setting, lastExchange, linkRole, linksOfContact, linksOfStructure, logsOf, suiviCherche, placeOfSuivi, projIds, showPlaceNote, projName, projectOptions, prospectTitle, spectaclesOf, defaultSpectacleId } from './selectors.js';
 import { S, touch } from './state.js';
 import { CREATORS } from './ui/autocomplete.js';
 import { fileRow, remindersSuspendedNote } from './ui/bits.js';
@@ -33,6 +34,12 @@ const team = () => CFG.TEAM.map(e=>[e, TEAM_NAMES[e]||e]);
 const activeProjects = keep => projectOptions(true, keep).map(x=>[x.id, x.name]);
 
 /* ------------------------------------------------------------------ Dates */
+/** Aide du champ « Configuration de la représentation » (chantier v2, §40) : ce qui s'applique quand le champ est vide */
+function configHint(s){
+  const c = configOfShow({...s, configuration: null});
+  return c.value ? `Vide : ${lieuConfigLabel(c.value)}, comme le lieu « ${s.venue} ».` : c.source === 'mixte' ? `Lieu mixte : précise la configuration de cette représentation.` : 'Vide : non renseigné.';
+}
+
 export function showFields(s){
   return [
     {k:'structure_id', label:'Structure (salle, festival, organisateur)', type:'ac', kind:'structures', create:true, full:true},
@@ -48,6 +55,8 @@ export function showFields(s){
     // décision d'Anthony du 07/11/2026 : l'adresse de la structure n'est le lieu de la date que sur ce choix explicite (sinon : à compléter)
     {k:'venue_is_structure', label:'Utiliser l’adresse de la structure comme lieu de représentation', type:'checkbox', full:true},
     {k:'_h_place', type:'html', full:true, html:`<p class="help m0" data-place-note>${esc(placeHelp(s))}</p>`},
+    // chantier v2 (§40) : vide = celle du lieu s'il est uniquement intérieur ou en plein air ; lieu mixte = à préciser ici
+    {k:'configuration', label:'Configuration de la représentation', type:'select', options:LIEU_CONFIGS, help: esc(configHint(s))},
     {k:'contract_type', label:'Type de contrat', type:'select', options:CONTRACTS},
     {k:'fee_ht', label:'Cachet HT (€)', type:'number'},
     {k:'ticketing_type', label:'Billetterie', type:'select', options:TICKETING},
@@ -302,8 +311,9 @@ export function editProject(id){
       {k:'_h_tpl', type:'html', full:true, html:'<h3 class="block-title mt-sm">Modèles de contrat propres à l’artiste</h3><p class="help m0">Lien d’un Google Doc. Laisse vide pour utiliser le modèle général (Réglages › Contrats).</p>'},
       {k:'contract_template_cc', label:'Contrat de cession', full:true, placeholder:'https://docs.google.com/document/d/…'},
       {k:'contract_template_cr', label:'Contrat de co-réalisation', full:true, placeholder:'https://docs.google.com/document/d/…'},
+      ...(vehicules().length ? [{k:'default_vehicle_ids', label:'Véhicules proposés par défaut pour ses trajets', type:'checks', full:true, options: vehicules().map(x => [x.id, x.nom])}] : []),   // chantier v2, §11
       {k:'notes', label:'Notes', type:'textarea', full:true},
-      ...(id ? [{k:'_h_cal', type:'html', full:true, html:`<h3 class="block-title mt-sm">Agenda Google (lecture seule)</h3>${calPanelHTML(id)}`}] : []),
+      ...(id ? [{k:'_h_cal', type:'html', full:true, html:`<h3 class="block-title mt-sm">Agenda Google</h3>${calPanelHTML(id)}`}] : []),
     ],
     deleteAsk: () => ({title: 'Supprimer l’artiste ?', text: `Supprimer l’artiste « ${p.name || ''} » de la Matrice ?\nSes lignes de budget et ses modèles de mail propres sont supprimés avec lui ; ses dates, suivis et tâches restent, sans artiste.\nSes membres et son journal (échanges et pièces jointes) restent en base mais ne s’affichent plus nulle part.\nSes dossiers et fichiers Google Drive ne sont pas touchés.`,
       actions: [{value: 'del', label: 'Supprimer l’artiste', danger: true}]}),
@@ -322,8 +332,9 @@ export function editProject(id){
           const ids = S.db.shows.filter(x => x.project_id === id).map(x => x.id);
           await refreshFor('shows', 'project_id', id); await refreshFor('show_payments', 'show_id', ids); render();
           // dates engagées (opérations financières enregistrées) : elles gardent leur mode — dit clairement (lot D1)
-          const kept = S.db.shows.filter(x => x.project_id === id && !x.prod_mode_manual && (x.prod_mode || 'production') !== v.mode && hasFinancialRecord(x.id));
-          if (kept.length) toast(`${kept.length} date${kept.length > 1 ? 's gardent leur' : ' garde son'} mode (${kept.length > 1 ? 'elles ont' : 'elle a'} des opérations financières enregistrées) : ${kept.map(x => x.venue || '').slice(0, 5).join(', ')}${kept.length > 5 ? '…' : ''}.`);
+          // §6.7 (Q10, v2_19) : les dates PASSÉES gardent aussi leur mode
+          const kept = S.db.shows.filter(x => x.project_id === id && !x.prod_mode_manual && (x.prod_mode || 'production') !== v.mode && (hasFinancialRecord(x.id) || (x.date && x.date < today())));
+          if (kept.length) toast(`${kept.length} date${kept.length > 1 ? 's gardent leur' : ' garde son'} mode (passée${kept.length > 1 ? 's' : ''} ou avec des opérations financières enregistrées) : ${kept.map(x => x.venue || '').slice(0, 5).join(', ')}${kept.length > 5 ? '…' : ''}.`);
         }
         return; }
       const row = await insert('projects', v);
@@ -585,6 +596,8 @@ function eventFields(pre=''){
     {k:pre+'date_start', label:'Début', type:'date'}, {k:pre+'date_end', label:'Fin', type:'date'},
     {k:pre+'period', label:'Période habituelle', placeholder:'ex. 2e week-end de juillet'},
     {k:pre+'city', label:'Ville', type:'city', fill:pre},
+    {k:pre+'postal_code', label:'Code postal'},
+    {k:pre+'configuration', label:'Configuration', type:'select', options:LIEU_CONFIGS},
     {k:pre+'capacity', label:'Jauge', type:'number'},
     {k:pre+'pricing', label:'Payant ou gratuit', type:'select', options:PRICING},
     {k:pre+'price_avg', label:'Prix moyen du billet (€)', type:'number'},
@@ -654,7 +667,7 @@ export function editProspect(id){
       if (c && !linksOfStructure(v.structure_id).some(x=>x.id===c.id)) await syncLinks('structure', v.structure_id, [...linksOfStructure(v.structure_id).map(x=>x.id), c.id]);
       if (note || c) await insert('prospect_logs', {prospect_id:row.id, date:v.last_contact||today(), kind, contact_name:c?.display_name||null, body:note||null, author:S.user.email});
       if (files.length) await uploadFiles({prospect_id: row.id}, files);
-      S.view='prospects'; S.suiviPage=row.id; S.wsTarget=undefined; S.wsFor=null; S.lieuLarge=null;
+      S.view='prospects'; S.suiviPage=row.id; S.wsTarget=undefined; S.wsFor=null;
     }
   });
 }

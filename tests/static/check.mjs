@@ -77,7 +77,7 @@ for (const f of JS) {
   if (map[k] !== `${k}?v=${version}`) fail('version', `${k} absent de la carte d'import ou pas à la version ${version} (lancer tools/bump_version.py)`);
 }
 for (const k of Object.keys(map)) if (!JS.some(f => './' + rel(f) === k)) fail('version', `la carte d'import cite un fichier inexistant : ${k}`);
-for (const page of ['index.html', 'fiche.html', 'rh.html', 'artiste.html']) {
+for (const page of ['index.html', 'fiche.html', 'rh.html', 'artiste.html', 'route.html', 'espace.html']) {
   const html = readFileSync(join(ROOT, page), 'utf8');
   for (const m of html.matchAll(/(?:src|href)="((?:js|css)\/[^"?]+)\?v=([^"]+)"/g))
     if (m[2] !== version) fail('version', `${page} : ${m[1]} en version ${m[2]} au lieu de ${version}`);
@@ -137,7 +137,7 @@ const EXT_SCRIPT_HTML = /<script[^>]+src=["']\s*(?:https?:)?\/\//i;
 const EXT_STYLE_HTML = /<link(?=[^>]*rel=["']?stylesheet)[^>]*href=["']?\s*(?:https?:)?\/\/(?!fonts\.googleapis\.com\/)/i;
 const EXT_IMPORT_HTML = /<script[^>]*>[^<]*\bimport\b[^<]*["'`]\s*(?:https?:)?\/\//i;
 const EXT_SCRIPT_JS = /(?:\.src\s*=|import\s*\(|importScripts\s*\(|setAttribute\(\s*["']src["']\s*,|\bfrom|^\s*import)\s*["'`]\s*(?:https?:)?\/\//im;
-for (const page of ['index.html', 'fiche.html', 'rh.html', 'artiste.html']) {
+for (const page of ['index.html', 'fiche.html', 'rh.html', 'artiste.html', 'route.html', 'espace.html']) {
   const html = readFileSync(join(ROOT, page), 'utf8');
   if (EXT_SCRIPT_HTML.test(html)) fail('bibliothèques', `${page} charge un script depuis un service tiers (utiliser assets/vendor)`);
   if (EXT_STYLE_HTML.test(html)) fail('bibliothèques', `${page} charge une feuille de style depuis un service tiers (seules les polices Google sont admises)`);

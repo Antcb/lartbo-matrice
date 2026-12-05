@@ -11,6 +11,7 @@ import { isCnmLine, isSacemLine, lineValue, lineForecast, linesOf } from './budg
 import { cnmRate } from './corea.js';
 import { byId } from './selectors.js';
 import { encaisseHt, payAmount, paymentsOf } from './calc.js';
+import { fraisBilletterie } from './ticketing-regles.js';
 
 const num = v => v == null || v === '' ? null : Number(v);
 
@@ -74,15 +75,21 @@ export function productionBudget(s, real = false){
   costLines.forEach(l => { byCat[l.category || 'Autres'] = r2((byCat[l.category || 'Autres'] || 0) + costOf(l)); });
   const costs = r2(costLines.reduce((a, l) => a + costOf(l), 0));
   const promo = r2(net * (num(p.promo_net_pct) || 0) / 100 + dlHt * (num(p.promo_dl_pct) || 0) / 100);
+  // §6 (05/12/2026) : frais de billetterie à la charge de l'organisateur / de la production (Ticketing › Frais) déduits du résultat,
+  // prévu (billets prévus) comme réel (billets vendus) ; montant tel que saisi (aucune TVA supposée). Une ligne de budget « billetterie »
+  // déjà renseignée les porte : ils ne sont alors pas comptés une seconde fois (même principe que la CNM réelle qui remplace le calcul).
+  const ligneFrais = costLines.some(l => /billetterie/i.test(`${l.label || ''} ${l.category || ''}`) && (real ? l.amount != null : (lineForecast(l) ?? l.amount) != null));
+  const fraisCalc = fraisBilletterie(s?.billetterie && typeof s.billetterie === 'object' ? s.billetterie : {}, paying, grossTtc).organisateur;
+  const ticketFees = ligneFrais ? 0 : r2(fraisCalc);
   // recettes complémentaires de coproduction : une seule fois, prévu comme réel (montant de la ligne)
   const receipts = coprodReceipts(s), extra = r2(receipts.reduce((a, x) => a + (payAmount(x) || 0), 0));
-  const result = r2(net - costs - promo + extra);
-  const resultDl = r2(net + dlHt - costs - promo + extra);
+  const result = r2(net - costs - promo - ticketFees + extra);
+  const resultDl = r2(net + dlHt - costs - promo - ticketFees + extra);
   const share = (num(p.artbo_share) ?? 100) / 100, sp = coprodSplit(s, p, resultDl, promo);
   return {p, tickets, paying, invitations, total: paying + invitations, capacity,
     fill: capacity ? (paying + invitations) / capacity : null, avgPrice: paying ? r2(grossTtc / paying) : 0,
     grossTtc, dlTtc, ht, dlHt, vatAmount: r2(grossTtc - ht), cnm, cnmCalc, cnmReal, cnmRate: cnmRate(s), sacemReal, taxLines, sacem, sacd, sacdMs, taxes, net, netPerTicket: paying ? r2(net / paying) : 0,
-    costs, byCat, promo, extra, receipts, result, resultDl, shared: sp.shared, artbo: sp.artbo, partner: sp.partner, lossMissing: sp.lossMissing, share,
+    costs, byCat, promo, ticketFees, ticketFeesInLine: ligneFrais && fraisCalc > 0, extra, receipts, result, resultDl, shared: sp.shared, artbo: sp.artbo, partner: sp.partner, lossMissing: sp.lossMissing, share,
     partnerName: byId('partners', s.partner_id)?.name || 'Coproducteur'};
 }
 
@@ -219,7 +226,7 @@ export function coprodClose(s){
   if (rec.some(x => !['artbo', 'partenaire'].includes(x.coprod_holder))) pending.push('encaisseur de recettes complémentaires');
   if (recTodo.length) pending.push('date d’encaissement de recettes complémentaires');
   return {r, issues, warnings, ok: !issues.length, pending, provisional: !!pending.length, snapshot: {
-    holder, recettes_ht: r.ht, dl_ht: r.dlHt, taxes: r.taxes, cnm: r.cnm, sacem: r.sacem, costs: r.costs, promo: r.promo, result, shared_result: shared,
+    holder, recettes_ht: r.ht, dl_ht: r.dlHt, taxes: r.taxes, cnm: r.cnm, sacem: r.sacem, costs: r.costs, promo: r.promo, frais_billetterie: r.ticketFees, result, shared_result: shared,
     promo_debtor: debtor, ...(promo && !PROMO_DEBTORS.some(d => d[0] === debtor) && promoDebtorLegacy(s) ? {promo_debtor_rule: 'commun_historique'} : {}), promo_payer: payer, promo_paid_at: p.promo_paid_at || null, receipts_cashed_at: p.receipts_cashed_at || null,
     extra_receipts: r.extra, cashed_artbo: cashedBy('artbo'), cashed_partner: cashedBy('partenaire'),
     promo_advance: promo && payer && debtor && debtor !== 'commun' && payer !== debtor ? promo : 0,   // avance faite pour le compte de l'autre

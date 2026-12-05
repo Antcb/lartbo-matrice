@@ -88,7 +88,7 @@ export const INVOICE_DATES = { sent_at: 'Envoyée', reminded_at: 'Relancée', pa
 
 export const VIEWS = [
   ['todo','To Do'], ['booking','Booking'], ['prospects','Suivi'], ['mails','Mails'], ['production','Production'], ['ticketing','Ticketing'], ['communication','Communication'],
-  ['structures','Structures'], ['contacts','Contacts'], ['projects','Projets'], ['employees','Salariés'],
+  ['structures','Structures'], ['contacts','Contacts'], ['projects','Projets'], ['employees','Salariés'], ['tournees','Tournées'], ['espaces','Espaces'], ['frais','Frais'],
 ];
 
 export const LOG_KINDS = ['Appel','Mail','RDV','Note'];
@@ -101,6 +101,9 @@ export const LINGER_MS = 5000;
 // Festivals / salles / événements d'une structure
 export const EVENT_KINDS = ['Festival', 'Salle', 'Événement'];
 export const PRICING = ['Payant', 'Gratuit', 'Prix libre'];
+/** Configuration d'une salle / d'un festival et d'une représentation (chantier v2, §40 du cahier du 03/12/2026) ; vide = non renseigné */
+export const LIEU_CONFIGS = [['interieur', 'Intérieur'], ['plein_air', 'Plein air'], ['mixte', 'Mixte']];
+export const lieuConfigLabel = v => (LIEU_CONFIGS.find(([k]) => k === v) || [null, 'Non renseigné'])[1];
 
 /** Types de structure proposés d'office (on peut en créer d'autres d'un clic) */
 /** Types de structure proposés d'office, écrits comme les tags déjà utilisés (pas de doublon SMAC / Scène de Musiques Actuelles…) */
