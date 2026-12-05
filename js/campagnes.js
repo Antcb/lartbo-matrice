@@ -60,10 +60,12 @@ function lettresHTML(){
   if (!l) return `<div class="vh-actions mb-sm"><button class="btn sm primary" data-act="campLettre">Nouvelle lettre</button></div>${ls.map(x => `<p class="m0"><button class="link-btn" data-act="campLettreOuvrir" data-id="${x.id}">${esc(x.nom)}</button> · ${(x.blocs || []).length} bloc(s)</p>`).join('') || '<p class="muted">Aucune lettre.</p>'}`;
   APERCU = lettreHTML(l.blocs);
   return `<div class="vh-actions mb-sm"><button class="btn sm ghost" data-act="campLettreFermer">← Lettres</button>${BLOCS.map(([k, t]) => `<button class="btn sm" data-act="campBloc" data-type="${k}">+ ${esc(t)}</button>`).join('')}<button class="btn sm primary" data-act="campCreer" data-lettre="${l.id}">Créer la campagne dans Brevo</button></div>
-    <div class="camp-editeur"><ol class="camp-blocs" data-blocs>${(l.blocs || []).map((b, i) => `<li data-bloc="${i}">${esc(BLOCS.find(x => x[0] === b.type)?.[1] || b.type)} <span class="small muted">${esc(String(b.texte || b.alt || (b.html || '').replace(/<[^>]+>/g, '')).slice(0, 50))}</span>
+    <div class="camp-editeur"><ol class="camp-blocs" data-blocs>${(l.blocs || []).map((b, i) => `<li data-bloc="${i}">${esc(BLOCS.find(x => x[0] === b.type)?.[1] || b.type)} <span class="small muted">${esc(String(b.texte || b.alt || texteDe(b.html || '')).slice(0, 50))}</span>
       <button class="btn sm ghost" data-act="campBlocEdit" data-i="${i}">Modifier</button><button class="btn sm ghost" data-act="campBlocMove" data-i="${i}" data-s="-1" aria-label="Monter">↑</button><button class="btn sm ghost" data-act="campBlocMove" data-i="${i}" data-s="1" aria-label="Descendre">↓</button><button class="btn sm ghost danger" data-act="campBlocSuppr" data-i="${i}" aria-label="Supprimer le bloc">✕</button></li>`).join('')}</ol>
     <div class="camp-apercus"><figure><figcaption>Ordinateur</figcaption><div class="camp-ordi" data-apercu></div></figure><figure><figcaption>Téléphone</figcaption><div class="camp-tel" data-apercu></div></figure></div></div>`;
 }
+/** Texte brut d'un bloc (aperçu de la liste) : lu par le navigateur sans exécution ni insertion, puis échappé à l'affichage */
+const texteDe = html => new DOMParser().parseFromString(String(html), 'text/html').body.textContent || '';
 function destinatairesHTML(){
   const r = destinataires(C.criteres, donnees()), sels = S.db.campagnes_selections || [], tags = [...new Set((S.db.structures || []).flatMap(s => s.tags || []))].sort();
   const roles = [...new Set((S.db.contacts || []).flatMap(c => c.roles || []))].sort();

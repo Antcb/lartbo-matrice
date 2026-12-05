@@ -41,7 +41,7 @@ export function dossiersHTML(){
   const c = compteImap(); if (!c) return '';
   const ds = D.dossiers[c.id], suivis = new Set(c.dossiers?.suivis || []);
   return `<div class="mail-dossiers" data-dossiers="${c.id}"><b class="small">Dossiers de ${esc(c.nom || c.adresse)}</b>
-    ${ds ? ds.map(d => `<div class="small mail-dossier" data-drop-dossier="${esc(d.nom)}" data-c="${c.id}" title="Glisse des conversations ici pour les déplacer">${esc(d.nom)}${d.special ? ` <span class="muted">(${esc(d.special.replace('\\', ''))})</span>` : ''}
+    ${ds ? ds.map(d => `<div class="small mail-dossier" data-drop-dossier="${esc(d.nom)}" data-c="${c.id}" title="Glisse des conversations ici pour les déplacer">${esc(d.nom)}${d.special ? ` <span class="muted">(${esc(d.special.replace(/\\/g, ''))})</span>` : ''}
       ${d.special || /^inbox$/i.test(d.nom) ? '' : `<label class="check"><input type="checkbox" data-change="imapSuivi" data-c="${c.id}" data-d="${esc(d.nom)}" ${suivis.has(d.nom) ? 'checked' : ''}> synchronisé</label>
         <button class="btn sm ghost" data-act="imapDossierRenommer" data-c="${c.id}" data-d="${esc(d.nom)}">Renommer</button><button class="btn sm ghost" data-act="imapDossierSupprimer" data-c="${c.id}" data-d="${esc(d.nom)}">Supprimer</button>`}</div>`).join('')
       : `<button class="btn sm ghost" data-act="imapDossiers" data-c="${c.id}">Afficher les dossiers</button>`}

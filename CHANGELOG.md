@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.100.2 — 06/12/2026
+- Alertes CodeQL corrigées : adresse d'un lien affichée en texte, aperçu des blocs de lettre sans nettoyage par expression régulière, rôle des dossiers IMAP
+
+
 ## 1.100.1 — 05/12/2026
 - Corrections de la relecture indépendante : lecture d'un document Drive limitée aux pièces autorisées et au titulaire, historique des montants réservé à l'accès financier, brouillons serveur mis à jour à chaque frappe, report de facture prestataire limité à sa ligne, marqueur de brouillon IMAP, licences intégrées
 
