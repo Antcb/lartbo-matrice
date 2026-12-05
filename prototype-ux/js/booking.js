@@ -7,23 +7,11 @@
   const X = () => window.MX;
 
   // ───────────────────────── Données fictives
-  // V11 : champs de projects repris de main (forms.js editProject, views/projects.js), valeurs fictives ; null = valeur par défaut des Réglages
-  const pj = (id, name, active, mode, o = {}) => ({ id, name, active, mode, default_artbo_pct: null, default_acompte_pct: null, default_partner_id: null, default_partner_pct: null,
-    drive_artist_folder_id: '', road_people: null, setup_hours: null, rooms_single: null, rooms_twin: null, contract_template_cc: '', contract_template_cr: '', notes: '',
-    links: [], drive_links: [], admin_structure_id: null, artist_submitted_at: null, artist_docs: [], default_spectacle_id: '', ...o });
   const PROJECTS = [
-    pj('lune', 'Lune Ardente', true, 'production', { drive_artist_folder_id: 'drive-fictif-lune', road_people: 6, setup_hours: 4, rooms_single: 2, rooms_twin: 2, default_spectacle_id: 'sp1',
-      notes: 'Tournée Écume jusqu’en juin. Jeune public : séances scolaires possibles en matinée.',
-      links: [{ label: 'YouTube', url: 'https://video.test/lune-ardente' }, { label: 'Spotify', url: 'https://music.test/lune-ardente' }, { label: 'Presse / EPK', url: 'https://presse.test/lune-ardente' }],
-      drive_links: [{ label: 'Communication', url: 'https://drive.test/lune/com' }, { label: 'Technique', url: 'https://drive.test/lune/tech' }],
-      artist_submitted_at: '2026-10-14', artist_docs: [{ kind: 'Photos', name: 'lune-ardente-presse.jpg' }, { kind: 'Fiche technique', name: 'FT-Lune-Ardente-2026.pdf' }] }),
-    pj('cobalt', 'Frères Cobalt', true, 'booking', { default_artbo_pct: 12, road_people: 4, setup_hours: 3, rooms_twin: 2, admin_structure_id: 'st19',
-      links: [{ label: 'Site officiel', url: 'https://freres-cobalt.test' }] }),
-    pj('nadia', 'Nadia Ferrant Trio', true, 'production', { drive_artist_folder_id: 'drive-fictif-nadia', road_people: 3, setup_hours: 3, rooms_single: 3, default_partner_id: 'pa1', default_partner_pct: 30 }),
-    pj('minuit', 'Orchestre de Minuit', true, 'production', { road_people: 12, setup_hours: 6, rooms_single: 4, rooms_twin: 4 }),
-    pj('voix', 'Les Voix Basses', false, 'booking', { notes: 'En pause depuis l’été 2026.' }),
+    { id: 'lune', name: 'Lune Ardente', active: true }, { id: 'cobalt', name: 'Frères Cobalt', active: true },
+    { id: 'nadia', name: 'Nadia Ferrant Trio', active: true }, { id: 'minuit', name: 'Orchestre de Minuit', active: true },
+    { id: 'voix', name: 'Les Voix Basses', active: false },
   ];
-  const PARTNERS = [{ id: 'pa1', name: 'Coprod Atlantique' }];   // co-producteurs (fictif)
   const SPECTACLES = [
     { id: 'sp1', p: 'lune', name: 'Tournée Écume', active: true }, { id: 'sp2', p: 'lune', name: 'Jeune public', active: true },
     { id: 'sp3', p: 'cobalt', name: 'Cobalt Live', active: true }, { id: 'sp4', p: 'nadia', name: 'Trio acoustique', active: true },
@@ -37,10 +25,13 @@
     'Clermont-Ferrand': [45.777, 3.087, '63', '63000'], Strasbourg: [48.573, 7.752, '67', '67000'], Bruxelles: [50.85, 4.35, 'BE', '1000'], Rouen: [49.443, 1.099, '76', '76000'],
     Marseille: [43.296, 5.37, '13', '13001'], Limoges: [45.833, 1.261, '87', '87000'], Quimper: [47.996, -4.102, '29', '29000'], Toulouse: [43.604, 1.444, '31', '31000'],
     Paris: [48.857, 2.352, '75', '75011'], Lorient: [47.748, -3.37, '56', '56100'],
-    Vannes: [47.658, -2.76, '56', '56000'],
   };
-  // structures : Répertoire fictif commun (js/repertoire.js, V9)
-  const STRUCTS = window.MATRICE_REPERTOIRE.STRUCTURES;
+  const STRUCTS = [
+    ['st1', 'Le Hangar Bleu', 'Nantes'], ['st2', 'La Cale Sèche', 'Brest'], ['st3', 'Théâtre du Rempart', 'Dijon'], ['st4', 'Salle Paul-Verdier', 'Lyon'],
+    ['st5', 'Le Préau', 'Tours'], ['st6', 'La Fabrique Sonore', 'Lille'], ['st7', 'Festival des Tilleuls', 'Auch'], ['st8', 'Rencontres du Littoral', 'Sète'],
+    ['st9', 'Le Grand Kiosque', 'Rennes'], ['st10', 'Festival des Marais', 'Niort'], ['st11', 'Association Ondes Vives', 'Annecy'], ['st12', 'La Vapeur', 'Dijon'],
+    ['st13', 'Le Moulin', 'Besançon'], ['st14', 'Ville de Poitiers — service culture', 'Poitiers'], ['st15', 'Le Rocher', 'Marseille'], ['st16', 'Opéra de Limoges', 'Limoges'],
+  ].map(([id, name, city]) => ({ id, name, city }));
   const CONTRACTS = ['Cession', 'Co-Réalisation', 'Production', 'Co-Production', 'N.C'];
   const TICKETING = ['Payant/Prix Libre', 'Gratuit'];
   const STATUSES = () => X().D.STATUSES.map(x => x.s);
@@ -122,9 +113,8 @@
 
   // ───────────────────────── Colonnes du tableau (réorganisables, redimensionnables, masquables, épinglables)
   const COLS = [
-    // V9.2 : Cachet HT rapproché (visible sans défilement à 901 px) ; Ville, Contrat et Trajet ensuite
-    { k: 'date', l: 'Date', w: 138 }, { k: 'venue', l: 'Lieu / festival', w: 262 }, { k: 'artist', l: 'Artiste', w: 158 },
-    { k: 'status', l: 'Statut', w: 188 }, { k: 'fee', l: 'Cachet HT', w: 104, num: true }, { k: 'city', l: 'Ville', w: 178 }, { k: 'contract', l: 'Contrat', w: 120 }, { k: 'route', l: 'Trajet', w: 84 },
+    { k: 'date', l: 'Date', w: 138 }, { k: 'venue', l: 'Lieu / festival', w: 262 }, { k: 'city', l: 'Ville', w: 178 }, { k: 'artist', l: 'Artiste', w: 158 },
+    { k: 'status', l: 'Statut', w: 188 }, { k: 'fee', l: 'Cachet HT', w: 104, num: true }, { k: 'contract', l: 'Contrat', w: 120 }, { k: 'route', l: 'Trajet', w: 84 },
     { k: 'structure', l: 'Structure', w: 190, hidden: true }, { k: 'spectacle', l: 'Spectacle', w: 150, hidden: true }, { k: 'ticketing', l: 'Billetterie', w: 136, hidden: true },
     { k: 'capacity', l: 'Jauge', w: 84, num: true, hidden: true }, { k: 'request', l: 'Date de la demande', w: 128, hidden: true },
     { k: 'flags', l: 'Ticketing · Communication', w: 176, hidden: true },
@@ -140,10 +130,8 @@
     const conf = l => l.filter(s => s.status.startsWith('Confirmée') && viaArtbo(s)).reduce((a, s) => a + (Number(s.fee_ht) || 0), 0);
     const arch = conf(filtered({ archived: true }).filter(s => s.archived_at)), total = conf(sh) + arch;
     const { esc, NUM } = X();
-    const ni = n('Intérêt'), no = n('Option'), nc = n('Confirmée'), tot = ni + no + nc || 1, pc = v => `${(v / tot * 100).toFixed(1)}%`;
-    const pipe = `<div class="bk-pipe" role="img" aria-label="Répartition ${B.year} : ${ni} intérêt${ni > 1 ? 's' : ''}, ${no} option${no > 1 ? 's' : ''}, ${nc} confirmée${nc > 1 ? 's' : ''}">${[['int', ni], ['opt', no], ['conf', nc]].filter(([, v]) => v).map(([k, v]) => `<span class="bk-pipe-${k}" data-w="${pc(v)}"></span>`).join('')}</div>`;
-    return pipe + `<dl class="bk-stats" aria-label="Indicateurs ${B.year}">
-      <div class="bks" data-sg="int"><dt>Intérêts</dt><dd class="bks-v">${ni}</dd></div><div class="bks" data-sg="opt"><dt>Options</dt><dd class="bks-v">${no}</dd></div><div class="bks" data-sg="conf"><dt>Confirmées</dt><dd class="bks-v">${nc}</dd></div>
+    return `<dl class="bk-stats" aria-label="Indicateurs ${B.year}">
+      <div class="bks"><dt>Intérêts</dt><dd class="bks-v">${n('Intérêt')}</dd></div><div class="bks"><dt>Options</dt><dd class="bks-v">${n('Option')}</dd></div><div class="bks"><dt>Confirmées</dt><dd class="bks-v">${n('Confirmée')}</dd></div>
       <div class="bks bks-fee"><dt>Cachets confirmés</dt><dd class="bks-v">${esc(NUM.format(total))}<span class="u">€</span></dd>${arch ? `<dd class="bk-sub">dont ${esc(NUM.format(arch))} € de dates archivées</dd>` : ''}</div></dl>`;
   }
   const counts = () => ({ off: filtered().filter(s => isOff(s.status)).length, arch: DB.shows.filter(s => s.archived_at && projOk(s.project_id)).length });
@@ -236,7 +224,6 @@
   const allCollapsed = () => { const k = tree().map(g => g.key); return k.length > 0 && k.every(x => B.collapsed.has(x)); };
   const toggleBtn = (g, lvl) => `<button class="grp-t" type="button" data-act="bkGrp" data-k="${X().esc(g.key)}" aria-expanded="${!B.collapsed.has(g.key)}">${X().icon('chevron-down', 'sm grp-chev')}<span class="grp-m ${g.kind === 'artist' ? 'is-a' : ''}">${X().esc(g.label)}</span></button><span class="grp-c">${X().esc(g.text)}</span>`;
 
-  const stage = st => (X().D.STATUSES.find(x => x.s === st) || {}).stage || 'off';   // V9.1 : famille du statut (intérêt, option, confirmée, hors jeu)
   const dayCell = s => { const { esc, day, dWeek } = X();
     return `<span class="bk-day"><b>${String(day(s.date).getDate()).padStart(2, '0')}</b><span>${esc(dWeek(s.date))}.</span></span>${s.date_end && s.date_end !== s.date ? `<span class="bk-end">→ ${esc(fmtMed(s.date_end))}</span>` : ''}`; };
   const statusSel = s => { const { esc, marker } = X();
@@ -250,7 +237,7 @@
       case 'city': return locMissing(s) ? `<span class="warn-l">${icon('map-pin', 'sm')}${s.city ? esc(cityLine(s)) + ' · ' : ''}Localisation manquante</span>` : esc(cityLine(s)) || '<span class="muted">—</span>';
       case 'artist': return `${esc(p?.name)}${p && !p.active ? ' <span class="tag">inactif</span>' : ''}`;
       case 'status': return statusSel(s);
-      case 'fee': return s.fee_ht ? `<span class="bk-fee">${esc(eur(s.fee_ht))}</span>` : '<span class="muted">—</span>';
+      case 'fee': return s.fee_ht ? esc(eur(s.fee_ht)) : '<span class="muted">—</span>';
       case 'contract': return esc(s.contract_type || '—');
       case 'route': return pickBtns(s);
       case 'structure': return esc(struct(s.structure_id)?.name || '') || '<span class="muted">—</span>';
@@ -264,7 +251,7 @@
   }
   function rowsHTML(list, cols, L){
     const { esc } = X(); let i = 0;
-    return list.map(it => it.s ? `<tr class="bk-row ${i++ % 2 ? 'alt' : ''} ${B.open === it.s.id ? 'sel' : ''} ${isOff(it.s.status) ? 'is-off' : ''} ${lingering(it.s.id) && isOff(it.s.status) ? 'leaving' : ''}" data-id="${it.s.id}" data-sg="${stage(it.s.status)}" tabindex="0"
+    return list.map(it => it.s ? `<tr class="bk-row ${i++ % 2 ? 'alt' : ''} ${B.open === it.s.id ? 'sel' : ''} ${isOff(it.s.status) ? 'is-off' : ''} ${lingering(it.s.id) && isOff(it.s.status) ? 'leaving' : ''}" data-id="${it.s.id}" tabindex="0"
         aria-label="${esc(`${X().dLong(it.s.date)}, ${it.s.venue}, ${cityLine(it.s)}, ${projName(it.s.project_id)}, ${it.s.status}`)}">${cols.map(k => `<td class="c-${k} ${colDef(k).num ? 'num' : ''} ${L.pin.includes(k) ? 'pin' : ''}">${cell(k, it.s)}</td>`).join('')}</tr>`
       : calRow(it.c, cols.length)).join('');
   }
@@ -275,7 +262,7 @@
       return `<tbody class="g1 ${open ? '' : 'closed'}"><tr class="grp grp1"><th colspan="${cols.length}" scope="rowgroup"><span class="grp-in">${toggleBtn(g, 1)}</span></th></tr>
         ${!open ? '' : g.children ? g.children.map(c => { const o2 = !B.collapsed.has(c.key);
           return `<tr class="grp grp2"><th colspan="${cols.length}" scope="rowgroup"><span class="grp-in">${toggleBtn(c, 2)}</span></th></tr>${o2 ? rowsHTML(c.list, cols, L) : ''}`; }).join('') : rowsHTML(g.list, cols, L)}</tbody>`; }).join('');
-    return `<div class="bk-tw" tabindex="-1"><table class="bkt ${G[0]?.children ? 'lvl2' : ''}" data-grid="bk" aria-label="Dates ${B.year}, regroupées par ${GROUPS.find(([v]) => v === grouping())[1].toLowerCase()}">${GR.head()}${body}</table></div>`;
+    return `<div class="bk-tw" tabindex="-1"><table class="bkt" data-grid="bk" aria-label="Dates ${B.year}, regroupées par ${GROUPS.find(([v]) => v === grouping())[1].toLowerCase()}">${GR.head()}${body}</table></div>`;
   }
   function calRow(c, span){
     const { esc, icon, dWeek } = X();
@@ -289,17 +276,17 @@
   function phoneRows(list){
     const { esc, icon, eur, marker } = X();
     return list.map(it => { if (it.c) return calRow(it.c, 0); const s = it.s;
-      return `<div class="bkm-row ${B.open === s.id ? 'sel' : ''} ${isOff(s.status) ? 'is-off' : ''} ${lingering(s.id) && isOff(s.status) ? 'leaving' : ''}" data-sg="${stage(s.status)}">
+      return `<div class="bkm-row ${B.open === s.id ? 'sel' : ''} ${isOff(s.status) ? 'is-off' : ''} ${lingering(s.id) && isOff(s.status) ? 'leaving' : ''}">
         <button class="bkm-main" type="button" data-act="bkOpen" data-id="${s.id}" aria-label="${esc(`${X().dLong(s.date)}, ${s.venue}, ${cityLine(s)}, ${projName(s.project_id)}, ${s.status}. Ouvrir la date`)}">
           ${dayCell(s)}<span class="bkm-b" aria-hidden="true"><span class="bkm-l1"><b>${esc(s.venue)}</b></span>
           <span class="bkm-l2">${esc([cityLine(s) || 'Localisation manquante', projName(s.project_id)].join(' · '))}</span>
-          <span class="bkm-l3"><span class="st">${marker(s.status)}<span>${esc(s.status)}</span></span><span class="bkm-fee">${s.fee_ht ? `<b class="bk-fee">${esc(eur(s.fee_ht))}</b>` : ''}${s.contract_type ? `<span class="hint">${esc(s.contract_type)}</span>` : ''}</span></span></span></button>
+          <span class="bkm-l3"><span class="st">${marker(s.status)}<span>${esc(s.status)}</span></span><span class="mono">${esc([s.fee_ht ? eur(s.fee_ht) : '', s.contract_type].filter(Boolean).join(' · '))}</span></span></span></button>
         <button class="bkm-more" type="button" data-act="bkRowMenu" data-id="${s.id}" aria-label="Actions rapides : ${esc(s.venue)}">${icon('ellipsis', 'sm')}</button></div>`; }).join('');
   }
   function phoneList(){
     const G = tree();
     if (!G.length) return `<div class="bk-empty"><p>Aucune date en ${B.year}.</p></div>`;
-    return `<div class="bkm ${G[0]?.children ? 'lvl2' : ''}">${G.map(g => { const open = !B.collapsed.has(g.key);
+    return `<div class="bkm">${G.map(g => { const open = !B.collapsed.has(g.key);
       return `<section class="bkm-g ${open ? '' : 'closed'}"><div class="bkm-gh">${toggleBtn(g, 1)}</div>
         ${!open ? '' : g.children ? g.children.map(c => { const o2 = !B.collapsed.has(c.key); return `<div class="bkm-sh">${toggleBtn(c, 2)}</div>${o2 ? phoneRows(c.list) : ''}`; }).join('') : phoneRows(g.list)}</section>`; }).join('')}</div>`;
   }
@@ -395,8 +382,7 @@
   // ───────────────────────── Fiche : consultation et modification d'une date (panneau sur Mac, plein écran sur iPhone)
   const spectacleOpts = (pid, cur) => { const list = SPECTACLES.filter(x => x.p === pid && (x.active || x.id === cur));
     return [['', list.length ? '— choisir le spectacle —' : 'Non précisé (aucun spectacle pour cet artiste)'], ...list.map(x => [x.id, x.name + (x.active ? '' : ' (inactif)')])]; };
-  const defaultSpectacle = pid => { const l = SPECTACLES.filter(x => x.p === pid && x.active), d = proj(pid)?.default_spectacle_id;   // règle de main (v1.60.3)
-    return l.length === 1 ? l[0].id : l.some(x => x.id === d) ? d : ''; };
+  const defaultSpectacle = pid => { const l = SPECTACLES.filter(x => x.p === pid && x.active); return l.length === 1 ? l[0].id : (l[0]?.id || ''); };
   function form(s){
     const { esc, icon } = X(), id = s.id && !B.isNew;
     const f = (k, label, input, cls = '') => `<label class="field ${cls}" for="bf-${k}"><span>${label}</span>${input}</label>`;
@@ -703,6 +689,6 @@
     discard: () => { B.dirty = false; B.draft = null; B.isNew = false; if (B.open){ B.open = null; X().$$('.bk-row.sel,.bkm-row.sel,.bk-mrow.sel').forEach(r => r.classList.remove('sel')); } },
   });
   // Partagé avec Suivi (js/suivi.js) et lu par les tests automatisés : mêmes données, mêmes règles, mêmes fenêtres
-  window.MATRICE_BOOKING = { GROUPS, DB, B, COLS, CAL, chains, route, hav, PROJECTS, PARTNERS, STRUCTS, stage, CITY, SPECTACLES, isOff, byId, proj, projName, struct, fmtD, fmtMed, cityLine, locMissing,
+  window.MATRICE_BOOKING = { GROUPS, DB, B, COLS, CAL, chains, route, hav, PROJECTS, STRUCTS, CITY, SPECTACLES, isOff, byId, proj, projName, struct, fmtD, fmtMed, cityLine, locMissing,
     statusSel, openShow, OUTLINE, PRJ, MW, MH, TODAY };
 })();

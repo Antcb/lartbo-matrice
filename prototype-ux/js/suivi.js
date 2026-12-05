@@ -16,10 +16,15 @@
   const TODAY = '2026-11-27';
 
   // ───────────────────────── Données fictives (structures et dates : celles de Booking)
-  // structures et contacts : Répertoire fictif commun (js/repertoire.js, V9) — [id, nom, fonction (propre à la structure, sinon celles du contact), téléphone]
-  const REP = () => window.MATRICE_REPERTOIRE;
-  const CONTACTS = new Proxy({}, { get: (_, sid) => REP().LINKS.filter(l => l.structure_id === sid).map(l => { const c = REP().CONTACTS.find(x => x.id === l.contact_id);
-    return c ? [c.id, c.display_name, l.role || c.roles.filter(r => r !== '★').join(', '), c.phone] : null; }).filter(Boolean) });
+  const EXTRA_ST = [{ id: 'sx1', name: 'Scène des Remparts', city: 'Vannes', lat: 47.658, lng: -2.76, dep: '56', festival: false },
+    { id: 'sx2', name: 'Le Café des Rives', city: 'Angers', lat: 47.478, lng: -.563, dep: '49', festival: false }];
+  const CONTACTS = {
+    st9: [['c1', 'Camille Rouet', 'Programmation', '06 12 34 56 78']], st10: [['c2', 'Inès Carrel', 'Direction artistique', '']],
+    sx1: [['c3', 'Inès Moreau', 'Programmation', '06 98 76 54 32']], sx2: [['c4', 'Paul Ledoux', 'Gérance', '02 41 00 00 00']],
+    st2: [['c5', 'Morgane Le Gall', 'Programmation', '06 11 22 33 44'], ['c6', 'Yann Kerhervé', 'Régie', '']], st4: [['c7', 'Sophie Dariot', 'Programmation', '']],
+    st7: [['c8', 'Lucie Fabre', 'Coordination', '06 55 44 33 22']], st8: [['c9', 'Nathan Esposito', 'Direction', '']], st16: [['c10', 'Claire Vigier', 'Administration', '']],
+    st15: [['c11', 'Sarah Benali', 'Programmation', '']], st1: [['c12', 'Paul Ternier', 'Programmation', '']], st3: [['c13', 'Hugo Ménard', 'Direction technique', '']],
+  };
   const sp = (id, st, pids, status, o = {}) => ({ id, structure_id: st, project_ids: pids, status, last_contact: null, summary: '', content_md: '', relances: 0,
     mail_sent_at: null, mail_draft: false, place: null, created_at: o.created_at || '2026-09-15', updated_at: o.updated_at || o.last_contact || '2026-11-01', ...o });
   const SEED = [
@@ -71,8 +76,8 @@
   const SV = { q: '', statuses: [], sort: null, projects: [], showInactive: false, showClosed: false, open: null, linger: {}, drafts: {}, target: undefined, targetFor: null, radius: 200,
     wsProject: null, pane: 'fiche', undo: null, draftSuivi: null, edit: null, dirty: false };
   const byId = id => DB.prospects.find(p => p.id === id);
-  const stOf = id => { const s = REP().STRUCTURES.find(x => x.id === id); return s ? { ...s, dep: s.department_code, festival: s.tags.includes('Festival') || /festival|rencontres/i.test(s.name) } : null; };
-  const allStructs = keep => REP().STRUCTURES.filter(s => !s.inactive_at || s.id === keep).map(s => stOf(s.id)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));   // inactives : plus proposées par défaut (main)
+  const stOf = id => { const s = BK().STRUCTS.find(x => x.id === id); if (s){ const c = BK().CITY[s.city] || []; return { ...s, lat: c[0], lng: c[1], dep: c[2], festival: /festival|rencontres/i.test(s.name) }; } return EXTRA_ST.find(x => x.id === id) || null; };
+  const allStructs = () => [...BK().STRUCTS.map(s => stOf(s.id)), ...EXTRA_ST].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   const projName = id => BK().projName(id);
   const projNames = p => p.project_ids.map(projName).filter(Boolean).join(', ');
   const logsOf = id => DB.logs.filter(l => l.prospect_id === id).sort((a, b) => (b.date || '9999').localeCompare(a.date || '9999') || (b.time || '').localeCompare(a.time || ''));
@@ -101,7 +106,7 @@
   const SVMK = { Mailed: ['t-art', 'dash'], Interest: ['t-int', ''], Option: ['t-opt', 'dot'], Confirmed: ['t-conf', 'fill'], Closed: ['t-ss', 'ss'] };
   const svMarker = (st, size = 12) => { const [tone, f] = SVMK[st] || SVMK.Mailed;
     return `<svg class="mk ${tone} ${f === 'fill' ? 'fill' : ''} ${f === 'dash' ? 'dash' : ''}" width="${size}" height="${size}" viewBox="0 0 12 12" aria-hidden="true"><circle class="shape" cx="6" cy="6" r="4.3"/>${f === 'dot' ? '<circle cx="6" cy="6" r="1.7" fill="currentColor"/>' : f === 'ss' ? '<path class="shape" d="M3.6 6h4.8"/>' : ''}</svg>`; };
-  const stPill = st => `<span class="st sv-st" data-st="${st}">${svMarker(st)}<span>${X().esc(LABEL[st])}</span></span>`;
+  const stPill = st => `<span class="st">${svMarker(st)}<span>${X().esc(LABEL[st])}</span></span>`;
   const stSelect = (p, id = 'sv-status') => `<label class="sv-stsel"><span class="sr">Statut du suivi</span>${svMarker(p.status)}<select class="input" id="${id}" data-svst="${p.id}">${PROSPECT.map(x => `<option value="${x}" ${x === p.status ? 'selected' : ''}>${LABEL[x]}</option>`).join('')}</select></label>`;
   const urgency = t => { if (!t.deadline || isDone(t)) return null; const d = daysBetween(TODAY, t.deadline);
     return d < 0 ? { cls: 'late', l: `En retard de ${-d} j` } : d === 0 ? { cls: 'today', l: 'Aujourd’hui' } : d <= 3 ? { cls: 'soon', l: `Dans ${d} j` } : { cls: '', l: `Le ${BK().fmtMed(t.deadline)}` }; };
@@ -127,7 +132,6 @@
   const GR = window.MX_GRID.make({ p: 'sv', cols: COLS, pref: 'svCols', locked: ['structure'], defPin: ['structure'], sortable: SORTS.map(x => x[0]),
     onSort: (k, dir) => { const cur = sortNow(); SV.sort = { key: k, dir: dir || (cur.key === k ? (cur.dir === 'asc' ? 'desc' : 'asc') : (DATE_KEYS.includes(k) ? 'desc' : 'asc')) };
       if (X().same(SV.sort, defSort())) SV.sort = null; } });
-  const closedOn = () => SV.showClosed && !SV.statuses.length;   // effet réel de « Suivis clos »
   const projOk = p => SV.projects.length ? p.project_ids.some(x => SV.projects.includes(x)) : (SV.showInactive || !p.project_ids.length || p.project_ids.some(x => BK().proj(x)?.active));
   function rows(){
     const { norm } = X(), multi = SV.statuses.length;
@@ -141,35 +145,13 @@
       || (b.last || '').localeCompare(a.last || '') || (b.p.updated_at || '').localeCompare(a.p.updated_at || ''));
     return { l, nClosed };
   }
-  // V9.1 : priorités — prochaine tâche ouverte d'un suivi, ancienneté du dernier échange, bandeau « À traiter » (données existantes, aucune règle nouvelle)
-  const nextTask = p => DB.tasks.filter(t => t.prospect_id === p.id && !isDone(t) && t.deadline).sort((a, b) => a.deadline.localeCompare(b.deadline))[0] || null;
-  const ageOf = last => last ? Math.max(0, daysBetween(last, TODAY)) : null;
-  const ageTxt = d => d == null ? '' : d === 0 ? 'aujourd’hui' : d === 1 ? 'hier' : `il y a ${d} j`;
-  // V9.2 : bandeau « À traiter » — En retard (échéance passée), Cette semaine (échéance dans les 7 jours, hors retard),
-  // Sans relance planifiée (suivis ouverts sans tâche à échéance future, du dernier échange le plus ancien au plus récent).
-  // Totaux affichés ; « Voir les n » déplie au-delà des premiers éléments (2 sur iPhone, 3 sur Mac).
-  function focus(){
-    const { esc, icon, device } = X(), phone = device() === 'phone', cap = phone ? 2 : 3, act = DB.prospects.filter(p => projOk(p) && !suiviClosed(p)), name = p => stOf(p.structure_id)?.name || 'Sans structure';
-    const open = DB.tasks.filter(t => !isDone(t) && t.deadline).map(t => ({ t, p: act.find(p => p.id === t.prospect_id) })).filter(x => x.p).map(x => ({ ...x, d: daysBetween(TODAY, x.t.deadline), u: urgency(x.t) }));
-    const late = open.filter(x => x.d < 0).sort((a, b) => a.d - b.d), soon = open.filter(x => x.d >= 0 && x.d <= 7).sort((a, b) => a.d - b.d);
-    const quiet = act.filter(p => !open.some(x => x.p === p && x.d >= 0)).map(p => ({ p, a: ageOf(lastExchange(p)) })).sort((a, b) => (b.a ?? 1e9) - (a.a ?? 1e9));
-    const item = (p, l1, l2, cls) => `<li><button class="sv-fi ${cls}" type="button" data-act="svOpen" data-id="${p.id}"><b>${esc(name(p))}</b><span class="sv-fi-t">${esc(l1)}</span><span class="sv-fi-u">${esc(l2)}</span></button></li>`;
-    const col = (k, cls, ic, h, items, none) => { const all = SV.focusAll?.[k], shown = all ? items : items.slice(0, cap);
-      return `<section class="sv-fc ${cls}" aria-labelledby="sv-fc-${k}"><h2 id="sv-fc-${k}">${icon(ic, 'sm')}${esc(h)}<span class="count" aria-label="${items.length} au total">${items.length}</span></h2>
-        ${items.length ? `<ul>${shown.join('')}</ul>${items.length > cap ? `<button class="btn ghost sm sv-fmore" type="button" data-act="svFocusMore" data-k="${k}" aria-expanded="${all ? 'true' : 'false'}">${all ? 'Réduire' : `Voir les ${items.length}`}</button>` : ''}` : `<p class="hint">${esc(none)}</p>`}</section>`; };
-    return `<div class="sv-focus" role="region" aria-labelledby="sv-focus-h"><h2 class="sv-focus-h" id="sv-focus-h">À traiter</h2>${col('late', 'is-late', 'triangle-alert', 'En retard', late.map(x => item(x.p, x.t.title, x.u.l, 'late')), 'Aucune tâche en retard.')}
-      ${col('soon', 'is-soon', 'calendar-days', 'Cette semaine', soon.map(x => item(x.p, x.t.title, x.u.l, x.u.cls)), 'Rien de prévu dans les 7 jours.')}
-      ${col('quiet', 'is-quiet', 'calendar-x', 'Sans relance planifiée', quiet.map(x => item(x.p, `${LABEL[x.p.status]} · ${projNames(x.p) || 'artiste à choisir'}`, x.a == null ? 'Aucun échange' : `Dernier échange ${ageTxt(x.a)}`, '')), 'Chaque suivi ouvert a une tâche à venir.')}</div>`;
-  }
   const plain = t => String(t || '').replace(/\*\*/g, '').replace(/^- /gm, '').replace(/\n/g, ' · ');
   function stats(){
     const act = DB.prospects.filter(p => projOk(p) && !suiviClosed(p));
     const late = DB.tasks.filter(t => !isDone(t) && t.auto_kind && t.deadline < TODAY && act.some(p => p.id === t.prospect_id)).length;
-    const by = ['Mailed', 'Interest', 'Option'].map(k => [k, act.filter(p => p.status === k).length]), tot = act.length || 1;
-    const pipe = `<div class="sv-pipe" role="img" aria-label="Répartition des suivis actifs : ${by.map(([k, n]) => `${n} ${LABEL[k]}`).join(', ')}">${by.filter(([, n]) => n).map(([k, n]) => `<span data-st="${k}" data-w="${(n / tot * 100).toFixed(1)}%"></span>`).join('')}</div>`;
-    return pipe + `<dl class="bk-stats sv-stats" aria-label="Suivis actifs"><div class="bks"><dt>Actifs</dt><dd class="bks-v">${act.length}</dd></div>
-      ${['Mailed', 'Interest', 'Option'].map(k => `<div class="bks" data-st="${k}"><dt>${svMarker(k, 10)}${LABEL[k]}</dt><dd class="bks-v">${act.filter(p => p.status === k).length}</dd></div>`).join('')}
-      <div class="bks sv-bks-late"><dt>Relances en retard</dt><dd class="bks-v ${late ? 'sv-late' : ''}">${late}</dd></div></dl>`;
+    return `<dl class="bk-stats sv-stats" aria-label="Suivis actifs"><div class="bks"><dt>Actifs</dt><dd class="bks-v">${act.length}</dd></div>
+      ${['Mailed', 'Interest', 'Option'].map(k => `<div class="bks"><dt>${svMarker(k, 10)}${LABEL[k]}</dt><dd class="bks-v">${act.filter(p => p.status === k).length}</dd></div>`).join('')}
+      <div class="bks"><dt>Relances en retard</dt><dd class="bks-v ${late ? 'sv-late' : ''}">${late}</dd></div></dl>`;
   }
   const sortSel = id => `<label class="sv-sortl" for="${id}"><span class="sr">Trier par</span>${X().icon('arrow-down-up', 'sm')}<select class="input bk-sel" id="${id}" data-sv="sort">${SORTS.flatMap(([k, l, a, d]) =>
     [['desc', d], ['asc', a]].map(([dir, t]) => `<option value="${k}:${dir}" ${sortNow().key === k && sortNow().dir === dir ? 'selected' : ''}>${X().esc(`${l} — ${t}`)}</option>`)).join('')}</select></label>`;
@@ -177,7 +159,7 @@
     return `<span class="sv-sortnote">${adhoc ? `Tri : <b>${X().esc(sortTxt(s))}</b> <button class="btn ghost sm" type="button" data-act="svSortSave">Utiliser par défaut</button><button class="btn ghost sm" type="button" data-act="svSortBack">Tri par défaut</button>`
       : `<span class="hint">Tri par défaut : ${X().esc(sortTxt(s))}</span>`}</span>`; };
   function toolbar(nClosed){
-    const { esc, icon, device } = X(), phone = device() === 'phone', na = SV.projects.length, ns = [SV.showInactive, closedOn()].filter(Boolean).length, nst = SV.statuses.length;
+    const { esc, icon, device } = X(), phone = device() === 'phone', na = SV.projects.length, ns = [SV.showInactive, SV.showClosed].filter(Boolean).length, nst = SV.statuses.length;
     const search = `<label class="bk-search">${icon('search', 'sm')}<input type="search" id="sv-q" value="${esc(SV.q)}" placeholder="Structure, ville, mot du résumé…" aria-label="Rechercher dans les suivis" autocomplete="off"></label>`;
     const nf = na + ns + nst;
     if (phone) return `<div class="bk-bar"><div class="bk-bar1">${search}<button class="btn sm icon" type="button" data-act="svExport" aria-label="Exporter les suivis">${icon('download', 'sm')}</button>
@@ -188,21 +170,20 @@
       <button class="chipbtn ${na ? 'on' : ''}" type="button" data-act="svArtists" aria-haspopup="dialog">Artistes${na ? `<span class="n">${na}</span>` : ''}${icon('chevron-down', 'sm')}</button>
       <button class="chipbtn ${ns ? 'on' : ''}" type="button" data-act="svDisplay" aria-haspopup="dialog">${icon('sliders-horizontal', 'sm')}Affichage${ns ? `<span class="n">${ns}</span>` : ''}${icon('chevron-down', 'sm')}</button></div>
       <div class="bk-v">${sortNote()}${GR.colsBtn()}</div></div>
-      ${nClosed && !closedOn() ? `<p class="hint sv-closedn">${nClosed} suivi${nClosed > 1 ? 's' : ''} clos masqué${nClosed > 1 ? 's' : ''} (Affichage › Suivis clos)</p>` : ''}`;
+      ${nClosed ? `<p class="hint sv-closedn">${nClosed} suivi${nClosed > 1 ? 's' : ''} clos masqué${nClosed > 1 ? 's' : ''} (Affichage › Suivis clos)</p>` : ''}`;
   }
   const activeRow = () => { const { esc, icon } = X(), a = [];
     if (SV.q) a.push(['q', `Recherche : « ${SV.q} »`]); SV.statuses.forEach(k => a.push(['st:' + k, `Statut : ${LABEL[k]}`]));
-    SV.projects.forEach(id => a.push(['proj:' + id, projName(id)])); if (SV.showInactive) a.push(['showInactive', 'Artistes inactifs affichés']); if (closedOn()) a.push(['showClosed', 'Suivis clos affichés']);
+    SV.projects.forEach(id => a.push(['proj:' + id, projName(id)])); if (SV.showInactive) a.push(['showInactive', 'Artistes inactifs affichés']); if (SV.showClosed) a.push(['showClosed', 'Suivis clos affichés']);
     return a.length ? `<div class="bk-active" aria-label="Filtres actifs">${a.map(([k, l]) => `<button class="fchip" type="button" data-act="svUnset" data-k="${esc(k)}" aria-label="Retirer le filtre ${esc(l)}">${esc(l)}${icon('x', 'sm')}</button>`).join('')}
       <button class="btn ghost sm" type="button" data-act="svReset">Réinitialiser les filtres</button></div>` : ''; };
   function cell(k, p, last){
     const { esc } = X(), st = stOf(p.structure_id);
     switch (k){
-      case 'structure': { const t = nextTask(p), u = t && urgency(t);
-        return `<b class="sv-name">${esc(st?.name || 'Sans structure')}</b><span class="sv-sub">${esc([st?.city, st?.dep && `(${st.dep})`].filter(Boolean).join(' '))}</span>${t ? `<span class="sv-next ${u?.cls || ''}">${X().icon('list-checks', 'sm')}<span>${esc(t.title)} · <b>${esc(u?.l || '')}</b></span></span>` : ''}`; }
+      case 'structure': return `<b class="sv-name">${esc(st?.name || 'Sans structure')}</b><span class="sv-sub">${esc([st?.city, st?.dep && `(${st.dep})`].filter(Boolean).join(' '))}</span>`;
       case 'artists': return esc(projNames(p)) || '<span class="muted">—</span>';
       case 'status': return stPill(p.status);
-      case 'last': { const a = ageOf(last); return last ? `<span class="sv-age"><span class="mono">${esc(fmtD(last))}</span><span class="sv-age-t">${esc(ageTxt(a))}</span></span>` : '<span class="muted">—</span>'; }
+      case 'last': return last ? `<span class="mono">${esc(fmtD(last))}</span>` : '<span class="muted">—</span>';
       case 'modified': return `<span class="mono">${esc(fmtD(p.updated_at))}</span>`;
       case 'created': return `<span class="mono">${esc(fmtD(p.created_at))}</span>`;
       case 'journal': return String(logsOf(p.id).length || '');
@@ -218,15 +199,15 @@
     const acts = phone ? '' : `<button class="btn sm" type="button" data-act="svExport">${icon('download', 'sm')}Exporter</button><button class="btn sm primary" type="button" data-act="svNew">${icon('plus', 'sm')}Nouveau suivi</button>`;
     const empty = `<div class="bk-empty"><p>Aucun suivi${SV.q || SV.statuses.length || SV.projects.length ? ' pour ces filtres' : ''}.</p></div>`;
     const tr = ({ p, last }, i) => { const st = stOf(p.structure_id);
-      return `<tr class="bk-row sv-row ${i % 2 ? 'alt' : ''} ${lingering(p.id) ? 'leaving' : ''}" data-svid="${p.id}" data-st="${p.status}" tabindex="0" aria-label="${esc(`${st?.name || 'Suivi sans structure'}, ${projNames(p)}, ${LABEL[p.status]}. Ouvrir le suivi`)}">
+      return `<tr class="bk-row sv-row ${i % 2 ? 'alt' : ''} ${lingering(p.id) ? 'leaving' : ''}" data-svid="${p.id}" tabindex="0" aria-label="${esc(`${st?.name || 'Suivi sans structure'}, ${projNames(p)}, ${LABEL[p.status]}. Ouvrir le suivi`)}">
         ${cols.map(k => `<td class="${GR.cls(k)}" ${full(k, p) ? `title="${esc(full(k, p))}"` : ''}>${cell(k, p, last)}</td>`).join('')}</tr>`; };
     const table = l.length ? `<div class="bk-tw"><table class="bkt svt ${X().P.svWrap ? 'wrap' : ''}" data-grid="sv" aria-label="Suivis triés par ${esc(sortTxt(s).toLowerCase())}">${GR.head({ sort: s })}
         <tbody>${l.slice(0, 500).map(tr).join('')}</tbody></table></div>` : empty;
     const list = l.length ? `<div class="bkm svm">${l.map(({ p, last }) => { const st = stOf(p.structure_id);
-      return `<div class="bkm-row ${lingering(p.id) ? 'leaving' : ''}" data-st="${p.status}"><button class="bkm-main" type="button" data-act="svOpen" data-id="${p.id}" aria-label="${esc(`${st?.name || 'Sans structure'}, ${projNames(p)}, ${LABEL[p.status]}. Ouvrir le suivi`)}">
+      return `<div class="bkm-row ${lingering(p.id) ? 'leaving' : ''}"><button class="bkm-main" type="button" data-act="svOpen" data-id="${p.id}" aria-label="${esc(`${st?.name || 'Sans structure'}, ${projNames(p)}, ${LABEL[p.status]}. Ouvrir le suivi`)}">
         <span class="bkm-b" aria-hidden="true"><span class="bkm-l1"><b>${esc(st?.name || 'Sans structure')}</b><span class="mono">${['modified', 'created'].includes(s.key) ? esc(BK().fmtMed(sortVal(p, s.key))) : last ? esc(BK().fmtMed(last)) : ''}</span></span>
-        <span class="bkm-l2 ${X().P.svWrap ? 'wrap' : ''}">${esc([st?.city, projNames(p)].filter(Boolean).join(' · '))}</span><span class="bkm-l3">${stPill(p.status)}${last ? `<span class="sv-age-t">${esc(ageTxt(ageOf(last)))}</span>` : ''}</span>${(t => t ? `<span class="sv-next ${urgency(t)?.cls || ''}">${icon('list-checks', 'sm')}<span>${esc(t.title)} · <b>${esc(urgency(t)?.l || '')}</b></span></span>` : '')(nextTask(p))}</span></button></div>`; }).join('')}</div>` : empty;
-    return pageHead(t, { acts }) + stats() + focus() + toolbar(nClosed) + activeRow() + undoBar() + (phone ? list : table);
+        <span class="bkm-l2 ${X().P.svWrap ? 'wrap' : ''}">${esc([st?.city, projNames(p)].filter(Boolean).join(' · '))}</span><span class="bkm-l3">${stPill(p.status)}</span></span></button></div>`; }).join('')}</div>` : empty;
+    return pageHead(t, { acts }) + stats() + toolbar(nClosed) + activeRow() + undoBar() + (phone ? list : table);
   }
   const undoBar = () => { const u = SV.undo; if (!u || u.until < Date.now()) return '';
     return `<p class="sv-undo" role="status">${X().icon('circle-check', 'sm')}<span>${X().esc(u.msg)}</span><button class="btn sm" type="button" data-act="svUndo">Annuler</button></p>`; };
@@ -238,33 +219,21 @@
     // date en négociation : celle tapée, sinon la prochaine date déjà posée pour ce suivi (views/suivi.js)
     if (SV.target === undefined || SV.targetFor !== p.id){ SV.targetFor = p.id;
       SV.target = (linked.find(s => s.date >= TODAY && !BK().isOff(s.status) && (!proj || s.project_id === proj)) || linked.find(s => !BK().isOff(s.status)))?.date || null; }
-    // V9.2 : en-tête de pilotage — statut, dernier échange, prochaine action ; historique (journal) en tête de la colonne principale
-    const acts = `${[st ? ['', 'svSim', 'building-2', 'Fiche structure', 'data-m="Fiche structure : ouverture dans Répertoire (non simulée ici)"'] : null, ['', 'svTaskNew', 'list-checks', 'Nouvelle tâche', ''],
-        ['primary', 'svShowNew', 'plus', 'Poser une date', st ? '' : 'disabled title="Choisis d’abord la structure"']].filter(Boolean).map(([c, a, ic, l, x]) =>   // iPhone : icônes seules, nom accessible conservé
-          `<button class="btn sm ${c} ${phone ? 'icon' : ''}" type="button" data-act="${a}" ${x} ${phone ? `aria-label="${l}" title="${l}"` : ''}>${icon(ic, 'sm')}${phone ? '' : l}</button>`).join('')}`;
-    const last = lastExchange(p), lastLog = logsOf(p.id).filter(l => l.date && !l.draft).sort((a, b) => b.date.localeCompare(a.date))[0], nt = nextTask(p), u = nt && urgency(nt);
     const head = `<div class="sv-top"><button class="btn ghost sm" type="button" data-act="svBack">${icon('arrow-left', 'sm')}Suivi</button></div>
-      <header class="sv-hero" data-st="${p.status}"><div class="sv-hero-id"><span class="mod-mark" aria-hidden="true">${icon('target')}</span>
-        <div class="grow"><h1>${esc(st?.name || 'Nouveau suivi')}</h1><p class="sub"><span>${esc([st?.city, st?.dep && `(${st.dep})`].filter(Boolean).join(' '))}</span><span class="chip">Données fictives</span></p></div>
-        <div class="acts">${acts}</div></div>
-      <div class="sv-hero-k">
-        <div class="sv-hk is-st"><span class="sv-hk-l">Statut</span>${stSelect(p)}<button class="input sv-msel" type="button" data-act="svArtistsPick" aria-haspopup="dialog" aria-label="Artistes du suivi : ${esc(projNames(p) || 'aucun')}">
-          <span class="sv-msel-v">${esc(projNames(p)) || '<span class="muted">Choisir les artistes…</span>'}</span></button></div>
-        <div class="sv-hk"><span class="sv-hk-l">Dernier échange</span><b class="sv-hk-v">${last ? esc(ageTxt(ageOf(last))) : 'Aucun'}</b>
-          <span class="sv-hk-h">${last ? esc([fmtD(last), lastLog && lastLog.date === last ? [lastLog.kind, lastLog.contact_name].filter(Boolean).join(' · ') : ''].filter(Boolean).join(' · ')) : 'Aucun échange enregistré'}</span></div>
-        <div class="sv-hk is-next ${u?.cls || ''}"><span class="sv-hk-l">Prochaine action</span>${nt ? `<button class="sv-hk-a" type="button" data-act="svTaskEdit" data-id="${nt.id}"><b class="sv-hk-v">${esc(nt.title)}</b>
-          <span class="sv-hk-h">${esc([u?.l, fmtD(nt.deadline)].filter(Boolean).join(' · '))}</span></button>` : `<b class="sv-hk-v muted">Aucune planifiée</b><button class="btn ghost sm" type="button" data-act="svTaskNew">${icon('plus', 'sm')}Planifier</button>`}</div>
-      </div>${mailState(p)}</header>`;
+      <div class="page-head"><div class="grow"><h1>${esc(st?.name || 'Nouveau suivi')}</h1><p class="sub"><span>${esc([st?.city, st?.dep && `(${st.dep})`].filter(Boolean).join(' '))}</span><span class="chip">Données fictives</span></p></div>
+      <div class="acts">${[st ? ['', 'svSim', 'building-2', 'Fiche structure', 'data-m="Fiche structure : ouverture dans Répertoire (non simulée ici)"'] : null, ['', 'svTaskNew', 'list-checks', 'Nouvelle tâche', ''],
+        ['primary', 'svShowNew', 'plus', 'Poser une date', st ? '' : 'disabled title="Choisis d’abord la structure"']].filter(Boolean).map(([c, a, ic, l, x]) =>   // iPhone : icônes seules, nom accessible conservé
+          `<button class="btn sm ${c} ${phone ? 'icon' : ''}" type="button" data-act="${a}" ${x} ${phone ? `aria-label="${l}" title="${l}"` : ''}>${icon(ic, 'sm')}${phone ? '' : l}</button>`).join('')}</div></div>`;
     const tabs = phone ? `<div class="seg sv-pane" role="radiogroup" aria-label="Partie du suivi">${[['fiche', 'Échanges'], ['dates', 'Dates et carte']].map(([v, l]) =>
       `<label><input type="radio" name="svpane" value="${v}" data-sv="pane" ${SV.pane === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>` : '';
-    const left = `<div class="sv-col">${card(p)}${phone ? who(p, st) : ''}</div>`, right = `<div class="sv-col">${phone ? '' : who(p, st)}${side(p, st, proj, linked)}</div>`;
+    const left = `<div class="sv-col">${who(p, st)}${card(p)}</div>`, right = `<div class="sv-col">${side(p, st, proj, linked)}</div>`;
     return head + undoBar() + tabs + `<div class="sv-ws ${phone ? 'is-phone' : ''}">${!phone || SV.pane === 'fiche' ? left : ''}${!phone || SV.pane === 'dates' ? right : ''}</div>`;
   }
   function who(p, st){
     const { esc, icon } = X(), contacts = CONTACTS[p.structure_id] || [];
     const pl = p.place, venues = BK().DB.shows.filter(s => s.lat != null).map(s => `${s.venue} — ${s.city}`);
     return `<section class="sv-card" aria-labelledby="sv-who-h"><h2 class="sv-h" id="sv-who-h">Structure et lieu</h2>
-      <div class="sv-grid2"><label class="field"><span>Structure</span><select class="input" id="sv-struct" data-svf="structure"><option value="">Choisir la structure…</option>${allStructs(p.structure_id).map(s => `<option value="${s.id}" ${s.id === p.structure_id ? 'selected' : ''}>${esc(s.name)} — ${esc(s.city)}</option>`).join('')}</select></label>
+      <div class="sv-grid2"><label class="field"><span>Structure</span><select class="input" id="sv-struct" data-svf="structure"><option value="">Choisir la structure…</option>${allStructs().map(s => `<option value="${s.id}" ${s.id === p.structure_id ? 'selected' : ''}>${esc(s.name)} — ${esc(s.city)}</option>`).join('')}</select></label>
       <div class="field"><span>Contacts de la structure</span><div class="sv-chips">${contacts.map(([id, n, r]) => `<button class="chipbtn" type="button" data-act="svSim" data-m="Fiche contact : ${esc(n)} (non simulée)">${esc(n)}<span class="hint">${esc(r)}</span></button>`).join('')}
         ${st ? `<button class="btn ghost sm" type="button" data-act="svSim" data-m="Nouveau contact : fenêtre non simulée">${icon('plus', 'sm')}Contact</button>` : '<span class="hint">Choisis la structure</span>'}</div></div></div>
       <label class="field"><span>Lieu du concert (si différent de la structure)</span><input class="input" id="sv-place" data-svf="place" list="sv-venues" value="${esc(pl ? pl.venue : '')}" placeholder="Chercher une salle, un festival ou une adresse…" autocomplete="off">
@@ -282,6 +251,9 @@
   }
   function card(p){
     const { esc, icon } = X(), logs = logsOf(p.id), files = filesOf(p.id), tasks = suiviTasks(p), d = SV.drafts[p.id] || {};
+    const headRow = `<div class="sv-head"><button class="input sv-msel" type="button" data-act="svArtistsPick" aria-haspopup="dialog" aria-label="Artistes du suivi : ${esc(projNames(p) || 'aucun')}">
+        <span class="sv-msel-v">${esc(projNames(p)) || '<span class="muted">Choisir les artistes…</span>'}</span></button>
+      ${stSelect(p)}<span class="hint">Dernier échange : ${lastExchange(p) ? esc(fmtD(lastExchange(p))) : '—'}</span></div>${mailState(p)}`;
     const summary = `<section class="sv-card" aria-labelledby="sv-sum-h"><div class="sv-hrow"><h2 class="sv-h" id="sv-sum-h">Résumé des échanges</h2>
         ${ab('svAi', 'sparkles', 'Mettre à jour avec l’IA')}${ab('svText', 'pencil', 'Modifier', { cls: 'ghost', attrs: 'data-f="summary"' })}${ab('svCopy', 'copy', 'Copier pour ChatGPT', { cls: 'ghost' })}</div>
       <div class="sv-md">${md(p.summary) || '<p class="muted">Pas encore de résumé.</p>'}</div></section>`;
@@ -295,13 +267,7 @@
           ${t.auto_kind === 'relance_tel' && !isDone(t) && !suiviClosed(p) ? `<button class="btn ghost sm danger" type="button" data-act="svNoAnswer" data-id="${t.id}">Pas de réponse : clore</button>` : ''}</span></li>`; }).join('')}</ul>`
         : '<p class="muted">Aucune tâche liée à ce suivi.</p>'}</section>`;
     const thread = [...logs.map(l => ({ l, at: l.date || '9999' })), ...files.filter(f => !f.log).map(f => ({ f, at: f.date }))].sort((a, b) => b.at.localeCompare(a.at));
-    const journal = `<section class="sv-card" aria-labelledby="sv-j-h"><div class="sv-hrow"><h2 class="sv-h" id="sv-j-h">Historique des échanges <span class="count">${logs.length}</span>${files.length ? `<span class="hint">· ${files.length} pièce${files.length > 1 ? 's' : ''} jointe${files.length > 1 ? 's' : ''}</span>` : ''}</h2></div>
-      <ol class="sv-thread">${thread.map(x => x.f ? `<li class="sv-log is-file"><div class="sv-lh">${icon('paperclip', 'sm')}<b>${esc(fmtD(x.f.date))}</b><span>Pièce jointe${x.f.mail ? ' du mail' : ''}</span></div>${fileRow(x.f)}</li>`
-        : `<li class="sv-log ${x.l.draft ? 'is-draft' : ''}"><div class="sv-lh">${icon(LOG_ICON[x.l.kind] || 'notebook-pen', 'sm')}<b>${x.l.date ? esc(fmtD(x.l.date)) : 'Sans date'}</b>${x.l.time ? `<span class="mono">${esc(x.l.time)}</span>` : ''}${x.l.contact_name ? `<span>· ${esc(x.l.contact_name)}</span>` : ''}${x.l.draft ? '<span class="tag">Brouillon</span>' : ''}
-          <span class="grow"></span>${x.l.full ? `<button class="btn ghost sm" type="button" data-act="svRead" data-id="${x.l.id}">Lire en entier</button>` : ''}${x.l.draft ? `<button class="btn sm" type="button" data-act="svSent" data-id="${x.l.id}">Marquer envoyé</button>` : ''}
-          <button class="btn ghost sm" type="button" data-act="svLogEdit" data-id="${x.l.id}">Modifier</button><button class="btn ghost sm icon danger" type="button" data-act="svLogDel" data-id="${x.l.id}" aria-label="Supprimer l’entrée du ${esc(fmtD(x.l.date) || 'journal')}">${icon('trash-2', 'sm')}</button></div>
-          <div class="sv-md">${md(x.l.body)}</div>${filesOfLog(x.l).map(fileRow).join('')}</li>`).join('') || '<li class="muted">Aucun échange enregistré.</li>'}</ol>
-      <h3 class="sv-addh">Ajouter un échange</h3>
+    const journal = `<section class="sv-card" aria-labelledby="sv-j-h"><div class="sv-hrow"><h2 class="sv-h" id="sv-j-h">Journal des échanges <span class="count">${logs.length}</span>${files.length ? `<span class="hint">· ${files.length} pièce${files.length > 1 ? 's' : ''} jointe${files.length > 1 ? 's' : ''}</span>` : ''}</h2></div>
       <form class="sv-logf" id="sv-logf" data-svlog="${p.id}">
         <div class="sv-logr"><label class="field"><span>Date</span><input class="input" type="date" name="date" value="${esc(d.date || TODAY)}"></label>
         <label class="field"><span>Type</span><select class="input" name="kind">${LOG_KINDS.map(k => `<option ${k === (d.kind || 'Appel') ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
@@ -313,11 +279,15 @@
         <div class="sv-dz-b"><b id="sv-dz-h">Pièces jointes et mails</b><span class="hint">Glisse ici des fichiers ou des mails (depuis Mail ou en .eml) : un mail s’ajoute aussi au journal, avec ses pièces jointes.</span></div>
         <div class="sv-dz-a"><label class="btn sm sv-drop">${icon('paperclip', 'sm')}Ajouter un fichier<input type="file" id="sv-file" multiple class="sr"></label>
         <button class="btn ghost sm" type="button" data-act="svFindMail">${icon('search', 'sm')}Retrouver un mail</button></div></div>
-</section>`;
+      <ol class="sv-thread">${thread.map(x => x.f ? `<li class="sv-log is-file"><div class="sv-lh">${icon('paperclip', 'sm')}<b>${esc(fmtD(x.f.date))}</b><span>Pièce jointe${x.f.mail ? ' du mail' : ''}</span></div>${fileRow(x.f)}</li>`
+        : `<li class="sv-log ${x.l.draft ? 'is-draft' : ''}"><div class="sv-lh">${icon(LOG_ICON[x.l.kind] || 'notebook-pen', 'sm')}<b>${x.l.date ? esc(fmtD(x.l.date)) : 'Sans date'}</b>${x.l.time ? `<span class="mono">${esc(x.l.time)}</span>` : ''}${x.l.contact_name ? `<span>· ${esc(x.l.contact_name)}</span>` : ''}${x.l.draft ? '<span class="tag">Brouillon</span>' : ''}
+          <span class="grow"></span>${x.l.full ? `<button class="btn ghost sm" type="button" data-act="svRead" data-id="${x.l.id}">Lire en entier</button>` : ''}${x.l.draft ? `<button class="btn sm" type="button" data-act="svSent" data-id="${x.l.id}">Marquer envoyé</button>` : ''}
+          <button class="btn ghost sm" type="button" data-act="svLogEdit" data-id="${x.l.id}">Modifier</button><button class="btn ghost sm icon danger" type="button" data-act="svLogDel" data-id="${x.l.id}" aria-label="Supprimer l’entrée du ${esc(fmtD(x.l.date) || 'journal')}">${icon('trash-2', 'sm')}</button></div>
+          <div class="sv-md">${md(x.l.body)}</div>${filesOfLog(x.l).map(fileRow).join('')}</li>`).join('') || '<li class="muted">Aucun échange enregistré.</li>'}</ol></section>`;
     const notes = `<section class="sv-card" aria-labelledby="sv-n-h"><div class="sv-hrow"><h2 class="sv-h" id="sv-n-h">Autres notes</h2><button class="btn ghost sm" type="button" data-act="svText" data-f="content_md">Modifier</button></div>
       <div class="sv-md">${md(p.content_md) || '<p class="muted">—</p>'}</div>
       <div class="sv-danger"><button class="btn ghost sm danger" type="button" data-act="svDelete">${icon('trash-2', 'sm')}Supprimer le suivi…</button></div></section>`;
-    return `${journal}${tasksH}${summary}${notes}`;
+    return `<section class="sv-card sv-headcard" aria-label="Statut du suivi">${headRow}</section>${summary}${tasksH}${journal}${notes}`;
   }
   // Un mail importé garde son original (.eml) et ses pièces jointes affichés AVEC son entrée du journal (comme main)
   const filesOfLog = l => DB.files.filter(f => f.log === l.id);
@@ -551,11 +521,6 @@
     <p class="hint">${SV.statuses.length ? 'Seuls les statuts cochés sont affichés, clos compris.' : 'Aucun statut coché : suivis actifs (les clos selon « Affichage »).'}</p>`;
   function statusPop(btn){ X().openPop(btn, `<p class="eyebrow">Statuts</p>${statusChecks()}`, { label: 'Statuts', cls: 'bk-pop sv-stpop' }); }
   const reStatus = () => { const inPop = !!X().$('.sv-stpop'); X().renderMain(); refreshFilters(); if (inPop) statusPop(X().$('[data-act="svStatuses"]')); };
-  // « Suivis clos » = Confirmé + Clos (suiviClosed de main). Statuts cochés : l'option est sans effet, donc désactivée et expliquée ;
-  // son réglage est conservé et reprend effet quand les statuts sont réinitialisés.
-  const swClosed = (pre, n) => { const off = SV.statuses.length > 0;
-    return `<label class="switch ${off ? 'is-off' : ''}" for="${pre}-showClosed"><span class="txt">Suivis clos (confirmés et clos) <span class="hint">${n}</span>${off ? '<br><span class="hint">Sans effet tant que des statuts sont cochés : coche « Confirmé » ou « Clos » dans Statuts.</span>' : ''}</span>
-      <input type="checkbox" role="switch" id="${pre}-showClosed" data-svx="showClosed" ${SV.showClosed ? 'checked' : ''} ${off ? 'disabled aria-disabled="true"' : ''}></label>`; };
   function filtersSheet(){
     const { panelShell, openPanel, esc } = X();
     const sw = (k, l, n) => `<label class="switch" for="svf-${k}"><span class="txt">${l}${n != null ? ` <span class="hint">${n}</span>` : ''}</span><input type="checkbox" role="switch" id="svf-${k}" data-svx="${k}" ${SV[k] ? 'checked' : ''}></label>`;
@@ -563,7 +528,7 @@
     openPanel('svfilters', panelShell('Filtres', 'Suivi', `<div class="pnl-sec"><h3>Trier par</h3>${sortSel('svf-sort')}${SV.sort ? '<div class="sv-sortb"><button class="btn sm" type="button" data-act="svSortSave">Utiliser par défaut</button><button class="btn ghost sm" type="button" data-act="svSortBack">Tri par défaut</button></div>' : ''}</div>
       <div class="pnl-sec"><h3>Statuts</h3>${statusChecks()}</div>
       <div class="pnl-sec"><h3>Artistes</h3>${BK().PROJECTS.filter(x => x.active || SV.showInactive).map(x => `<label class="chk"><input type="checkbox" data-svproj="${x.id}" ${SV.projects.includes(x.id) ? 'checked' : ''}><span>${esc(x.name)}</span></label>`).join('')}</div>
-      <div class="pnl-sec"><h3>Affichage</h3>${sw('showInactive', 'Artistes inactifs')}${swClosed('svf', nClosed)}</div>`,
+      <div class="pnl-sec"><h3>Affichage</h3>${sw('showInactive', 'Artistes inactifs')}${sw('showClosed', 'Suivis clos', nClosed)}</div>`,
       '<button class="btn ghost" type="button" data-act="svReset">Réinitialiser</button><span class="grow"></span><button class="btn primary" type="button" data-act="closePanel">Voir les suivis</button>'), { full: true });
   }
   const refreshFilters = () => { if (X().S.panel === 'svfilters') filtersSheet(); };
@@ -575,12 +540,11 @@
   function displayPop(btn){
     const nClosed = DB.prospects.filter(p => projOk(p) && suiviClosed(p)).length;
     const sw = (k, l, n) => `<label class="switch" for="svp-${k}"><span class="txt">${l}${n != null ? ` <span class="hint">${n}</span>` : ''}</span><input type="checkbox" role="switch" id="svp-${k}" data-svx="${k}" ${SV[k] ? 'checked' : ''}></label>`;
-    X().openPop(btn, `<p class="eyebrow">Affichage</p><div class="pop-sw">${sw('showInactive', 'Artistes inactifs')}${swClosed('svp', nClosed)}</div>`, { label: 'Affichage', cls: 'bk-pop bk-mfpop' });
+    X().openPop(btn, `<p class="eyebrow">Affichage</p><div class="pop-sw">${sw('showInactive', 'Artistes inactifs')}${sw('showClosed', 'Suivis clos (confirmés et clos)', nClosed)}</div>`, { label: 'Affichage', cls: 'bk-pop bk-mfpop' });
   }
   const cur = () => byId(SV.open);
   const ACTS = {
     svOpen: b => open(b.dataset.id),
-    svFocusMore: b => { SV.focusAll = { ...(SV.focusAll || {}), [b.dataset.k]: !SV.focusAll?.[b.dataset.k] }; X().renderMain(); X().$(`[data-act="svFocusMore"][data-k="${b.dataset.k}"]`)?.focus(); },
     svBack: () => { cleanupDraft(null); SV.open = null; SV.undo = null; X().renderMain(); X().$('#sv-q')?.focus(); },
     svNew: () => { cleanupDraft(null); const id = 'p' + Date.now();
       DB.prospects.unshift({ id, structure_id: null, project_ids: [], status: 'Mailed', last_contact: TODAY, summary: '', content_md: '', relances: 0, mail_sent_at: null, mail_draft: false, place: null, updated_at: TODAY });
@@ -717,9 +681,5 @@
     keydown: e => keydown(e) || (pk ? pk(e) : false),
     discard: () => { SV.dirty = false; SV.edit = null; pd?.(); },
   });
-  // Partagé avec Structures (V9) : ouvrir un suivi, en créer un pour une structure (comme « Nouveau suivi » de la fiche structure de main)
-  const newFor = sid => { cleanupDraft(null); const id = 'p' + Date.now();
-    DB.prospects.unshift({ id, structure_id: sid, project_ids: [], status: 'Mailed', last_contact: TODAY, summary: '', content_md: '', relances: 0, mail_sent_at: null, mail_draft: false, place: null, created_at: TODAY, updated_at: TODAY });
-    SV.draftSuivi = id; return id; };
-  window.MATRICE_SUIVI = { SORTS, DB, SV, LABEL, suiviClosed, showsOfSuivi, lastExchange, stOf, open, newFor, stPill, svMarker, urgency, isDone, logsOf };   // lecture par les tests automatisés
+  window.MATRICE_SUIVI = { SORTS, DB, SV, LABEL, suiviClosed, showsOfSuivi, lastExchange, stOf };   // lecture par les tests automatisés
 })();
