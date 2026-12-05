@@ -97,6 +97,10 @@
         if (!r) { r = { email, created_at: now }; rows.push(r); } Object.assign(r, { notif_off: off, notif_coupures: coup, notif_canaux: canaux, notif_recap: recap, ...('messagerie' in p ? { messagerie: p.messagerie } : {}), updated_at: now });
         return { data: clone(st.single ? r : [r]), error: null }; }
       if (st.op === 'select') { let d = rows.filter(match); if (st.range) d = d.slice(st.range[0], st.range[1] + 1); return { data: clone(st.single ? d[0] : d), error: null }; }
+      // (relecture du 05/12/2026) imitation de mail_brouillons_guard : une mise à jour doit augmenter la version (sinon refus 40001)
+      if (table === 'mail_brouillons' && st.op === 'update' && rows.filter(match).some(r => !(Number(st.patch.version) > Number(r.version ?? 1))))
+        return { data: null, error: { code: '40001', message: 'Brouillon modifié ailleurs entre-temps' } };
+      if (table === 'mail_brouillons' && st.op === 'insert' && st.patch && !Array.isArray(st.patch) && st.patch.version == null) st.patch.version = 1;
       if (st.op === 'update') {
         const d = rows.filter(match);
         d.forEach(r => {

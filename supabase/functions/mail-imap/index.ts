@@ -104,7 +104,9 @@ async function envoyerDepuis(compte: any, b: any, pieces: PieceEnvoi[] = []): Pr
   const imap = new Imap();
   try { await imap.ouvrir(compte.imap.hote, Number(compte.imap.port || 993)); await imap.cmd(`LOGIN ${q(user)} ${q(String(pass))}`);
     await imap.append(compte.dossiers?.sent || 'Sent', data);   // apparition immédiate dans « Envoyés » (copie IMAP, comme Apple Mail)
-    if (b.brouillon_uid && compte.dossiers?.drafts) await retirerBrouillon(imap, compte.dossiers.drafts, Number(b.brouillon_uid)).catch(() => {}); }   // brouillon serveur remplacé par l'envoi
+    if (b.brouillon_uid){   // (relecture du 05/12) dossier Brouillons réglé, sinon reconnu par son rôle (comme l'action « brouillon »)
+      const drafts = compte.dossiers?.drafts || dossiers((await imap.cmd('LIST "" "*"')).split('\r\n')).find(d => /drafts/i.test(d.special))?.nom || null;
+      if (drafts) await retirerBrouillon(imap, drafts, Number(b.brouillon_uid)).catch(() => {}); } }   // brouillon serveur remplacé par l'envoi
   finally { imap.fermer(); }
   return mid;
 }
@@ -191,8 +193,9 @@ Deno.serve(async (req) => {
       if (!drafts) return json({ ok: false, error: 'Dossier « Brouillons » introuvable sur le serveur : brouillon gardé dans MATRICE seulement' });
       const ident = (compte.identites || []).find((i: any) => i.adresse === b.identite) || { adresse: compte.adresse, nom: compte.nom };
       const mid = `<${crypto.randomUUID()}@matrice.${String(compte.adresse).split('@')[1]}>`;
-      const data = construireMessage({ from: { nom: ident.nom, adresse: ident.adresse }, to: b.to || [], cc: b.cc || [], subject: String(b.subject || ''), html: String(b.html || ''),
-        in_reply_to: b.in_reply_to, references: b.references, message_id: mid }).replace('MIME-Version: 1.0', 'X-Matrice-Brouillon: 1\r\nMIME-Version: 1.0');
+      const brut = construireMessage({ from: { nom: ident.nom, adresse: ident.adresse }, to: b.to || [], cc: b.cc || [], subject: String(b.subject || ''), html: String(b.html || ''),
+        in_reply_to: b.in_reply_to, references: b.references, message_id: mid });
+      const data = 'X-Matrice-Brouillon: 1\r\n' + brut;   // (relecture du 05/12) marqueur en PREMIÈRE ligne d'en-tête : jamais inséré dans l'objet
       const r = await imap.append(drafts, data, '\\Draft \\Seen'), nouv = uidAjoute(r);
       if (b.brouillon_uid) await retirerBrouillon(imap, drafts, Number(b.brouillon_uid)).catch(() => {});
       return json({ ok: true, uid: nouv?.uid ?? null, dossier: drafts });

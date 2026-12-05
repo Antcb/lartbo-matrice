@@ -34,9 +34,14 @@ begin
     if f.reporte_ligne is not null then raise exception 'Facture déjà reportée sur une ligne : retire d''abord ce report' using errcode = 'P0001'; end if;
     select * into l from public.budget_lines where id = p_ligne for update;
     if l.id is null then raise exception 'Ligne de budget introuvable' using errcode = 'P0002'; end if;
+    -- (relecture du 05/12) seulement la ligne à laquelle la facture est rattachée, et jamais une ligne calculée automatiquement
+    if f.budget_line_id is distinct from l.id then raise exception 'Report seulement sur la ligne de budget rattachée à la facture' using errcode = 'P0001'; end if;
+    if l.auto is not null then raise exception 'Ligne calculée automatiquement : aucun report possible' using errcode = 'P0001'; end if;
     v := round(coalesce(l.amount, 0) + f.montant_ht, 2);
     update public.budget_lines set amount = v where id = l.id;
+    perform set_config('matrice.report_fonction', '1', true);
     update public.prestataire_factures set reporte_ht = f.montant_ht, reporte_ligne = l.id, reporte_le = now(), reporte_par = auth.jwt() ->> 'email', reporte_sur_vide = l.amount is null where id = f.id;
+    perform set_config('matrice.report_fonction', '0', true);
     return v;
   end if;
   if f.reporte_ligne is null then raise exception 'Aucun report à retirer' using errcode = 'P0001'; end if;
@@ -44,7 +49,9 @@ begin
   v := case when l.amount is null then null else round(l.amount - f.reporte_ht, 2) end;
   -- la ligne vide avant le report redevient vide (réel inconnu, jamais 0 €) si plus rien n'y a été ajouté
   if l.id is not null then update public.budget_lines set amount = case when f.reporte_sur_vide and v is not null and abs(v) < 0.005 then null else v end where id = l.id; end if;
+  perform set_config('matrice.report_fonction', '1', true);
   update public.prestataire_factures set reporte_ht = null, reporte_ligne = null, reporte_le = null, reporte_par = null, reporte_sur_vide = null where id = f.id;
+  perform set_config('matrice.report_fonction', '0', true);
   return v;
 end $$;
 revoke all on function public.prestataire_facture_reporter(uuid, uuid, boolean) from public, anon;
@@ -53,6 +60,13 @@ grant execute on function public.prestataire_facture_reporter(uuid, uuid, boolea
 -- la ligne de rattachement ne change plus en silence quand un report existe (sinon le réel resterait sur l'ancienne ligne)
 create or replace function public.prestataire_factures_report_guard() returns trigger language plpgsql set search_path = public, pg_temp as $$
 begin
+  if tg_op = 'DELETE' then   -- (relecture du 05/12) une facture reportée ne disparaît pas en laissant son montant dans le réel
+    if old.reporte_ligne is not null then raise exception 'Facture reportée au budget : retire d''abord le report' using errcode = 'P0001'; end if;
+    return old; end if;
+  -- colonnes du report : écrites par la seule fonction prestataire_facture_reporter (variable de transaction posée par elle)
+  if coalesce(current_setting('matrice.report_fonction', true), '') <> '1' and current_user in ('authenticated', 'anon')
+     and (new.reporte_ht, new.reporte_ligne, new.reporte_le, new.reporte_par, new.reporte_sur_vide) is distinct from (old.reporte_ht, old.reporte_ligne, old.reporte_le, old.reporte_par, old.reporte_sur_vide) then
+    raise exception 'Report au budget : passer par « Ajouter au réel » ou « Retirer le report »' using errcode = '42501'; end if;
   if old.reporte_ligne is not null and new.reporte_ligne is not distinct from old.reporte_ligne
      and (new.budget_line_id is distinct from old.budget_line_id or new.montant_ht is distinct from old.montant_ht) then
     raise exception 'Facture reportée au budget : retire d''abord le report (ligne ou montant HT inchangeables)' using errcode = 'P0001'; end if;
@@ -60,7 +74,7 @@ begin
 end $$;
 revoke all on function public.prestataire_factures_report_guard() from public, anon, authenticated;
 drop trigger if exists prestataire_factures_report_guard on public.prestataire_factures;
-create trigger prestataire_factures_report_guard before update on public.prestataire_factures for each row execute function public.prestataire_factures_report_guard();
+create trigger prestataire_factures_report_guard before update or delete on public.prestataire_factures for each row execute function public.prestataire_factures_report_guard();
 
 -- ───────── C2 : déplacement de tournée ↔ note de frais ─────────
 alter table public.ndf_depenses add column if not exists transport_id uuid references public.tournee_transports(id) on delete set null;

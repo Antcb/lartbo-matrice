@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.100.1 — 05/12/2026
+- Corrections de la relecture indépendante : lecture d'un document Drive limitée aux pièces autorisées et au titulaire, historique des montants réservé à l'accès financier, brouillons serveur mis à jour à chaque frappe, report de facture prestataire limité à sa ligne, marqueur de brouillon IMAP, licences intégrées
+
+
 ## 1.100.0 — 05/12/2026
 - Finalisation du chantier v2 : risques de calcul (report ajouté, coûts inconnus jamais à 0, transports de tournée et notes de frais), messagerie (pièces jointes IMAP, transfert, plusieurs fenêtres, brouillons serveur, glisser-déposer), note de frais en PDF complet, frais de billetterie au résultat, état des lignes de budget, régisseur sans accès financier, annonces de tournée par mail, sélection Brevo, accessibilité, barre d'onglets
 

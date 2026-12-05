@@ -310,7 +310,7 @@ async function mailAnnonce(t, a, ids, rappel = false){
   const sans = avec.filter(m => !String(m.mail || '').trim()).map(m => m.nom);
   if (!mails.length) return toast('Aucune adresse mail pour ces destinataires (à compléter dans l’équipe)', true);
   const {compose} = await import('./mailbox.js');
-  await compose('new', null, null, {cle: `annonce:${a.id}:${rappel ? 'rappel' : 'envoi'}`, pre: {bcc: mails.join(', '),
+  await compose('new', null, null, {cle: `mail:annonce:${a.id}:${rappel ? 'rappel' : 'envoi'}`, pre: {bcc: mails.join(', '),
     subject: `${rappel ? 'Rappel — ' : ''}${t.nom} : ${a.titre}`,
     html: `<p>Bonjour,</p><p>${esc(a.titre)}</p>${a.texte ? `<p>${esc(a.texte).replace(/\n/g, '<br>')}</p>` : ''}<p>Merci de confirmer la lecture depuis ta feuille de route (lien privé habituel).</p>`}});
   if (sans.length) toast(`Sans adresse mail : ${sans.join(', ')}`, true);
@@ -588,7 +588,7 @@ export const TM_ACTIONS = {
         {k: 'reference', label: 'Réservation / n° de vol ou de train'}, ...(fin ? [{k: 'cout', label: 'Coût', type: 'number'}, {k: 'payeur', label: 'Payé par', type: 'select', blank: false, options: PAYEURS_TRANSPORT},
         {k: 'trajet_id', label: 'Trajet estimé (budget)', type: 'select', options: (S.db.trajets || []).filter(y => (y.show_ids || []).some(id => (t.show_ids || []).includes(id))).map(y => [y.id, y.label])}] : []),
         {k: 'billets', label: 'Billets et justificatifs', type: 'files'}],
-      onDelete: x ? async () => { if (fin) await transportBudget(t, {...x, cout: null}); return remove('tournee_transports', x.id); } : null, deleteAsk: 'Supprimer ce déplacement ? Sa ligne de budget est remise à zéro (jamais supprimée).',
+      onDelete: x ? async () => { if (fin) await transportBudget(t, {...x, cout: null}); return remove('tournee_transports', x.id); } : null, deleteAsk: fin ? 'Supprimer ce déplacement ? Sa ligne de budget est remise à zéro (jamais supprimée).' : 'Supprimer ce déplacement ? Sa ligne de budget (accès financier) n’est pas modifiée : à remettre à zéro par un compte qui a l’accès financier.',
       onSave: async v => { const dep = parseHm(v.depart), arr = parseHm(v.arrivee); if (v.depart && dep == null || v.arrivee && arr == null) return toast('Heure au format HH:MM', true), false;
         const row = {type: v.type, libelle: v.libelle || null, date: v.date, depart: dep, date_arrivee: v.date_arrivee || null, arrivee: arr != null && dep != null && !v.date_arrivee && arr < dep ? arr + 1440 : arr, tz: v.tz,
           lieu_depart: v.lieu_depart || null, lieu_arrivee: v.lieu_arrivee || null, vehicule: v.vehicule || null, chauffeur: v.chauffeur || null, passagers: v.passagers || [], reference: v.reference || null,

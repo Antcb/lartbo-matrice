@@ -40,7 +40,7 @@ function doPost(e) {
     if (!refus && ESSAI_ && a !== 'ping') refus = essaiGarde_(a, body);
     // (v1.61.1) pièces jointes contrôlées avant toute création ou envoi : prospection (mail, reply) et messagerie (compose : nouveau
     // mail, réponse, transfert, brouillon)
-    if (!refus && (a === 'mail' || a === 'reply' || a === 'compose')) refus = attRefused_(body);
+    if (!refus && (a === 'mail' || a === 'reply' || a === 'compose' || a === 'drive_fichier')) refus = attRefused_(body);
     if (refus) out = refus;
     else if (a === 'ping') out = { ok: true, account: Session.getEffectiveUser().getEmail(), version: SCRIPT_VERSION, mode_essai: ESSAI_ ? (essaiConfig_() || 'actif') : '' };
     else if (a === 'mail') out = mail_(body);
@@ -141,7 +141,7 @@ function blobs_(list) {
  * dit sa vraie cause. Aucune adresse écrite ici.
  */
 /** Actions de boîte (v1.63) : réservées au titulaire, chacune vérifiée par ownerOnly_ avant d'être exécutée */
-var BOITE_ = { mail_by_msgid: 1, thread_by_msgid: 1, threads: 1, thread: 1, labels: 1, modify: 1, compose: 1, attachment: 1, history: 1, files_info: 1 };
+var BOITE_ = { mail_by_msgid: 1, thread_by_msgid: 1, threads: 1, thread: 1, labels: 1, modify: 1, compose: 1, attachment: 1, history: 1, files_info: 1, drive_fichier: 1 };
 var RESERVES_ = ['action', 'secret', 'caller', 'caller_ts', 'caller_sig', 'att_sig'];   // att_sig : liste signée à part (attRefused_)
 /** Forme canonique d'une valeur JSON (clés triées) : même calcul que canon() du relais (identite.ts) */
 function canon_(v) {
@@ -611,8 +611,11 @@ function strictBlobs_(list) {
 
 /** Document Drive (05/12/2026, §7) : contenu d'un fichier que ce compte peut lire, pour un envoi depuis un compte IMAP ; 20 Mo au plus */
 function driveFichier_(b) {
-  if (!/^[\w-]{10,200}$/.test(String(b.id || ''))) throw new Error('identifiant Drive refusé');
-  var f = DriveApp.getFileById(String(b.id)), blob = f.getBlob();
+  // (relecture du 05/12) titulaire seulement (BOITE_) ET un seul fichier de la liste SIGNÉE par le relais (attRefused_ : modèles de mail
+  // et documents des fiches artistes de la Matrice) — jamais un identifiant quelconque
+  var list = Array.isArray(b.attachments) ? b.attachments : [];
+  if (list.length !== 1 || !list[0] || typeof list[0].id !== 'string' || !b.att_sig) throw new Error('fichier Drive non autorisé par le serveur de la Matrice');
+  var f = DriveApp.getFileById(list[0].id), blob = f.getBlob();
   if (blob.getBytes().length > 20 * 1024 * 1024) throw new Error('Document trop lourd pour être joint (plus de 20 Mo)');
   return { ok: true, name: f.getName(), mimeType: blob.getContentType(), size: blob.getBytes().length, data: Utilities.base64Encode(blob.getBytes()) };
 }

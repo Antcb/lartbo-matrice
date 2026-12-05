@@ -115,6 +115,11 @@ export function matriceUrlOk(u: unknown, supabaseUrl: string): boolean {
  * Contrôle serveur des pièces jointes envoyées au script de prospection. Renvoie la liste nettoyée (seulement {id} ou {url, name})
  * ou le motif du refus (la demande n'est alors pas transmise). Absence de pièce jointe : rien à contrôler.
  */
+/** (relecture du 05/12/2026) action « drive_fichier » : exactement une pièce Drive, déjà contrôlée par attachmentsCheck, et rien d'autre */
+export function driveFichierOk(payload: Record<string, unknown>): boolean {
+  const l = payload.attachments as Array<Record<string, string>> | undefined;
+  return Array.isArray(l) && l.length === 1 && typeof l[0]?.id === 'string' && Object.keys(l[0]).length === 1 && !('id' in payload);
+}
 export function attachmentsCheck(list: unknown, allowedDrive: Set<string>, supabaseUrl: string):
   { ok: true; attachments?: Array<Record<string, string>> } | { ok: false; error: string } {
   if (list === undefined || list === null) return { ok: true };

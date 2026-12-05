@@ -284,22 +284,30 @@ export async function projectDocs(projectId, prospectId = null){
 }
 
 // ── 05/12/2026 (§7) : brouillons gardés côté serveur, pièces jointes des comptes IMAP, fil relié au suivi ──
-const BR_IDS = {}, BR_ATTENTE = {};
+const BR_IDS = {}, BR_V = {}, BR_ATTENTE = {};
 /** Brouillon personnel enregistré côté serveur (table mail_brouillons, lisible par son seul propriétaire) ; absent ou illisible → null */
 async function brouillonServeur(cle){
-  try { const {data} = await sb.from('mail_brouillons').select('id, contenu, updated_at').eq('cle', cle).is('envoi_etat', null).limit(1);
-    const r = (data || [])[0] || null; if (r) BR_IDS[cle] = r.id; return r; } catch { return null; }
+  try { const {data} = await sb.from('mail_brouillons').select('id, contenu, version, updated_at').eq('cle', cle).is('envoi_etat', null).limit(1);
+    const r = (data || [])[0] || null; if (r){ BR_IDS[cle] = r.id; BR_V[cle] = Number(r.version) || 0; } return r; } catch { return null; }
 }
-/** Enregistrement différé (1,5 s après la dernière frappe) : jamais plus d'une écriture en cours par brouillon */
+/** (relecture du 05/12) mise à jour VERSIONNÉE (la base refuse une version non augmentée) ; renvoie true si enregistrée */
+async function majBrouillon(cle, contenu){
+  const v = BR_V[cle] ?? 0;
+  const {data, error} = await sb.from('mail_brouillons').update({contenu, version: v + 1}).eq('id', BR_IDS[cle]).eq('version', v).select('version');
+  if (error || !(data || []).length) return false;
+  BR_V[cle] = Number(data[0].version) || v + 1; return true;
+}
+/** Enregistrement différé (1,5 s après la dernière frappe) : jamais plus d'une écriture en cours par brouillon. Brouillon modifié
+ *  entre-temps sur un autre appareil : version relue, puis ce texte (celui qu'on est en train d'écrire) enregistré par-dessus. */
 function garderBrouillonServeur(cle, contenu){
   clearTimeout(BR_ATTENTE[cle]);
   BR_ATTENTE[cle] = setTimeout(async () => { try {
-    const id = BR_IDS[cle] ?? (await brouillonServeur(cle))?.id;
-    if (id) await sb.from('mail_brouillons').update({contenu, updated_at: new Date().toISOString()}).eq('id', id);
-    else { const {data} = await sb.from('mail_brouillons').insert({cle, contenu}).select().single(); if (data?.id) BR_IDS[cle] = data.id; }
+    if (!BR_IDS[cle]) await brouillonServeur(cle);
+    if (BR_IDS[cle]){ if (!(await majBrouillon(cle, contenu))){ await brouillonServeur(cle); await majBrouillon(cle, contenu); } }
+    else { const {data} = await sb.from('mail_brouillons').insert({cle, contenu}).select().single(); if (data?.id){ BR_IDS[cle] = data.id; BR_V[cle] = Number(data.version) || 0; } }
   } catch { /* brouillon local gardé : la copie serveur reprendra à la prochaine frappe */ } }, 1500);
 }
-async function oublierBrouillonServeur(cle){ clearTimeout(BR_ATTENTE[cle]); try { await sb.from('mail_brouillons').delete().eq('cle', cle).is('envoi_etat', null); } catch { /* rien */ } delete BR_IDS[cle]; }
+async function oublierBrouillonServeur(cle){ clearTimeout(BR_ATTENTE[cle]); try { await sb.from('mail_brouillons').delete().eq('cle', cle).is('envoi_etat', null); } catch { /* rien */ } delete BR_IDS[cle]; delete BR_V[cle]; }
 /** Brouillons en cours (tous appareils) : pour « Brouillons » de la messagerie */
 export async function brouillonsEnCours(){
   try { const {data} = await sb.from('mail_brouillons').select('id, cle, contenu, updated_at').is('envoi_etat', null).like('cle', 'mail:%').order('updated_at', {ascending: false}); return data || []; } catch { return []; }
@@ -317,7 +325,7 @@ async function piecesPourImap(files){
   const out = [];
   for (const f of files){
     if (f.path){ out.push({bucket: f.bucket || 'suivi', path: f.path, name: f.name, type: f.type || null}); continue; }
-    const r = await callProspect('drive_fichier', {id: f.file_id}).catch(e => ({ok: false, error: e.message}));
+    const r = await callProspect('drive_fichier', {attachments: [{id: f.file_id}]}).catch(e => ({ok: false, error: e.message}));   // liste contrôlée et signée par le relais
     if (!r?.ok) throw new Error(`Document Drive « ${f.name} » non joint : ${r?.error || 'illisible'}. Rien n’est parti.`);
     out.push(await versStockage(r.data, r.name || f.name, r.mimeType));
   }

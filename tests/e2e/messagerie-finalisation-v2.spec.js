@@ -118,13 +118,16 @@ test('§7 : brouillon d’un compte IMAP copié sur le serveur ; brouillon repri
   expect((await appels(page, 'brouillon'))[0]).toMatchObject({ compte_id: 'mc-pyr', in_reply_to: '<orig-1@festival.invalid>', brouillon_uid: null });
   // copie serveur MATRICE (table mail_brouillons) : enregistrée après la frappe
   await expect.poll(() => page.evaluate(() => (window.__DB.mail_brouillons || []).filter(b => /^mail:reply:/.test(b.cle)).length), { timeout: 5000 }).toBe(1);
+  // (relecture du 05/12) la copie serveur SUIT la frappe : version augmentée à chaque enregistrement (la base refuse sinon)
+  await page.locator('#modal #mc-body').fill('Brouillon de réponse, complété');
+  await expect.poll(() => page.evaluate(() => { const b = (window.__DB.mail_brouillons || []).find(x => /^mail:reply:/.test(x.cle)); return b && [JSON.stringify(b.contenu).includes('complété'), b.version > 1]; }), { timeout: 6000 }).toEqual([true, true]);
   await page.locator('#modal [data-act=closeModal]').first().click();
   // « autre appareil » : plus de brouillon local ; la liste « Brouillons » le rouvre
   await page.evaluate(() => Object.keys(localStorage).filter(k => /mail:reply/.test(k)).forEach(k => localStorage.removeItem(k)));
   await page.locator('[data-act=mailBrouillons]').click();
   await page.locator('dialog.ask[open] button', { hasText: 'Contrat été 2027' }).click();
   await confirmer(page, 'Reprendre');
-  await expect(page.locator('#modal #mc-body')).toContainText('Brouillon de réponse');
+  await expect(page.locator('#modal #mc-body')).toContainText('Brouillon de réponse, complété');
   expectClean(ctx);
 });
 

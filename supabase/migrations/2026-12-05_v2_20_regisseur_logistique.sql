@@ -39,6 +39,14 @@ begin
     alter publication supabase_realtime add table public.tournee_couts;
   end if;
 end $$;
+-- historique (relecture du 05/12/2026) : les lignes des tables réservées à l'accès financier (montants de tournée compris) ou à l'accès
+-- administratif ne sont lisibles qu'avec cet accès (ou par un valideur des notes de frais pour les notes) — même règle que les tables elles-mêmes
+drop policy if exists lecture on public.journal_modifs;
+create policy lecture on public.journal_modifs for select to authenticated using (public.is_team() and (select public.droit('historique', 'consultation'))
+  and (table_name not in ('ndf_notes', 'ndf_depenses', 'ndf_avances', 'prestataire_factures', 'budget_lines', 'show_payments', 'reglements', 'commission_transfers',
+       'facture_corrections', 'tournee_couts') or (select public.droit_transversal('financier'))
+       or (table_name in ('ndf_notes', 'ndf_depenses', 'ndf_avances') and (select public.ndf_valideur())))
+  and (table_name not in ('employees', 'espace_modifs') or (select public.droit_transversal('administratif'))));
 drop trigger if exists journal on public.tournee_couts;
 create trigger journal after insert or update or delete on public.tournee_couts for each row execute function public.journaliser();
 
@@ -148,5 +156,5 @@ end $$;
 commit;
 -- Retour arrière (sur accord d'Anthony) : recopier tournee_couts dans les colonnes d'origine APRÈS avoir retiré les déclencheurs
 -- sans_montant / couts_suivre / tournee_couts_guard, puis rétablir les règles v2_18 de tournee_publications et tournee_liens
--- (bloc B1 de v2_18 rejoué) ; drop function tournee_publications_logistique, retirer_finances, tournee_logistique_sans_montant,
+-- (bloc B1 de v2_18 rejoué) et la règle « lecture » de journal_modifs de v2_16 ; drop function tournee_publications_logistique, retirer_finances, tournee_logistique_sans_montant,
 -- tournee_couts_suivre, tournee_couts_guard ; la table tournee_couts n'est supprimée qu'avec accord explicite.

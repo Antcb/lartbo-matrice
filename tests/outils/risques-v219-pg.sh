@@ -135,6 +135,8 @@ insert into budget_lines (id, show_id, label, amount) values ('00000000-0000-000
 insert into prestataire_factures (id, email, numero, montant_ht, montant_ttc, statut) values ('00000000-0000-0000-0000-0000000000f1', 'presta@exemple.invalid', 'F1', 450, 540, 'validee'),
   ('00000000-0000-0000-0000-0000000000f2', 'presta@exemple.invalid', 'F2', 200, 240, 'validee'), ('00000000-0000-0000-0000-0000000000f3', 'presta@exemple.invalid', 'F3', null, 120, 'validee'),
   ('00000000-0000-0000-0000-0000000000f4', 'presta@exemple.invalid', 'F4', 80, 96, 'transmise');
+update prestataire_factures set budget_line_id = '00000000-0000-0000-0000-0000000000e1';   -- factures rattachées à la ligne « Technique »
+insert into budget_lines (id, show_id, label, amount, auto) values ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000c2', 'Commission (calculée)', 100, 'artbo');
 insert into tournees (id, nom) values ('00000000-0000-0000-0000-00000000a001', 'Tournée fictive') on conflict do nothing;
 insert into tournee_transports (id, tournee_id, type, date, cout, payeur) values ('00000000-0000-0000-0000-00000000a101', '00000000-0000-0000-0000-00000000a001', 'train', current_date + 29, 180, 'artbo'),
   ('00000000-0000-0000-0000-00000000a102', '00000000-0000-0000-0000-00000000a001', 'train', current_date + 29, 120, 'note_de_frais');
@@ -149,6 +151,12 @@ select pg_temp.refus($q$select public.prestataire_facture_reporter('00000000-000
 select pg_temp.refus($q$select public.prestataire_facture_reporter('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-0000000000e1', true)$q$, 'C1-5 : facture non validée');
 select pg_temp.refus($q$update prestataire_factures set montant_ht = 999 where id = '00000000-0000-0000-0000-0000000000f1'$q$, 'C1-6 : montant d’une facture reportée inchangeable');
 select pg_temp.ok(public.prestataire_facture_reporter('00000000-0000-0000-0000-0000000000f1', null, false) = 500, 'C1-7 : retrait du report : 950 − 450 = 500 (l’autre pièce reste)');
+select pg_temp.refus($q$select public.prestataire_facture_reporter('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000e2', true)$q$, 'C1-11 : ligne autre que celle rattachée à la facture');
+select pg_temp.refus($q$update prestataire_factures set reporte_ht = 1, reporte_ligne = '00000000-0000-0000-0000-0000000000e2' where id = '00000000-0000-0000-0000-0000000000f3'$q$, 'C1-12 : colonnes du report écrites en direct (hors fonction)');
+select pg_temp.refus($q$delete from prestataire_factures where id = '00000000-0000-0000-0000-0000000000f2'$q$, 'C1-13 : facture reportée supprimée (son montant resterait dans le réel)');
+update prestataire_factures set budget_line_id = '00000000-0000-0000-0000-0000000000e3' where id = '00000000-0000-0000-0000-0000000000f1';
+select pg_temp.refus($q$select public.prestataire_facture_reporter('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000e3', true)$q$, 'C1-14 : ligne calculée automatiquement');
+update prestataire_factures set budget_line_id = '00000000-0000-0000-0000-0000000000e2' where id = '00000000-0000-0000-0000-0000000000f1';
 select pg_temp.ok(public.prestataire_facture_reporter('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000e2', true) = 450, 'C1-8 : ligne sans réel : la facture seule');
 select pg_temp.ok(public.prestataire_facture_reporter('00000000-0000-0000-0000-0000000000f1', null, false) is not distinct from 0, 'C1-9a : retrait sur la ligne d’abord vide');
 select pg_temp.ok((select amount from budget_lines where id = '00000000-0000-0000-0000-0000000000e2') is null, 'C1-9b : la ligne vide redevient vide (réel inconnu, pas 0 €)');

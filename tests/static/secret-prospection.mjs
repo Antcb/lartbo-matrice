@@ -97,6 +97,21 @@ for (const o of [{ ok: false, error: 'Code secret du script de prospection incor
   for (const [label, list] of refus) { const r = R.attachmentsCheck(list, allowed, SB); eq(`relais : ${label} → refusé`, [r.ok, /Rien n’a été créé ni envoyé/.test(r.error || '')], [false, true]); }
 }
 
+// 3 bis (relecture du 05/12/2026) : « drive_fichier » ne lit qu'UN document de la liste autorisée et signée, titulaire seulement
+{
+  eq('drive_fichier : une pièce Drive contrôlée → accepté', R.driveFichierOk({ attachments: [{ id: ID1 }] }), true);
+  for (const [label, p] of [['identifiant libre (ancien format)', { id: ID1 }], ['sans liste', {}], ['deux pièces', { attachments: [{ id: ID1 }, { id: ID1 }] }],
+    ['lien de stockage', { attachments: [{ url: URL_OK, name: 'x' }] }], ['liste + identifiant libre', { attachments: [{ id: ID1 }], id: ID2 }]])
+    eq(`drive_fichier : ${label} → refusé`, R.driveFichierOk(p), false);
+  const src = readFileSync(join(ROOT, 'supabase/functions/script-google/index.ts'), 'utf8'), gs = readFileSync(join(ROOT, 'apps-script/Prospection.gs'), 'utf8');
+  if (!/if \(prospect && body\.action === 'drive_fichier' && !driveFichierOk\(payload\)\) return json/.test(src)) fail('relais : drive_fichier non contrôlé');
+  if (src.indexOf("body.action === 'drive_fichier'") < src.indexOf('attachmentsCheck(payload.attachments')) fail('relais : drive_fichier contrôlé après la liste autorisée');
+  if (!/var BOITE_ = \{[^}]*drive_fichier: 1/.test(gs)) fail('Prospection.gs : drive_fichier réservé au titulaire (BOITE_)');
+  if (!/a === 'compose' \|\| a === 'drive_fichier'\)\) refus = attRefused_\(body\)/.test(gs)) fail('Prospection.gs : drive_fichier soumis à la liste signée (attRefused_)');
+  if (!/function driveFichier_\(b\) \{[\s\S]{0,400}list\.length !== 1[\s\S]{0,200}!b\.att_sig\) throw/.test(gs)) fail('Prospection.gs : driveFichier_ lit seulement la pièce signée');
+  if (/getFileById\(String\(b\.id\)\)/.test(gs)) fail('Prospection.gs : plus aucune lecture d’un identifiant libre');
+}
+
 // 4. Script : pièces jointes vérifiées AVANT toute création (signature de la liste Drive, lien de la Matrice)
 {
   const s = script(), now = Date.now();

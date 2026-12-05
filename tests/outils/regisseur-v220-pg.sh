@@ -107,8 +107,8 @@ insert into public.tournees (id, project_id, nom) values ('00000000-0000-0000-00
 insert into public.tournee_membres (id, tournee_id, nom) values ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1', 'Alex Fictif');
 insert into public.tournee_transports (id, tournee_id, date, cout, payeur) values ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000c1', '2027-03-13', 120, 'artbo');
 insert into public.profils (id, nom, droits) values
-  ('00000000-0000-0000-0000-0000000000f1', 'Tour management', '{"modules": {"tournees": ["consultation", "creation", "modification", "suppression"]}, "financier": false, "administratif": false}'),
-  ('00000000-0000-0000-0000-0000000000f2', 'Compta', '{"modules": {"tournees": ["consultation", "creation", "modification", "suppression"]}, "financier": true, "administratif": false}');
+  ('00000000-0000-0000-0000-0000000000f1', 'Tour management', '{"modules": {"tournees": ["consultation", "creation", "modification", "suppression"], "historique": ["consultation"]}, "financier": false, "administratif": false}'),
+  ('00000000-0000-0000-0000-0000000000f2', 'Compta', '{"modules": {"tournees": ["consultation", "creation", "modification", "suppression"], "historique": ["consultation"]}, "financier": true, "administratif": false}');
 insert into public.utilisateur_profils (email, profil_id) values ('regie@example.com', '00000000-0000-0000-0000-0000000000f1'), ('compta@example.com', '00000000-0000-0000-0000-0000000000f2');
 insert into public.tournee_publications (tournee_id, version, contenus) values ('00000000-0000-0000-0000-0000000000c1', 1,
   '{"general": {"jours": [{"finances": {"cachet_ht": 3000}, "lieu": {"nom": "Salle"}}], "transports": [{"cout": 120, "lieu_depart": "A"}]}, "membres": {}}');
@@ -148,6 +148,9 @@ insert into tournee_liens (tournee_id, membre_id) values ('00000000-0000-0000-00
 select pg_temp.ok((select count(*) from tournee_liens where membre_id is null) = 1, 'S3-3 : accès financier : lien « vision générale » possible');
 delete from tournee_transports;
 select pg_temp.ok((select count(*) from tournee_couts) = 0, 'S1-10 : élément supprimé : son coût suit (aucun coût orphelin)');
+select pg_temp.ok((select count(*) from journal_modifs where table_name = 'tournee_couts') > 0, 'S4-1 : accès financier : historique des montants lisible');
+select set_config('request.jwt.claims', '{"email": "regie@example.com", "aal": "aal2"}', false);
+select pg_temp.ok((select count(*) from journal_modifs where table_name = 'tournee_couts') = 0, 'S4-2 : régisseur avec le droit Historique : aucun montant lu dans l''historique (relecture du 05/12)');
 reset role;
 SQL
 echo "v2_20 (régisseur sans accès financier) : essais terminés (base locale jetable, v2_20 appliquée deux fois)."

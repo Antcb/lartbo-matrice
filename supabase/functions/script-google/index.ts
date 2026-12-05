@@ -8,7 +8,7 @@
 // migration 2026-11-10_v1.61.1_secret_prospection.sql ; propriété SECRET_PROSPECTION du script) — jamais celui du script principal
 // (drive_webhook_secret), sauf repli de TRANSITION ci-dessous ; pièces jointes contrôlées ici (identite.ts, attachmentsCheck).
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { artistDriveIds, attachmentsCheck, isOldProspectRefusal, outgoingBody, templateDriveIds } from './identite.ts';
+import { artistDriveIds, attachmentsCheck, driveFichierOk, isOldProspectRefusal, outgoingBody, templateDriveIds } from './identite.ts';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const admin = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -66,6 +66,8 @@ Deno.serve(async (req) => {
       if (!chk.ok) return json({ ok: false, error: chk.error });
       payload.attachments = chk.attachments;
     }
+    // (relecture du 05/12/2026) lecture d'un document Drive : un SEUL fichier de la liste autorisée ci-dessus, jamais un identifiant libre
+    if (prospect && body.action === 'drive_fichier' && !driveFichierOk(payload)) return json({ ok: false, error: 'Document Drive refusé : seul un fichier joint à un modèle de mail ou une pièce d’une fiche artiste peut être joint. Rien n’a été envoyé.' });
     // clé DÉDIÉE de signature de l'identité (schéma privé, migration v1.60.4 cle_boite) : jamais transmise, seule la signature part
     const { data: signKey } = await admin.rpc('import_secret', { k: 'mailbox_sign_key' });
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), LIMIT_MS);

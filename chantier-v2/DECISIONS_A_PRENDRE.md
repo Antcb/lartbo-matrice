@@ -73,7 +73,9 @@ Les montants et noms réels des points financiers sont dans le document privé d
 20. **Publication d'une feuille de route par un régisseur sans accès financier.** Elle est possible et ne contient aucun montant ; la
     version « vision générale » publiée devient alors sans montants jusqu'à la prochaine publication par un compte qui a l'accès
     financier. Est-ce acceptable, ou réserver la publication aux comptes avec l'accès financier ?
-21. **A24 — « Option Artiste » dans les agendas des artistes** : les écrire comme des options ? *En place* : exclues.
+21. **Coût de location du matériel** : le champ « coût de location » d'une fiche matériel reste visible par un régisseur sans accès
+    financier (la valeur du matériel sert au carnet ATA). Le masquer aussi, comme les autres montants de tournée ?
+22. **A24 — « Option Artiste » dans les agendas des artistes** : les écrire comme des options ? *En place* : exclues.
 
 # 3. Ce qui ne dépend pas d'une décision mais d'une intervention
 

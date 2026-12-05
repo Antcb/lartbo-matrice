@@ -89,6 +89,7 @@ setSaveConfirm(async (table, id, patch) => {
     extraTop: `<p class="mb">${esc(s.venue || '')} · ${fmtDate(s.date)} : ${lines.length > 1 ? 'ces lignes sont déjà émises ou versées' : 'cette ligne est déjà émise ou versée'}. Leur montant reste celui qui a été facturé ou versé : le changement ne s’applique qu’aux lignes pas encore émises.</p><ul class="mb">${list}</ul>`}));
 });
 
+let DOCK_Z = 0;   // ordre des rédactions rouvertes (la dernière devant), sans retour à zéro
 export const ACTIONS = {
   ...EMP_ACTIONS,
   ...CAL_ACTIONS,
@@ -111,7 +112,7 @@ export const ACTIONS = {
   ...ANNUL_ACTIONS,
   ...REPORT_ACTIONS,
   employeeCard: t => editEmployee(t.dataset.id),
-  dockReduire: async t => { const d = t.closest('dialog'); d?.classList.toggle('reduit'); if (d && !d.classList.contains('reduit')) d.style.setProperty('--dock-z', String(1000 + Date.now() % 100000)); (await import('./ui/modal.js')).placerDocks(); },   // rédactions non bloquantes, plusieurs à la fois (§36, §7 du 05/12)
+  dockReduire: async t => { const d = t.closest('dialog'); d?.classList.toggle('reduit'); if (d && !d.classList.contains('reduit')) d.style.setProperty('--dock-z', String(1000 + (++DOCK_Z))); (await import('./ui/modal.js')).placerDocks(); },   // rédactions non bloquantes, plusieurs à la fois (§36, §7 du 05/12)
   ongletsDefiler: t => { const nav = document.querySelector('header .tabs'); if (nav) nav.scrollBy({left: Number(t.dataset.sens) * nav.clientWidth * 0.6, behavior: 'smooth'}); },   // §12 (05/12/2026)
   dockAgrandir: t => { const d = t.closest('dialog'); d?.classList.remove('reduit'); d?.classList.toggle('plein'); },
   closeModal: t => (t.closest('dialog[id^="modal-mail-"]') || (t.dataset.level==='2' ? $('#modal2') : $('#modal'))).close(),

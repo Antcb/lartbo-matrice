@@ -132,7 +132,7 @@ export const ESP_ACTIONS = {
   /** Retirer le report d'une facture de prestataire : son HT est soustrait de la même ligne (les autres pièces restent) */
   espReportRetirer: async b => { const f = byId('prestataire_factures', b.dataset.id); if (!f?.reporte_ligne) return;
     const l = byId('budget_lines', f.reporte_ligne);
-    if (!(await confirmAsk('Retirer le report', `Retirer ${eur2(f.reporte_ht)} HT du réel de la ligne « ${esc(l?.label || 'ligne')} » ?`, 'Retirer'))) return;
+    if (!(await confirmAsk('Retirer le report', `Retirer ${eur2(f.reporte_ht)} HT du réel de la ligne « ${l?.label || 'ligne'} » ?`, 'Retirer'))) return;
     const {data, error} = await sb.rpc('prestataire_facture_reporter', {p_id: f.id, p_ligne: null, p_ajouter: false}); if (error) return toast(error.message, true);
     if (l){ l.amount = f.reporte_sur_vide && data != null && Math.abs(data) < 0.005 ? null : data; touch('budget_lines'); }
     Object.assign(f, {reporte_ht: null, reporte_ligne: null, reporte_le: null, reporte_par: null, reporte_sur_vide: null}); touch('prestataire_factures'); render();
