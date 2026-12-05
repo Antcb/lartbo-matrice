@@ -1,6 +1,6 @@
 ---
 title: "MATRICE — chantier v2 : journal intégral des décisions A1 à A36"
-subtitle: "État au 04/12/2026 — chaque point : question, contexte, options, recommandation, réponse d'Anthony, suite donnée"
+subtitle: "État au 05/12/2026 (v1.100.0) — les décisions restantes sont regroupées dans DECISIONS_A_PRENDRE.md — chaque point : question, contexte, options, recommandation, réponse d'Anthony, suite donnée"
 ---
 
 # Mode d'emploi
@@ -26,13 +26,13 @@ subtitle: "État au 04/12/2026 — chaque point : question, contexte, options, r
 | A9 | Création des tables | R13, R48–R63 | Répondu (03/12) — environnement isolé seulement |
 | A10 | Classement des notes de frais dans Drive | R85 | Ouvert |
 | A11 | Sous-dossiers des dates dans Drive | R85 | Ouvert |
-| A12 | Frais de billetterie dans le budget réel | R27 | Ouvert |
+| A12 | Frais de billetterie dans le budget réel | R27 | Réalisé en 1.100.0 selon la recommandation — à confirmer |
 | A13 | Déclencheur du récapitulatif des notifications | R83 | Ouvert (action à la mise en production) |
 | A14 | Hébergement de la démonstration | R89 | Répondu (03/12) — page claude.ai privée |
-| A15 | Bibliothèque pdf-lib (justificatifs PDF) | R74 | Ouvert |
+| A15 | Bibliothèque pdf-lib (justificatifs PDF) | R74 | Réalisé en 1.100.0 (bibliothèque gratuite, licence MIT, copie locale) — à confirmer |
 | A16 | Lecture automatique des justificatifs | R70 | Ouvert |
 | A17 | Droits par poste du Tour Management | R60 | Ouvert |
-| A18 | Envoi automatique des annonces de tournée | R62 | Ouvert |
+| A18 | Envoi automatique des annonces de tournée | R62 | Ouvert — en 1.100.0 : mail préparé et rappel aux non-lecteurs, envoyés par la personne |
 | A19 | Droits par défaut des espaces individuels | R65 | Ouvert |
 | A20 | Invitations aux espaces (Supabase Auth) | R64 | Ouvert (action à la mise en production) |
 | A21 | Jeton et copie de sauvegarde indépendante | R18 | Ouvert |
@@ -49,8 +49,8 @@ subtitle: "État au 04/12/2026 — chaque point : question, contexte, options, r
 | A32 | Agendas partagés entre projets | R20 | Répondu (04/12) — réalisé en v1.96.0 (non en production) |
 | A33 | Montants des notes de frais | R82 | Répondu (04/12) — réalisé en v1.96.0 (non en production) |
 | A34 | Paramètres opérationnels (carburant…) | R16 | Répondu (04/12) — réalisé en v1.96.0 (non en production) |
-| A35 | Plusieurs fenêtres de rédaction de mail ouvertes en même temps | R36 | Ouvert — réécrire la fenêtre de rédaction (utilisée par tous les mails) : risque de régression à accepter ou non |
-| A36 | Glisser-déposer d’un mail vers un dossier IMAP | R33 | Ouvert — « Déplacer… » (sélection multiple) fait le même travail ; ajout possible sans changer les règles |
+| A35 | Plusieurs fenêtres de rédaction de mail ouvertes en même temps | R36 | Réalisé en 1.100.0 (consigne du 05/12 : un risque de régression n’est pas une raison de report) — essais de tous les mails au vert |
+| A36 | Glisser-déposer d’un mail vers un dossier IMAP | R33 | Réalisé en 1.100.0 |
 | Profils | Comptes sans profil | R16 | Répondu (04/12) — nouveaux comptes : droits explicites seulement |
 
 # Détail
