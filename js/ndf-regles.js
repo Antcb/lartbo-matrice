@@ -45,12 +45,13 @@ export const incoherence = l => { const x = ligneTva(l); return x.determinee && 
 export function totauxDepense(d){
   const ls = (Array.isArray(d?.lignes_tva) && d.lignes_tva.length ? d.lignes_tva : [{ttc: d?.ttc}]).map(ligneTva);
   const somme = k => ls.some(x => x[k] == null) ? null : c2(ls.reduce((a, x) => a + x[k], 0));
-  const ttc = c2(ls.reduce((a, x) => a + (x.ttc ?? 0), 0)), devise = d?.devise || 'EUR';
+  // §6 (05/12/2026) : TTC inconnu (aucune ligne lisible) → null, jamais 0 € ; une ligne inconnue parmi d'autres → total inconnu
+  const ttc = somme('ttc'), devise = d?.devise || 'EUR';
   const taux = devise === 'EUR' ? 1 : num(d?.taux_conversion);
-  const eur = taux == null ? null : c2(ttc * taux), htEur = somme('ht') == null || taux == null ? null : c2(somme('ht') * taux);
+  const eur = taux == null || ttc == null ? null : c2(ttc * taux), htEur = somme('ht') == null || taux == null ? null : c2(somme('ht') * taux);
   const remboursable = num(d?.montant_remboursable) ?? eur;
   return {ht: somme('ht'), tva: somme('tva'), ttc, devise, eur, htEur, remboursable, tvaDeterminee: ls.every(x => x.determinee),
-    coutBudget: d?.tva_recuperable && htEur != null ? htEur : eur, manque: taux == null ? ['taux de conversion'] : []};
+    coutBudget: d?.tva_recuperable && htEur != null ? htEur : eur, manque: [...(taux == null ? ['taux de conversion'] : []), ...(ttc == null ? ['montant TTC'] : [])]};
 }
 
 /** Indemnités kilométriques : barème des Réglages {id, label, par_km, fixe} ; montant = km × par_km + fixe ; sans barème : rien */
@@ -91,3 +92,18 @@ export const transitionPermise = (de, vers, {valideur = false} = {}) => (TRANS[d
   && (['a_corriger', 'validee', 'refusee', 'partiellement_remboursee', 'remboursee'].includes(vers) ? valideur : true);
 /** Statut après un remboursement : remboursée si le reste est nul, sinon partiellement */
 export const statutApresRemboursement = totaux => totaux.aRembourser <= 0.005 ? 'remboursee' : 'partiellement_remboursee';
+
+/** §6 (05/12/2026) — réel porté par des notes de frais VALIDÉES (validée, partiellement remboursée, remboursée) pour un trajet estimé
+ *  ou un déplacement de tournée (cle : 'trajet_id' | 'transport_id'), pour UNE date : chaque dépense répartie à parts égales entre ses
+ *  dates (repartir), recalculé (jamais additionné deux fois). Dépense au montant inconnu : ignorée et signalée (inconnues > 0).
+ *  Aucune dépense validée → montant null (réel inconnu, jamais 0 €). */
+export function reelNdfLie(depenses, statutNote, cle, id, showId, datesOk, repartir){
+  let total = 0, n = 0, inconnues = 0;
+  for (const x of depenses || []){
+    if (x[cle] !== id || x.statut_ligne === 'refusee' || !['validee', 'partiellement_remboursee', 'remboursee'].includes(statutNote(x))) continue;
+    const ds = (x.show_ids || []).filter(datesOk); if (!ds.includes(showId)) continue;
+    const m = num(x.montant_accepte) ?? totauxDepense(x).coutBudget; if (m == null){ inconnues++; continue; }
+    total += repartir(m, ds).find(q => q.show_id === showId)?.montant || 0; n++;
+  }
+  return {montant: n ? Math.round(total * 100) / 100 : null, inconnues};
+}

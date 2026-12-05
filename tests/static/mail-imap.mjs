@@ -47,4 +47,17 @@ eq(R.corpsFetch(new Uint8Array([...enc.encode(`* 1 FETCH (UID 7 BODY[] {${enc.en
 eq(R.analyserMime(R.corpsFetch(enc.encode(`* 1 FETCH (BODY[] {${enc.encode('Content-Type: text/plain; charset=utf-8\r\n\r\nété').length}}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nété)`))).texte, 'été', 'corps 8 bits UTF-8 relu');
 eq(R.indexMessages([{message_id: '<a>', uid: 1, date: '2027-01-01'}], [{dossier: 'INBOX', uid: 2, validite: '9', message_id: '<b>', date: '2027-01-02'}, {dossier: 'Sent', uid: 3, validite: '9', message_id: '<a>', date: '2027-01-01'}]).map(x => [x.message_id, x.uid]),
   [['<a>', 3], ['<b>', 2]], 'index des messages : un par Message-ID');
+// §7 (05/12/2026) : noms de dossiers non ASCII, pièces jointes, brouillons
+eq(R.utf7Encoder('Été 2027'), '&AMk-t&AOk- 2027', 'M7-3 : nom de dossier accentué encodé (UTF-7 modifié ; avant : envoyé brut en UTF-8)');
+eq(R.utf7Decoder('&AMk-t&AOk- 2027'), 'Été 2027', 'M7-4 : nom relu lisible');
+eq([R.utf7Encoder('A&B'), R.utf7Decoder('A&-B'), R.utf7Decoder(R.utf7Encoder('日本 / Ñandú'))], ['A&-B', 'A&B', '日本 / Ñandú'], 'M7-5 : « & », écritures non latines, aller-retour');
+eq(R.dossiers(['* LIST (\\HasNoChildren) "/" "&AMk-t&AOk- 2027"']).map(d => d.nom), ['Été 2027'], 'M7-6 : liste du serveur décodée');
+{ const msg = R.construireMessage({from: {nom: 'L’ArtBoristerie', adresse: 'artbo@exemple.invalid'}, to: ['orga@exemple.invalid'], subject: 'Re: Contrat', html: '<p>Devis</p>', in_reply_to: '<o1@x>', references: '<o1@x>', message_id: '<m@x>',
+    pieces: [{nom: 'Devis été.pdf', type: 'application/pdf', octets: new TextEncoder().encode('PDF fictif')}]});
+  eq([/multipart\/mixed; boundary="=_matrice_/.test(msg), /filename\*=UTF-8''Devis%20%C3%A9t%C3%A9\.pdf/.test(msg), msg.includes(btoa('PDF fictif')), /\r\nIn-Reply-To: <o1@x>\r\n/.test(msg)], [true, true, true, true],
+    'M7-7 : pièce jointe en multipart/mixed, nom accentué (RFC 2231), fil gardé (avant : pièce refusée)'); }
+eq(R.construireMessage({from: {adresse: 'a@x.invalid'}, to: [], subject: 's', html: 'h', message_id: '<m@x>'}).includes('To:'), false, 'M7-8 : brouillon sans destinataire : pas d’en-tête To vide');
+eq([R.uidAjoute('A9 OK [APPENDUID 1733 41] APPEND completed'), R.uidAjoute('A9 OK APPEND completed')], [{validite: '1733', uid: 41}, null], 'M7-9 : uid du brouillon copié (UIDPLUS), sinon aucun');
+assert.throws(() => R.controlePieces([{nom: 'gros', octets: new Uint8Array(20 * 1048576)}]), /trop lourdes/); n++;
+eq(R.analyserMime('Content-Type: multipart/mixed; boundary="b"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nx\r\n--b\r\nContent-Type: application/pdf; name="a.pdf"\r\nContent-Disposition: attachment; filename="a.pdf"\r\nContent-Transfer-Encoding: base64\r\n\r\n' + btoa('abc') + '\r\n--b--\r\n', {contenus: true}).pieces[0].octets, new Uint8Array([97, 98, 99]), 'M7-10 : contenu d’une pièce relu à l’octet près');
 console.log(`mail-imap : ${n}/${n} essais passés`);

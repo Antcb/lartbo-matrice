@@ -135,7 +135,8 @@ test('D1 (point 5) : l’artiste change de mode — les dates engagées gardent 
     (await import('./js/forms.js')).editProject('art-a'); });
   await page.locator('#modal select[name="mode"]').selectOption('booking');
   await page.locator('#modal button[type=submit]').click();
-  await expect.poll(() => toasts(page)).toMatch(/1 date garde son mode .*Salle Figée/);
+  // §6.7 (Q10, v2_19) : la date engagée ET les dates passées des données d'essai gardent leur mode, et c'est dit
+  await expect.poll(() => toasts(page)).toMatch(/\d+ dates gardent leur mode \(passées ou avec des opérations financières enregistrées\) : .*Salle Figée/);
   expect((await dbPay(page, 'g-c')).amount, 'commission versée inchangée').toBe(1500);
   expectClean(ctx);
 });

@@ -51,7 +51,7 @@ function header(){
   return `${ENV === 'test' ? `<div class="test-banner">${TEST_APP_NOTICE} <a href="?prod">Revenir à la vraie Matrice</a></div>` : ''}<header class="top"><div class="top-row">
     <a class="brand" href="#" data-view="todo" aria-label="L'ArtBoristerie Productions — accueil">
       <img class="brand-logo" src="assets/logo.png" alt="L'ArtBoristerie Productions" width="104" height="39"><img class="brand-picto" src="assets/picto.png" alt="L'ArtBoristerie Productions" width="27" height="32"></a>
-    <nav class="tabs" role="tablist">${VIEWS.filter(([k]) => vueAutorisee(k)).map(([k,l])=>`<button class="tab" role="tab" data-view="${k}" aria-selected="${S.view===k}">${l}</button>`).join('')}</nav>
+    <div class="tabs-wrap"><button type="button" class="btn icon ghost tabs-pas" data-act="ongletsDefiler" data-sens="-1" aria-label="Onglets précédents" hidden>‹</button><nav class="tabs" role="tablist">${VIEWS.filter(([k]) => vueAutorisee(k)).map(([k,l])=>`<button class="tab" role="tab" data-view="${k}" aria-selected="${S.view===k}">${l}</button>`).join('')}</nav><button type="button" class="btn icon ghost tabs-pas" data-act="ongletsDefiler" data-sens="1" aria-label="Onglets suivants" hidden>›</button></div>
     <div class="top-right">
       <button class="btn icon ghost bell ${unread.length?'has':''}" data-act="toggleNotifs" aria-label="Notifications${unread.length?` (${unread.length} non lues)`:''}" aria-expanded="${!!S.notifOpen}">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg>
@@ -111,6 +111,15 @@ function restoreScroll(root, saved){
   if (window.scrollX !== saved.x || window.scrollY !== saved.y) window.scrollTo(saved.x, saved.y);
 }
 
+/** (05/12/2026, §12) barre des onglets plus large que l'écran (1 440 px avec Tournées, Espaces, Frais) : l'onglet actif est amené en vue,
+ *  et des flèches « ‹ › » apparaissent quand des onglets sont cachés (avant : dernier onglet coupé, sans indication) */
+export function ongletsVisibles(){
+  const nav = document.querySelector('header .tabs'); if (!nav) return;
+  const act = nav.querySelector('[aria-selected="true"]'); if (act && (act.offsetLeft < nav.scrollLeft || act.offsetLeft + act.offsetWidth > nav.scrollLeft + nav.clientWidth)) nav.scrollLeft = act.offsetLeft - 8;
+  const maj = () => { const [g, d] = document.querySelectorAll('header .tabs-pas'); if (!g) return;
+    g.hidden = nav.scrollLeft <= 2; d.hidden = nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 2; };
+  maj(); nav.onscroll = maj;
+}
 export function render(){
   const app = $('#app');
   if (!S.user){ app.innerHTML = loginHTML(); return; }
@@ -131,6 +140,7 @@ export function render(){
       if (!td.textContent.trim() && !td.querySelector('input,select,textarea,button,a,img')) td.classList.add('is-empty');
     }));
   });
+  ongletsVisibles();
   autosizeAll(main);
   attachMap();
   attachTourMap();
@@ -218,3 +228,4 @@ export async function boot(){
 }
 
 boot();
+window.addEventListener('resize', () => ongletsVisibles());   // §12 : flèches des onglets recalculées

@@ -60,7 +60,7 @@ function list(){
   const rows = threadsShown();
   if (!rows.length) return `<div class="empty panel">${M.filter === 'link' ? 'Aucune conversation à rattacher.' : 'Aucune conversation ici.'}${S.db.mail_threads.length ? '' : ' La messagerie se remplit à la première synchronisation.'}</div>`;
   // (v1.63) liste accessible : chaque ligne est un élément de liste qui CONTIENT un bouton (le bouton garde son rôle)
-  return `<div class="panel mail-list" role="list">${rows.map(t => `<div role="listitem" class="mail-li">${caseSelection(t)}<button type="button" class="mail-row ${t.unread ? 'unread' : ''}" data-act="mailOpen" data-id="${t.id}">
+  return `<div class="panel mail-list" role="list">${rows.map(t => `<div role="listitem" class="mail-li">${caseSelection(t)}<button type="button" class="mail-row ${t.unread ? 'unread' : ''}" data-act="mailOpen" data-id="${t.id}"${caseSelection(t) ? ` draggable="true" data-drag-mail="${t.id}"` : ''}>
       <span class="mail-who">${esc((t.participants || []).slice(0, 3).join(', ') || '—')}${t.message_count > 1 ? ` <span class="count">${t.message_count}</span>` : ''}</span>
       <span class="mail-subj"><b>${esc(t.subject || '(sans objet)')}</b> <span class="muted">${esc(t.snippet || '')}</span></span>
       <span class="mail-meta">${linkBadge(t)}${t.structure_id ? ` <span class="muted">${esc(ctxText(t))}</span>` : ''}
@@ -129,7 +129,7 @@ export function viewMails(){
       <button class="btn sm" data-act="mailSearchGmail" title="Recherche dans tout Gmail (mêmes mots-clés que Gmail : from:, has:attachment…)">Chercher dans Gmail</button></div>`;
   // mode essai (projet de test) : périmètre rappelé, appliqué par le script et le serveur
   const essai = String(setting('mail_essai_libelle') || '').trim();
-  return viewHead('Mails', {sub: `${esc(MAILBOX_ADDR())} · ${syncLine()}${essai ? ` · <b>Mode essai</b> : seules les conversations portant le libellé « ${esc(essai)} »` : ''}`, actions: '<button class="btn" data-act="mailRefresh">Actualiser</button> <button class="btn" data-act="mailTexts" title="Texte intégral des mails dans le journal des suivis (reprise des entrées existantes)">Compléter les textes du journal</button> <button class="btn" data-act="mailLinks" title="Rend cliquables les liens des textes déjà enregistrés (essai à blanc d’abord)">Liens des textes</button> <button class="btn primary" data-act="mailCompose" data-mode="new">Nouveau mail</button>', filters})
+  return viewHead('Mails', {sub: `${esc(MAILBOX_ADDR())} · ${syncLine()}${essai ? ` · <b>Mode essai</b> : seules les conversations portant le libellé « ${esc(essai)} »` : ''}`, actions: '<button class="btn" data-act="mailRefresh">Actualiser</button> <button class="btn" data-act="mailTexts" title="Texte intégral des mails dans le journal des suivis (reprise des entrées existantes)">Compléter les textes du journal</button> <button class="btn" data-act="mailLinks" title="Rend cliquables les liens des textes déjà enregistrés (essai à blanc d’abord)">Liens des textes</button> <button class="btn" data-act="mailBrouillons" title="Brouillons en cours, sur tous tes appareils">Brouillons</button> <button class="btn primary" data-act="mailCompose" data-mode="new">Nouveau mail</button>', filters})
     + trois(M.owner);
 }
 /** Trois colonnes (comptes et dossiers, conversations, lecture), masquables ; sur téléphone : une colonne à la fois (§34) */

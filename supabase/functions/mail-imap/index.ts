@@ -12,11 +12,14 @@
 //   'drapeaux' et 'deplacer' acceptent uids: [..] (actions groupées, 500 au plus) ;
 //   { action: 'rechercher', dossier?, texte } → UID SEARCH sur le serveur (tout l'historique), conversations importées à la demande ;
 //   { action: 'conversation', thread_id } → contenu complet des messages (texte, HTML, pièces jointes listées), relu sur le serveur.
+// 05/12/2026 (§7) : 'envoyer' accepte pieces: [{bucket, path, name, type}] (stockage, lu avec les droits de la personne) et
+//   originaux: {thread_id, message_id} (pièces d'origine d'un transfert) ; { action: 'brouillon', … } → copie dans « Brouillons » ;
+//   { action: 'piece', thread_id, message_id, index } → contenu d'une pièce jointe ; noms de dossiers non ASCII en UTF-7 modifié.
 // R36 : tâche planifiée (chaque minute, en-tête x-hook-secret = secret serveur « mail_envoi_hook ») : { action: 'envoyer_programmes' } →
 //   envois programmés dus (pris une seule fois par mail_envois_dus), envoyés comme un envoi direct ; état « envoye » ou « erreur » (motif).
 // ⚠ Non déployée, non essayée avec un vrai serveur (A26) : les ports 993 / 465 doivent être joignables depuis les fonctions Supabase.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { adresseSmtp, analyserMime, construireMessage, corpsFetch, critereRecherche, dossierProtege, dossiers, entetes, fetchs, htmlMessage, indexMessages, nomDossier, pointsSmtp, q, resultatsRecherche, uidSet } from './regles.ts';
+import { adresseSmtp, analyserMime, construireMessage, controlePieces, corpsFetch, critereRecherche, dossierProtege, dossiers, entetes, fetchs, htmlMessage, indexMessages, nomDossier, pointsSmtp, q, qd, resultatsRecherche, uidAjoute, uidSet, type PieceEnvoi } from './regles.ts';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const admin = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -46,14 +49,15 @@ class Imap {
     if (new RegExp(`${tag} (NO|BAD)`).test(fin)) throw new Error('IMAP : lecture du message refusée');
     const o = new Uint8Array(total); let i = 0; for (const p of parts) { o.set(p, i); i += p.length; } return o;
   }
-  async append(dossier: string, data: string) {
+  async append(dossier: string, data: string, drapeaux = '\\Seen') {
     const octets = enc.encode(data).length, tag = 'A' + (++this.n);
-    await this.c.write(enc.encode(`${tag} APPEND ${q(dossier)} (\\Seen) {${octets}}\r\n`));
+    await this.c.write(enc.encode(`${tag} APPEND ${qd(dossier)} (${drapeaux}) {${octets}}\r\n`));
     const buf = new Uint8Array(4096); let t = '';
     while (!/(^|\r\n)\+[^\r\n]*\r\n$/.test(t)) { const k = await this.c.read(buf); if (k === null) throw new Error('IMAP : connexion fermée'); t += dec.decode(buf.subarray(0, k)); if (new RegExp(`${tag} (NO|BAD)`).test(t)) throw new Error('IMAP : copie dans Envoyés refusée'); }
     await this.c.write(enc.encode(data + '\r\n')); return this.lire(tag);
   }
-  fermer() { try { this.c.write(enc.encode('Z LOGOUT\r\n')); this.c.close(); } catch { /* déjà fermée */ } }
+  // (05/12/2026, essai Dovecot) écriture NON attendue : son échec (connexion déjà rompue) ne doit jamais faire tomber la fonction
+  fermer() { try { this.c?.write(enc.encode('Z LOGOUT\r\n')).catch(() => {}).finally(() => { try { this.c.close(); } catch { /* déjà fermée */ } }); } catch { /* jamais ouverte */ } }
 }
 async function smtp(h: string, p: number, user: string, pass: string, from: string, rcpt: string[], data: string) {
   const c = await Deno.connectTls({ hostname: h, port: p }), buf = new Uint8Array(8192);
@@ -67,19 +71,52 @@ async function smtp(h: string, p: number, user: string, pass: string, from: stri
   } finally { try { c.close(); } catch { /* fermée */ } }
 }
 
+/** Pièces jointes d'un envoi (05/12/2026, §7) : fichiers du stockage lus AVEC LES DROITS DE LA PERSONNE (lecteur = client de l'appel ;
+ *  envoi programmé : stockages de l'équipe « suivi » / « artiste » seulement, lus par le serveur), puis pièces d'origine d'un message
+ *  IMAP (transfert). Une pièce illisible arrête TOUT l'envoi. */
+async function lirePieces(lecteur: any, liste: any[]): Promise<PieceEnvoi[]> {
+  const out: PieceEnvoi[] = [];
+  for (const f of (Array.isArray(liste) ? liste : []).slice(0, 30)) {
+    const bucket = String(f?.bucket || 'suivi'), path = String(f?.path || '');
+    if (!['suivi', 'artiste'].includes(bucket) || !path || path.includes('..')) throw new Error('Pièce jointe refusée : ' + String(f?.name || path).slice(0, 80));
+    const { data, error } = await lecteur.storage.from(bucket).download(path);
+    if (error || !data) throw new Error('Pièce jointe illisible : ' + String(f?.name || path).slice(0, 80) + '. Rien n’est parti.');
+    out.push({ nom: String(f?.name || path.split('/').pop()), type: String(f?.type || data.type || 'application/octet-stream'), octets: new Uint8Array(await data.arrayBuffer()) });
+  }
+  return out;
+}
+/** Pièces d'origine d'un message (transfert depuis un compte IMAP) : relues sur le serveur, jamais d'image intégrée */
+async function piecesOrigine(imap: Imap, fil: any, messageId: string): Promise<PieceEnvoi[]> {
+  const x = (fil?.imap_messages || []).find((m: any) => m.message_id === messageId); if (!x) throw new Error('Message d’origine introuvable : pièces d’origine non jointes. Rien n’est parti.');
+  await imap.cmd(`EXAMINE ${qd(x.dossier)}`);
+  const brut = corpsFetch(await imap.cmdOctets(`UID FETCH ${Number(x.uid)} (BODY.PEEK[])`)); if (!brut) throw new Error('Message d’origine illisible. Rien n’est parti.');
+  return analyserMime(brut, { contenus: true }).pieces.filter(p => !p.inline && p.octets).map(p => ({ nom: p.nom, type: p.type, octets: p.octets! }));
+}
 /** Envoi SMTP + copie dans « Envoyés » depuis un compte (mot de passe lu dans le coffre) — envoi direct et envoi programmé */
-async function envoyerDepuis(compte: any, b: any): Promise<string> {
+async function envoyerDepuis(compte: any, b: any, pieces: PieceEnvoi[] = []): Promise<string> {
   const { data: pass } = await admin.rpc('import_secret', { k: 'mail_compte:' + compte.id }); if (!pass) throw new Error('SMTP : mot de passe du compte à enregistrer (Réglages › Messagerie)');
   const user = compte.imap?.utilisateur || compte.adresse;
   const ident = (compte.identites || []).find((i: any) => i.adresse === b.identite) || { adresse: compte.adresse, nom: compte.nom };
+  controlePieces(pieces);
   const mid = `<${crypto.randomUUID()}@matrice.${String(compte.adresse).split('@')[1]}>`;
-  const data = construireMessage({ from: { nom: ident.nom, adresse: ident.adresse }, to: b.to || [], cc: b.cc || [], subject: String(b.subject || ''), html: String(b.html || ''), in_reply_to: b.in_reply_to, references: b.references, message_id: mid });
+  const data = construireMessage({ from: { nom: ident.nom, adresse: ident.adresse }, to: b.to || [], cc: b.cc || [], subject: String(b.subject || ''), html: String(b.html || ''), in_reply_to: b.in_reply_to, references: b.references, message_id: mid, pieces });
   await smtp(compte.smtp?.hote, Number(compte.smtp?.port || 465), compte.smtp?.utilisateur || user, String(pass), adresseSmtp(ident.adresse), [...(b.to || []), ...(b.cc || []), ...(b.bcc || [])].map(adresseSmtp), data);
   const imap = new Imap();
   try { await imap.ouvrir(compte.imap.hote, Number(compte.imap.port || 993)); await imap.cmd(`LOGIN ${q(user)} ${q(String(pass))}`);
-    await imap.append(compte.dossiers?.sent || 'Sent', data); }   // apparition immédiate dans « Envoyés » (copie IMAP, comme Apple Mail)
+    await imap.append(compte.dossiers?.sent || 'Sent', data);   // apparition immédiate dans « Envoyés » (copie IMAP, comme Apple Mail)
+    if (b.brouillon_uid && compte.dossiers?.drafts) await retirerBrouillon(imap, compte.dossiers.drafts, Number(b.brouillon_uid)).catch(() => {}); }   // brouillon serveur remplacé par l'envoi
   finally { imap.fermer(); }
   return mid;
+}
+/** Ancienne version d'un brouillon (copiée par MATRICE) : marquée effacée puis retirée SEULE (UID EXPUNGE, extension UIDPLUS) ;
+ *  sans UIDPLUS, elle reste marquée « effacée » (jamais d'EXPUNGE global : aucun autre message n'est touché) */
+async function retirerBrouillon(imap: Imap, dossier: string, uid: number) {
+  if (!Number.isInteger(uid) || uid <= 0) return;
+  const cap = await imap.cmd('CAPABILITY'); await imap.cmd(`SELECT ${qd(dossier)}`);
+  const h = await imap.cmd(`UID FETCH ${uid} (BODY.PEEK[HEADER.FIELDS (X-MATRICE-BROUILLON)])`);
+  if (!/X-Matrice-Brouillon:/i.test(h)) return;   // seulement un brouillon écrit par MATRICE (jamais un brouillon d'Apple Mail ou de Gmail)
+  await imap.cmd(`UID STORE ${uid} +FLAGS (\\Deleted)`);
+  if (/UIDPLUS/i.test(cap)) await imap.cmd(`UID EXPUNGE ${uid}`);
 }
 
 Deno.serve(async (req) => {
@@ -98,7 +135,7 @@ Deno.serve(async (req) => {
         try {
           const { data: cpt } = await admin.from('mail_comptes').select('*').eq('id', d.compte_id).maybeSingle();
           if (!cpt || !cpt.actif || cpt.fournisseur !== 'imap' || !(cpt.titulaire === d.proprietaire || (cpt.partage_avec || []).includes(d.proprietaire))) throw new Error('compte de messagerie indisponible ou plus autorisé');
-          const mid = await envoyerDepuis(cpt, d.contenu || {});
+          const mid = await envoyerDepuis(cpt, d.contenu || {}, await lirePieces(admin, d.contenu?.pieces));
           await admin.from('mail_brouillons').update({ envoi_etat: 'envoye', envoye_le: new Date().toISOString(), envoi_erreur: null, contenu: { ...(d.contenu || {}), message_id: mid } }).eq('id', d.id); envoyes++;
         } catch (e) {
           await admin.from('mail_brouillons').update({ envoi_etat: 'erreur', envoi_erreur: String((e as Error)?.message || 'erreur').slice(0, 200) }).eq('id', d.id);
@@ -112,7 +149,7 @@ Deno.serve(async (req) => {
     if (!compte || compte.fournisseur !== 'imap') return json({ ok: false, error: 'Compte introuvable ou non autorisé' }, 403);
     compteId = compte.id;
     // (relecture du 04/12) droits du profil : Messagerie › consulter ; écrire / envoyer / ranger : Messagerie › modifier (mot de passe : titulaire seul, plus bas)
-    const besoin = ['tester', 'dossiers', 'synchroniser', 'rechercher', 'conversation'].includes(b.action) ? 'consultation' : 'modification';
+    const besoin = ['tester', 'dossiers', 'synchroniser', 'rechercher', 'conversation', 'piece'].includes(b.action) ? 'consultation' : 'modification';
     if (b.action !== 'secret') { const { data: ok } = await moi.rpc('droit', { p_module: 'mails', p_action: besoin }); if (ok !== true) return json({ ok: false, error: 'Droit « Messagerie » insuffisant' }, 403); }
     const cle = 'mail_compte:' + compte.id;
     if (b.action === 'secret') {
@@ -123,29 +160,66 @@ Deno.serve(async (req) => {
     }
     const { data: pass } = await admin.rpc('import_secret', { k: cle }); if (!pass) return json({ ok: false, error: 'Mot de passe du compte à enregistrer (Réglages › Messagerie)' });
     const user = compte.imap?.utilisateur || compte.adresse;
-    if (b.action === 'envoyer') return json({ ok: true, message_id: await envoyerDepuis(compte, b) });
+    if (b.action === 'envoyer') {
+      const pieces = await lirePieces(moi, b.pieces);
+      if (b.originaux?.thread_id && b.originaux?.message_id) {   // transfert : pièces d'origine relues sur le serveur du compte qui a reçu le message
+        const { data: fil } = await moi.from('mail_threads').select('id, mailbox, imap_messages').eq('id', String(b.originaux.thread_id)).maybeSingle();
+        if (!fil || !String(fil.mailbox).startsWith('compte:')) return json({ ok: false, error: 'Message d’origine non autorisé : rien n’est parti.' }, 403);
+        const { data: src } = await moi.from('mail_comptes').select('*').eq('id', String(fil.mailbox).slice(7)).maybeSingle();
+        const { data: ps } = src ? await admin.rpc('import_secret', { k: 'mail_compte:' + src.id }) : { data: null };
+        if (!src || !ps) return json({ ok: false, error: 'Compte du message d’origine indisponible : rien n’est parti.' }, 403);
+        const im = new Imap(); try { await im.ouvrir(src.imap.hote, Number(src.imap.port || 993)); await im.cmd(`LOGIN ${q(src.imap?.utilisateur || src.adresse)} ${q(String(ps))}`);
+          pieces.push(...await piecesOrigine(im, fil, String(b.originaux.message_id))); } finally { im.fermer(); }
+      }
+      return json({ ok: true, message_id: await envoyerDepuis(compte, b, pieces), pieces: pieces.length });
+    }
     imap = new Imap(); await imap.ouvrir(compte.imap.hote, Number(compte.imap.port || 993)); await imap.cmd(`LOGIN ${q(user)} ${q(String(pass))}`);
     if (b.action === 'tester') { const l = await imap.cmd('LIST "" "*"'); return json({ ok: true, dossiers: dossiers(l.split('\r\n')) }); }
-    if (b.action === 'drapeaux') { await imap.cmd(`SELECT ${q(b.dossier || 'INBOX')}`);
+    if (b.action === 'drapeaux') { await imap.cmd(`SELECT ${qd(b.dossier || 'INBOX')}`);
       const ens = uidSet(b.uids ?? b.uid);   // un message ou une sélection (actions groupées, R33)
       for (const [k, f] of [['lu', '\\Seen'], ['etoile', '\\Flagged']] as const) if (b[k] != null) await imap.cmd(`UID STORE ${ens} ${b[k] ? '+' : '-'}FLAGS (${f})`);
       return json({ ok: true }); }
-    if (b.action === 'deplacer') { await imap.cmd(`SELECT ${q(b.dossier || 'INBOX')}`);
+    if (b.action === 'deplacer') { await imap.cmd(`SELECT ${qd(b.dossier || 'INBOX')}`);
       const ens = uidSet(b.uids ?? b.uid);
-      try { await imap.cmd(`UID MOVE ${ens} ${q(String(b.vers))}`); } catch { await imap.cmd(`UID COPY ${ens} ${q(String(b.vers))}`); await imap.cmd(`UID STORE ${ens} +FLAGS (\\Deleted)`); }   // jamais EXPUNGE global
+      try { await imap.cmd(`UID MOVE ${ens} ${qd(String(b.vers))}`); } catch { await imap.cmd(`UID COPY ${ens} ${qd(String(b.vers))}`); await imap.cmd(`UID STORE ${ens} +FLAGS (\\Deleted)`); }   // jamais EXPUNGE global
       return json({ ok: true }); }
     const liste = async () => dossiers((await imap!.cmd('LIST "" "*"')).split('\r\n'));
+    // (05/12/2026, §7) brouillon copié dans le dossier Brouillons du serveur (visible dans Apple Mail, Thunderbird…) ; la version
+    // précédente écrite par MATRICE est remplacée ; aucune autre suppression
+    if (b.action === 'brouillon') {
+      const l = await liste(), drafts = compte.dossiers?.drafts || l.find(d => /drafts/i.test(d.special))?.nom || null;
+      if (!drafts) return json({ ok: false, error: 'Dossier « Brouillons » introuvable sur le serveur : brouillon gardé dans MATRICE seulement' });
+      const ident = (compte.identites || []).find((i: any) => i.adresse === b.identite) || { adresse: compte.adresse, nom: compte.nom };
+      const mid = `<${crypto.randomUUID()}@matrice.${String(compte.adresse).split('@')[1]}>`;
+      const data = construireMessage({ from: { nom: ident.nom, adresse: ident.adresse }, to: b.to || [], cc: b.cc || [], subject: String(b.subject || ''), html: String(b.html || ''),
+        in_reply_to: b.in_reply_to, references: b.references, message_id: mid }).replace('MIME-Version: 1.0', 'X-Matrice-Brouillon: 1\r\nMIME-Version: 1.0');
+      const r = await imap.append(drafts, data, '\\Draft \\Seen'), nouv = uidAjoute(r);
+      if (b.brouillon_uid) await retirerBrouillon(imap, drafts, Number(b.brouillon_uid)).catch(() => {});
+      return json({ ok: true, uid: nouv?.uid ?? null, dossier: drafts });
+    }
+    // pièce jointe d'un message (aperçu, téléchargement, « Conserver dans le projet ») : relue sur le serveur, 20 Mo au plus
+    if (b.action === 'piece') {
+      const { data: fil } = await moi.from('mail_threads').select('id, mailbox, imap_messages').eq('id', String(b.thread_id || '')).maybeSingle();
+      if (!fil || fil.mailbox !== 'compte:' + compte.id) return json({ ok: false, error: 'Conversation introuvable ou non autorisée' }, 403);
+      const x = (fil.imap_messages || []).find((m: any) => m.message_id === b.message_id); if (!x) return json({ ok: false, error: 'Message introuvable' }, 404);
+      await imap.cmd(`EXAMINE ${qd(x.dossier)}`);
+      const brut = corpsFetch(await imap.cmdOctets(`UID FETCH ${Number(x.uid)} (BODY.PEEK[])`)); if (!brut) return json({ ok: false, error: 'Message illisible' });
+      const p = analyserMime(brut, { contenus: true }).pieces[Number(b.index)]; if (!p?.octets) return json({ ok: false, error: 'Pièce jointe introuvable' }, 404);
+      if (p.octets.length > 20 * 1048576) return json({ ok: false, error: 'Pièce jointe trop lourde pour être reprise ici (plus de 20 Mo)' });
+      let t = ''; for (let i = 0; i < p.octets.length; i += 8192) t += String.fromCharCode(...p.octets.subarray(i, i + 8192));
+      return json({ ok: true, name: p.nom, mimeType: p.type, size: p.octets.length, data: btoa(t) });
+    }
     if (b.action === 'dossiers') return json({ ok: true, dossiers: await liste() });
-    if (b.action === 'creer_dossier') { await imap.cmd(`CREATE ${q(nomDossier(b.nom))}`); return json({ ok: true, dossiers: await liste() }); }
+    if (b.action === 'creer_dossier') { await imap.cmd(`CREATE ${qd(nomDossier(b.nom))}`); return json({ ok: true, dossiers: await liste() }); }
     if (b.action === 'renommer_dossier') { const l = await liste(), de = String(b.dossier || '');
       if (!l.some(d => d.nom === de) || dossierProtege(de, l)) return json({ ok: false, error: 'Ce dossier ne se renomme pas (boîte de réception ou dossier à rôle)' });
-      await imap.cmd(`RENAME ${q(de)} ${q(nomDossier(b.nom))}`); return json({ ok: true, dossiers: await liste() }); }
+      await imap.cmd(`RENAME ${qd(de)} ${qd(nomDossier(b.nom))}`); return json({ ok: true, dossiers: await liste() }); }
     if (b.action === 'supprimer_dossier') { const l = await liste(), de = String(b.dossier || '');
       if (!l.some(d => d.nom === de) || dossierProtege(de, l)) return json({ ok: false, error: 'Ce dossier ne se supprime pas (boîte de réception ou dossier à rôle)' });
       if (l.some(d => d.nom !== de && (d.nom.startsWith(de + '/') || d.nom.startsWith(de + '.')))) return json({ ok: false, error: 'Dossier non vide : il contient des sous-dossiers' });
-      const st = await imap.cmd(`STATUS ${q(de)} (MESSAGES)`), nb = Number((st.match(/MESSAGES (\d+)/) || [])[1] ?? -1);
+      const st = await imap.cmd(`STATUS ${qd(de)} (MESSAGES)`), nb = Number((st.match(/MESSAGES (\d+)/) || [])[1] ?? -1);
       if (nb !== 0) return json({ ok: false, error: `Dossier non vide (${nb < 0 ? '?' : nb} message(s)) : déplace d'abord ses messages ; aucun message n'est jamais effacé` });
-      await imap.cmd(`DELETE ${q(de)}`); return json({ ok: true, dossiers: await liste() }); }
+      await imap.cmd(`DELETE ${qd(de)}`); return json({ ok: true, dossiers: await liste() }); }
     // index des messages d'une conversation et mise à jour de la conversation (synchronisation et recherche)
     const enregistrer = async (dossier: string, validite: string, ms: ReturnType<typeof fetchs>) => {
       const parFil = new Map<string, typeof ms>();
@@ -163,7 +237,7 @@ Deno.serve(async (req) => {
     };
     const ENTETES = 'UID FLAGS RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCES SUBJECT FROM TO CC DATE)]';
     if (b.action === 'rechercher') {
-      const dossier = String(b.dossier || 'INBOX'), sel = await imap.cmd(`SELECT ${q(dossier)}`), validite = (sel.match(/UIDVALIDITY (\d+)/) || [])[1] || '';
+      const dossier = String(b.dossier || 'INBOX'), sel = await imap.cmd(`SELECT ${qd(dossier)}`), validite = (sel.match(/UIDVALIDITY (\d+)/) || [])[1] || '';
       const uids = resultatsRecherche(await imap.cmd(`UID SEARCH ${critereRecherche(String(b.texte || ''))}`));
       if (!uids.length) return json({ ok: true, trouves: 0, fils: [] });
       const ms = fetchs(await imap.cmd(`UID FETCH ${uidSet(uids)} (${ENTETES})`));
@@ -178,15 +252,15 @@ Deno.serve(async (req) => {
       const messages = [], parDossier = new Map<string, any[]>();
       for (const x of (fil.imap_messages || []).slice(-30)) parDossier.set(x.dossier, [...(parDossier.get(x.dossier) || []), x]);
       for (const [dossier, xs] of parDossier) {
-        const sel = await imap.cmd(`EXAMINE ${q(dossier)}`).catch(() => null); if (!sel) continue;   // lecture seule : aucun drapeau changé
+        const sel = await imap.cmd(`EXAMINE ${qd(dossier)}`).catch(() => null); if (!sel) continue;   // lecture seule : aucun drapeau changé
         const validite = (sel.match(/UIDVALIDITY (\d+)/) || [])[1] || '';
         for (const x of xs) {
           if (x.validite && x.validite !== validite) { messages.push({ id: x.message_id, perdu: true, date: x.date, html: '<p>Message déplacé ou dossier réorganisé sur le serveur : relancer la synchronisation.</p>' }); continue; }
           const brut = corpsFetch(await imap.cmdOctets(`UID FETCH ${Number(x.uid)} (BODY.PEEK[])`)); if (!brut) continue;
           const i = brut.search(/\r?\n\r?\n/), h = entetes(new TextDecoder().decode(Uint8Array.from(brut.slice(0, i < 0 ? brut.length : i), c => c.charCodeAt(0))));
           const mm = analyserMime(brut), adr = (v: string) => (v || '').split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(t => t.trim()).filter(Boolean).map(t => { const m = t.match(/^(.*)<([^<>]+)>$/); return m ? { name: m[1].trim().replace(/^"|"$/g, ''), email: m[2].trim().toLowerCase() } : { name: '', email: t.toLowerCase() }; });
-          messages.push({ id: x.message_id, uid: x.uid, dossier, date: h['date'] ? new Date(h['date']).toISOString() : x.date, subject: h['subject'] || '', from: adr(h['from'])[0] || null, to: adr(h['to']), cc: adr(h['cc']),
-            html: htmlMessage(mm), attachments: mm.pieces.map(p => ({ name: p.nom, mimeType: p.type, size: p.taille, inline: p.inline })), in_reply_to: h['in-reply-to'] || null, references: h['references'] || null });
+          messages.push({ id: x.message_id, message_id: x.message_id, uid: x.uid, dossier, date: h['date'] ? new Date(h['date']).toISOString() : x.date, subject: h['subject'] || '', from: adr(h['from'])[0] || null, to: adr(h['to']), cc: adr(h['cc']),
+            html: htmlMessage(mm), attachments: mm.pieces.map((p, index) => ({ name: p.nom, mimeType: p.type, size: p.taille, inline: p.inline, index })), in_reply_to: h['in-reply-to'] || null, references: h['references'] || null });
         }
       }
       return json({ ok: true, thread: { id: fil.id, messages: messages.sort((a: any, c: any) => String(a.date || '').localeCompare(String(c.date || ''))) } });
@@ -194,7 +268,7 @@ Deno.serve(async (req) => {
     if (b.action === 'synchroniser') {
       const etat = compte.uid_validity || {}, bilan: Record<string, number> = {};
       for (const dossier of [...new Set(['INBOX', compte.dossiers?.sent || 'Sent', ...((compte.dossiers?.suivis || []) as string[])])]) {   // R39 : dossiers personnalisés choisis
-        const sel = await imap.cmd(`SELECT ${q(dossier)}`).catch(() => null); if (!sel) continue;
+        const sel = await imap.cmd(`SELECT ${qd(dossier)}`).catch(() => null); if (!sel) continue;
         const validite = (sel.match(/UIDVALIDITY (\d+)/) || [])[1], prec = etat[dossier] || {};
         const depuis = prec.validite === validite ? Number(prec.dernier || 0) + 1 : 1;   // reprise après interruption ; validité changée : relu
         const t = await imap.cmd(`UID FETCH ${depuis}:* (${ENTETES})`);
@@ -211,6 +285,8 @@ Deno.serve(async (req) => {
     const m = String((err as Error)?.message || 'erreur').slice(0, 200);
     if (/^(IMAP|SMTP)/.test(m)) { try { await admin.from('mail_comptes').update({ derniere_erreur: m }).eq('id', compteId); } catch { /* journal seul */ } }
     console.error('mail-imap', m);
-    return json({ ok: false, error: /^(IMAP|SMTP)/.test(m) ? m : 'Connexion au serveur de messagerie impossible' }, 502);
+    // (05/12/2026) refus expliqués (pièce jointe, adresse, dossier…) rendus tels quels ; tout le reste : message générique
+    const lisible = /^(IMAP|SMTP|Pièce|Pièces|Message d|Document|adresse invalide|en-tête invalide|liste de messages invalide|nom de dossier invalide|recherche vide|valeur IMAP invalide)/.test(m);
+    return json({ ok: false, error: lisible ? m : 'Connexion au serveur de messagerie impossible' }, /^(IMAP|SMTP)/.test(m) ? 502 : lisible ? 400 : 502);
   } finally { imap?.fermer(); }
 });

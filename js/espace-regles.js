@@ -60,3 +60,7 @@ export const traitementModif = k => sensible(k) ? 'a_valider' : 'appliquee';
 export const STATUTS_FACTURE = [['transmise', 'Transmise pour validation'], ['validee', 'Validée'], ['refusee', 'Refusée'], ['reglee', 'Réglée']];
 const TF = {transmise: ['validee', 'refusee'], validee: ['reglee'], refusee: [], reglee: []};
 export const transitionFacture = (de, vers) => (TF[de] || []).includes(vers);
+
+/** §6 (05/12/2026) — report d'une facture de prestataire sur une ligne de budget : le HT S'AJOUTE au réel existant (autres pièces
+ *  gardées), jamais en remplacement ; réel inconnu (vide) → la facture seule. Même règle : base prestataire_facture_reporter (v2_19). */
+export const reportAjoute = (reel, ht) => ht == null || ht === '' ? (reel == null ? null : Number(reel)) : Math.round(((reel == null || reel === '' ? 0 : Number(reel)) + Number(ht)) * 100) / 100;

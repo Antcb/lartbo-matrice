@@ -380,3 +380,17 @@ export function prochainsDeparts(evts, transports, maintenantMs, heures = 24){
   for (const x of transports || []){ const t = instant(x.date, num(x.depart), x.tz || 'Europe/Paris'); if (t != null && t >= maintenantMs && t <= lim) out.push({id: x.id, quand: t, nom: x.libelle || labelDe(TRANSPORTS, x.type)}); }
   return out.sort((a, b) => a.quand - b.quand);
 }
+
+/** §6 (05/12/2026) — montant d'un déplacement de tournée au budget de la date desservie, sans double compte ni 0 € inventé :
+ *  payé par L'ArtBoristerie → son coût (inconnu → null : « à renseigner ») ; payé par un membre remboursé par note de frais → le total
+ *  des dépenses VALIDÉES liées à ce déplacement (aucune encore → null) ; relié à un trajet estimé (le trajet porte le coût), organisateur
+ *  ou autre → 0 (hors budget, montant connu). Même règle côté base : ndf_depenses_transport_guard (v2_19). */
+export function montantTransport(x, ndfValide = null){
+  if (!x || x.trajet_id) return 0;
+  if (x.payeur === 'artbo') return num(x.cout);
+  if (x.payeur === 'note_de_frais') return ndfValide == null ? null : Math.round(Number(ndfValide) * 100) / 100;
+  return 0;
+}
+/** §6 — hébergement pris en charge par la production : le PRÉVU reste le prévu, le RÉEL n'est que le réel (jamais le prévu recopié en réel,
+ *  jamais 0 € pour un coût inconnu) */
+export const montantsHebergement = h => ({forecast: num(h?.cout_prevu), amount: num(h?.cout_reel)});

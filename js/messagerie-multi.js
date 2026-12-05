@@ -32,8 +32,11 @@ export function identiteParDefaut(message, identites){
 }
 /** En-têtes d'une réponse : le fil continue quel que soit le compte qui envoie (In-Reply-To, References), objet « Re: » une seule fois */
 export function enTetesReponse(m){
-  const refs = [...String(m?.references || '').split(/\s+/).filter(Boolean), ...(m?.message_id ? [m.message_id] : [])];
-  return {in_reply_to: m?.message_id || null, references: [...new Set(refs)].join(' ') || null, subject: /^re\s*:/i.test(m?.subject || '') ? m.subject : 'Re: ' + (m?.subject || '')};
+  // (05/12/2026, §7) Message-ID du message : champ message_id, sinon son identifiant s'il en a la forme (<…@…>, messages IMAP)
+  // messages Gmail : rfc_id et refs (liste) ; messages IMAP : message_id et references (texte)
+  const mid = m?.message_id || m?.rfc_id || (/^<[^<>\s]+@[^<>\s]+>$/.test(String(m?.id || '')) ? m.id : null);
+  const refs = [...(Array.isArray(m?.refs) ? m.refs : String(m?.references || '').split(/\s+/)).filter(Boolean), ...(mid ? [mid] : [])];
+  return {in_reply_to: mid || null, references: [...new Set(refs)].join(' ') || null, subject: /^re\s*:/i.test(m?.subject || '') ? m.subject : 'Re: ' + (m?.subject || '')};
 }
 /** Clé de conversation commune à tous les comptes : premier Message-ID de la chaîne des références */
 export const cleConversation = m => String(m?.references || '').split(/\s+/).filter(Boolean)[0] || m?.in_reply_to || m?.message_id || null;

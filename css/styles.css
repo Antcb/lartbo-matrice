@@ -490,7 +490,8 @@ td input.invalid,td input.invalid:hover,td input.invalid.invalid:focus,td :is(in
   .menu{position:fixed;top:50px;left:8px;right:8px;min-width:0;width:auto;max-height:calc(100dvh - 66px);overflow:auto}
   .top-row{padding:6px 12px;gap:8px;flex-wrap:wrap}
   .brand-logo{display:none} .brand-picto{display:block}
-  .tabs{order:3;flex-basis:100%;margin:0 -12px;padding:0 6px;align-self:auto}
+  .tabs-wrap{order:3;flex-basis:100%;margin:0 -12px;padding:0 6px}
+  .tabs{align-self:auto}
   .tab{min-height:40px;padding:0 10px}
   .tab[aria-selected="true"]::after{bottom:0}
   .top-right{margin-left:auto}
@@ -1006,7 +1007,8 @@ dialog.mail .mode-note{margin:0}
   table.cards td:first-child:has(> input[type=checkbox])::before{display:none}
   table.cards td:first-child:has(> input[type=checkbox]) + td{padding-right:28px}
   .top-row{flex-wrap:wrap}
-  .tabs{order:3;flex-basis:100%;margin:0;padding:0;align-self:auto}
+  .tabs-wrap{order:3;flex-basis:100%;margin:0;padding:0}
+  .tabs{align-self:auto}
   .top-right{margin-left:auto}
   .tab[aria-selected="true"]::after{bottom:0}
   .tab{padding:0 8px}
@@ -1106,10 +1108,10 @@ tr.row-warn td{background:var(--danger-tint)}
 .mfa-qr{width:180px;height:180px;display:block;margin:var(--sp-1) 0}
 
 /* Rédaction non bloquante (chantier v2, §36) : panneau ancré en bas à droite, réductible, agrandissable ; plein écran sur téléphone */
-dialog.mail.dock{position:fixed;z-index:900;box-shadow:var(--shadow-pop)}
+dialog.mail.dock{position:fixed;z-index:var(--dock-z,900);box-shadow:var(--shadow-pop)}
 @media (min-width:701px){dialog.mail.dock:not(.reduit){inset:0;margin:auto}}
 dialog.mail.dock.plein{width:calc(100vw - 2*var(--sp-2));height:calc(100vh - 2*var(--sp-2))}
-dialog.mail.dock.reduit{inset:auto var(--sp-2) var(--sp-2) auto;margin:0;width:min(420px,calc(100vw - 2*var(--sp-2)));height:auto;max-height:none}
+dialog.mail.dock.reduit{inset:auto calc(var(--sp-2) + var(--dock-i,0) * (min(420px,calc(100vw - 2*var(--sp-2))) + var(--sp-2))) var(--sp-2) auto;margin:0;width:min(420px,calc(100vw - 2*var(--sp-2)));height:auto;max-height:none}
 dialog.mail.dock.reduit .modal-body,dialog.mail.dock.reduit .modal-foot{display:none}
 
 .mail-cite summary{cursor:pointer;color:var(--muted)}
@@ -1131,3 +1133,9 @@ dialog.mail.dock.reduit .modal-body,dialog.mail.dock.reduit .modal-foot{display:
 .camp-ordi{width:620px;max-width:100%;height:560px}
 .camp-tel{width:375px;max-width:100%;height:560px}
 @media (max-width:1000px){.camp-editeur{grid-template-columns:1fr}}
+.budget-table .bl-etat{display:block}
+.mail-dossier.drop-ok{outline:2px dashed var(--brand);outline-offset:2px}
+/* §12 (05/12/2026) : barre des onglets défilante avec flèches quand elle dépasse (1 440 px et moins) */
+.tabs-wrap{display:flex;align-items:stretch;flex:1;min-width:0}
+.tabs-wrap .tabs-pas{align-self:center;flex:none}
+.tabs-wrap .tabs{min-width:0;min-height:var(--h-xs)}   /* barre visible même sans onglet (compte sans droit) */

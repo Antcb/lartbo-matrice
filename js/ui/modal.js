@@ -72,6 +72,18 @@ document.addEventListener('ac-chosen', e => {
 export const MODALS = {};
 export let MODAL = null;
 
+/** (05/12/2026, §7) Fenêtre d'une nouvelle rédaction de mail : #modal si elle est libre (ou n'est pas une rédaction en cours), sinon une
+ *  fenêtre de plus (« modal-mail-N »), créée à la volée et retirée à sa fermeture — plusieurs rédactions ouvertes en même temps */
+let nMail = 1;
+export function nouvelleFenetreMail(){
+  const m = $('#modal'); if (!m?.open || !m.classList.contains('dock')) return 'modal';
+  const id = 'modal-mail-' + (++nMail), d = document.createElement('dialog'); d.id = id; d.setAttribute('aria-label', 'Rédaction de mail'); document.body.appendChild(d);
+  d.addEventListener('close', () => setTimeout(() => { if (!d.open) d.remove(); placerDocks(); }, 0));
+  return id;
+}
+/** Rédactions réduites rangées côte à côte en bas d'écran (jamais l'une sur l'autre) */
+export function placerDocks(){ [...document.querySelectorAll('dialog.mail.dock.reduit[open]')].forEach((d, i) => d.style.setProperty('--dock-i', i)); }
+
 /**
  * openModal({title, fields, values, onSave, onDelete, deleteAsk, extra, extraTop, level, wide, saveLabel, cancelLabel})
  * cancelLabel : texte du bouton qui ferme sans enregistrer (« Annuler » par défaut ; « Fermer » quand l'action elle-même est une annulation).
@@ -79,12 +91,14 @@ export let MODAL = null;
  * extraTop : contenu libre affiché avant les champs, extra : après.
  * onSave(valeurs) : renvoyer false pour garder la fenêtre ouverte.
  */
-export function openModal({title, fields, values={}, onSave, onDelete, deleteAsk, extra='', extraTop='', level: niveau=1, wide=false, mail=false, footExtra='', saveLabel='Enregistrer', cancelLabel='Annuler'}){
+export function openModal({title, fields, values={}, onSave, onDelete, deleteAsk, extra='', extraTop='', level: niveau=1, wide=false, mail=false, footExtra='', saveLabel='Enregistrer', cancelLabel='Annuler', dialogId=null}){
   // une rédaction de mail ouverte (panneau non bloquant) n'est jamais remplacée : une autre fenêtre s'ouvre au second niveau
-  const level = niveau === 1 && !mail && $('#modal')?.open && $('#modal').classList.contains('dock') ? 2 : niveau, premier = niveau === 1;
-  const dlg = $(level===2 ? '#modal2' : '#modal');
+  const autre = mail && dialogId && dialogId !== 'modal';   // rédaction supplémentaire, dans sa propre fenêtre
+  const level = autre ? dialogId : niveau === 1 && !mail && $('#modal')?.open && $('#modal').classList.contains('dock') ? 2 : niveau, premier = niveau === 1 && !autre;
+  const dlg = autre ? document.getElementById(dialogId) : $(level===2 ? '#modal2' : '#modal');
   MODALS[level] = {fields, onSave, onDelete, deleteAsk, dlg};
   if (level===1) MODAL = MODALS[1];
+  if (mail) dlg.style.setProperty('--dock-z', String(900 + nMail));   // la dernière rédaction ouverte passe devant
   // mail : fenêtre haute, seul le texte du mail défile (champs en haut, boutons toujours visibles en bas)
   // (chantier v2, §36) mail : panneau de rédaction NON BLOQUANT (le reste de MATRICE reste utilisable : lire l'historique, ouvrir une
   // fiche, changer d'onglet), réductible et agrandissable ; le brouillon est gardé automatiquement (watchModal)

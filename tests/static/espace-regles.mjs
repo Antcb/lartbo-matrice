@@ -21,4 +21,9 @@ eq([E.traitementModif('iban'), E.traitementModif('phone'), E.traitementModif('ss
 eq(E.CHAMPS_MODIFIABLES.includes('payroll_id'), false, 'matricule de paie : tenu par l’équipe');
 eq([E.transitionFacture('transmise', 'validee'), E.transitionFacture('refusee', 'reglee'), E.transitionFacture('validee', 'reglee')], [true, false, true], 'facture de prestataire');
 eq(E.droitsCompte({postes: ['poste_inconnu']}).feuilles && !E.droitsCompte({postes: ['poste_inconnu']}).factures, true, 'poste inconnu : défaut prudent, comme la base');
+// §6 risque 1 (05/12/2026) : la facture de prestataire S'AJOUTE au réel de la ligne (avant : 300 → 450, remplacé)
+eq(E.reportAjoute(300, 450), 750, 'C1-1 : réel 300 € + facture 450 € HT = 750 € (avant v2_19 : 450 €, la pièce existante perdue)');
+eq(E.reportAjoute(null, 450), 450, 'C1-2 : réel inconnu : la facture seule');
+eq(E.reportAjoute(120.1, 0.2), 120.3, 'C1-3 : au centime');
+eq(E.reportAjoute(300, null), 300, 'C1-4 : HT inconnu : rien ajouté, jamais 0 € inventé');
 console.log(`espace-regles : ${n}/${n} essais passés`);

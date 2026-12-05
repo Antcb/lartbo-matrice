@@ -332,8 +332,9 @@ export function editProject(id){
           const ids = S.db.shows.filter(x => x.project_id === id).map(x => x.id);
           await refreshFor('shows', 'project_id', id); await refreshFor('show_payments', 'show_id', ids); render();
           // dates engagées (opérations financières enregistrées) : elles gardent leur mode — dit clairement (lot D1)
-          const kept = S.db.shows.filter(x => x.project_id === id && !x.prod_mode_manual && (x.prod_mode || 'production') !== v.mode && hasFinancialRecord(x.id));
-          if (kept.length) toast(`${kept.length} date${kept.length > 1 ? 's gardent leur' : ' garde son'} mode (${kept.length > 1 ? 'elles ont' : 'elle a'} des opérations financières enregistrées) : ${kept.map(x => x.venue || '').slice(0, 5).join(', ')}${kept.length > 5 ? '…' : ''}.`);
+          // §6.7 (Q10, v2_19) : les dates PASSÉES gardent aussi leur mode
+          const kept = S.db.shows.filter(x => x.project_id === id && !x.prod_mode_manual && (x.prod_mode || 'production') !== v.mode && (hasFinancialRecord(x.id) || (x.date && x.date < today())));
+          if (kept.length) toast(`${kept.length} date${kept.length > 1 ? 's gardent leur' : ' garde son'} mode (passée${kept.length > 1 ? 's' : ''} ou avec des opérations financières enregistrées) : ${kept.map(x => x.venue || '').slice(0, 5).join(', ')}${kept.length > 5 ? '…' : ''}.`);
         }
         return; }
       const row = await insert('projects', v);

@@ -102,7 +102,7 @@ function prodRow(s){
   return `<div class="prod-row${annulee ? ' prod-annulee' : ''} ${open?'open':''}" id="prod-${s.id}">
     <div class="prod-head" data-act="toggleProd" data-id="${s.id}" aria-expanded="${open}">
       <div class="day"><b>${d?String(d.getDate()).padStart(2,'0'):'—'}</b><span>${d?d.toLocaleDateString('fr-FR',{month:'short', year:'2-digit'}):''}</span></div>
-      <div class="what"><b>${esc(s.venue)}</b> ${annulee ? annuleeBadge(s) + ' ' : ''}${booking?'<span class="badge tag">Booking seul</span>':''}${s.structure_id?` <a href="#" class="struct-link" data-act="openStructure" data-id="${s.structure_id}" title="Ouvrir la fiche de la structure">${esc(structName(s.structure_id))} ↗</a>`:''}<div class="sub">${s.spectacle_id ? `${esc(spectacleName(s.spectacle_id))} · ` : ''}${esc([s.city, s.department && '('+s.department+')'].filter(Boolean).join(' '))} · ${esc(s.contract_type||'Contrat ?')} · ${eur2(s.fee_ht)} HT · ${eur2(ttc(s.fee_ht, showVat(s)))} TTC${billWarn(s, booking)}${(n => n ? ` <span class="warn-badge" title="Factures déposées sans ligne sûre : onglet Factures">${n} pièce${n > 1 ? 's' : ''} à rattacher</span>` : '')(piecesToAttach(s).length)}</div></div>
+      <div class="what"><b>${esc(s.venue)}</b> ${annulee ? annuleeBadge(s) + ' ' : ''}${booking?'<span class="badge tag">Booking seul</span>':''}${s.structure_id?` <a href="#" class="struct-link" data-act="openStructure" data-id="${s.structure_id}" title="Ouvrir la fiche de la structure">${esc(structName(s.structure_id))} ↗</a>`:''}<div class="sub">${s.spectacle_id ? `${esc(spectacleName(s.spectacle_id))} · ` : ''}${esc([s.city, s.department && '('+s.department+')'].filter(Boolean).join(' '))} · ${esc(s.contract_type||'Contrat ?')} · ${eur2(s.fee_ht)} HT · ${eur2(ttc(s.fee_ht, showVat(s)))} TTC${!booking && (s.vat_rate == null || s.vat_rate === '') && s.fee_ht != null ? ' <span class="warn-badge" data-tva-defaut title="Taux de TVA de la date non renseigné : 5,5 % appliqué par défaut (CONVENTIONS §6, règle en place) — à confirmer selon les parties">TVA par défaut 5,5 %</span>' : ''}${billWarn(s, booking)}${(n => n ? ` <span class="warn-badge" title="Factures déposées sans ligne sûre : onglet Factures">${n} pièce${n > 1 ? 's' : ''} à rattacher</span>` : '')(piecesToAttach(s).length)}</div></div>
       <div class="progress" title="${checks.filter(c=>c.ok).length}/${checks.length} étapes faites${late.size?` · ${late.size} en retard`:''}">${checks.map(c=>`<i class="${c.ok?'ok':c.late?'late':''}"></i>`).join('')}</div>
       ${stSelect(s)}
       <span class="chev" aria-hidden="true">▸</span>
@@ -357,6 +357,8 @@ function annulBadge(p, s){
 /** Total des factures (acomptes + solde) face au cachet */
 function billFoot(s){
   const b = billingOf(s), ok = Math.abs(b.gap) < 0.01;
+  // §6 (05/12/2026) : cachet inconnu → montants inconnus, jamais « 0 € » ni « il manque 0 € »
+  if ((s.fee_ht == null || s.fee_ht === '') && !b.annule) return `<tfoot><tr class="bill-total warn"><td colspan="12"><span class="warn-badge" data-cachet-inconnu>Cachet non renseigné : les montants calculés sur le cachet (commission, acomptes en %, solde) restent inconnus</span></td></tr></tfoot>`;
   return `<tfoot><tr class="bill-total ${ok ? 'ok' : 'warn'}">
     <td><b>Total factures</b><div class="muted tiny">acomptes + solde</div></td>
     <td class="num"><b>${pct(b.pct)}</b></td><td class="num nowrap"><b>${eur2(b.ht)}</b></td><td></td><td class="num nowrap"><b>${eur2(b.ttc)}</b></td>

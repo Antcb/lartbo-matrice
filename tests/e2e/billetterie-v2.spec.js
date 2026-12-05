@@ -44,9 +44,8 @@ test('Relevé global (recette estimée) puis ventilé : évolution, indicateurs,
   await expect(bloc(page)).toContainText('4 150,00');
   await expect(bloc(page).locator('[data-releves] tbody tr').first()).toContainText('+70');
   await expect(bloc(page)).toContainText('Reste pour le break');
-  const prod = (await db(page, 'shows')).find(s => s.id === 'bt-1').production;
-  expect(prod.tickets.map(t => t.real_qty)).toEqual([130, 60]);
-  expect(prod.real_invitations).toBe(12);
+  // reprise dans le budget : enregistrée après le relevé (attente, jamais lue trop tôt)
+  await expect.poll(async () => { const p = (await db(page, 'shows')).find(s => s.id === 'bt-1').production; return [p.tickets.map(t => t.real_qty), p.real_invitations]; }).toEqual([[130, 60], 12]);
   expectClean(ctx);
 });
 
@@ -58,10 +57,12 @@ test('Frais et encaissements : vendu ≠ encaissé ; annulation d’un relevé a
     window.__DB.ticket_releves.push(structuredClone(r)); S.db.ticket_releves.push(structuredClone(r)); touch('ticket_releves'); (await import('./js/app.js')).render(); }, Y);
   await bloc(page).getByRole('button', { name: 'Frais et encaissements' }).click();
   const m = page.locator('#modal');
+  await expect(m.locator('[name=frais_pct]')).toBeEditable();
   await m.locator('[name=frais_pct]').fill('2');
   await m.locator('[name=enc_montant]').fill('1000');
   await m.locator('[name=enc_origine]').fill('Plateforme fictive');
-  await m.locator('button[type=submit]').click();
+  await expect(m.locator('[name=frais_pct]')).toHaveValue('2');   // (05/12) la fenêtre peut se redessiner à l'ouverture : saisie vérifiée avant l'envoi
+  await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
   await expect(bloc(page)).toContainText('Encaissé');
   await expect(bloc(page)).toContainText('reste à recevoir 3 067,00');   // 4 150 − 83 de frais − 1 000 encaissés
   // annulation : motif obligatoire, jamais effacé

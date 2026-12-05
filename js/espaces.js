@@ -8,7 +8,7 @@
 import { S, touch } from './state.js';
 import { insert, openStored, save, sb } from './data.js';
 import { byId, projName, setting, showLabel } from './selectors.js';
-import { DROITS, DROITS_ESPACE_DEFAUT, POSTES_ESPACE, REPONSES, STATUTS_FACTURE, conflitsDispo, droitsCompte, transitionFacture } from './espace-regles.js';
+import { DROITS, DROITS_ESPACE_DEFAUT, POSTES_ESPACE, REPONSES, STATUTS_FACTURE, conflitsDispo, droitsCompte, reportAjoute, transitionFacture } from './espace-regles.js';
 import { CHAMPS_MODIFIABLES } from './espace-regles.js';
 import { RH_FIELDS } from './rh-fields.js';
 import { labelDe } from './tournees-regles.js';
@@ -54,8 +54,8 @@ export function viewEspaces(){
         <td>${esc(labelDe(STATUTS_FACTURE, f.statut))}${f.reglee_le ? ' le ' + fmtDate(f.reglee_le) : ''}${f.motif ? ` <span class="small">« ${esc(f.motif)} »</span>` : ''}</td>
         <td class="nowrap">${transitionFacture(f.statut, 'validee') ? `<button class="btn sm primary" data-act="espFacture" data-id="${f.id}" data-statut="validee">Valider</button><button class="btn sm ghost" data-act="espFacture" data-id="${f.id}" data-statut="refusee">Refuser</button>` : ''}
           ${transitionFacture(f.statut, 'reglee') ? `<button class="btn sm" data-act="espFacture" data-id="${f.id}" data-statut="reglee">Noter le règlement</button>` : ''}
-          <button class="btn sm ghost" data-act="espRattacher" data-id="${f.id}">Rattacher</button>${f.tournee_id || f.budget_line_id ? `<div class="small muted">${[f.tournee_id ? 'tournée : ' + esc(byId('tournees', f.tournee_id)?.nom || '?') : '', f.budget_line_id ? 'ligne : ' + esc(byId('budget_lines', f.budget_line_id)?.label || '?') : ''].filter(Boolean).join(' · ')}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aucune facture déposée.</p>'}
-      <p class="help">« Rattacher » : tournée et ligne de budget de la facture (R68). Le montant HT d’une facture validée peut être reporté en réel sur la ligne, à ta demande seulement : rien n’est reporté automatiquement, et un montant réel déjà saisi n’est remplacé qu’après confirmation.</p></section>`
+          <button class="btn sm ghost" data-act="espRattacher" data-id="${f.id}">Rattacher</button>${f.reporte_ligne ? ` <button class="btn sm ghost" data-act="espReportRetirer" data-id="${f.id}">Retirer le report</button><div class="small muted" data-reporte>${eur2(f.reporte_ht)} HT ajoutés au réel</div>` : ''}${f.tournee_id || f.budget_line_id ? `<div class="small muted">${[f.tournee_id ? 'tournée : ' + esc(byId('tournees', f.tournee_id)?.nom || '?') : '', f.budget_line_id ? 'ligne : ' + esc(byId('budget_lines', f.budget_line_id)?.label || '?') : ''].filter(Boolean).join(' · ')}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aucune facture déposée.</p>'}
+      <p class="help">« Rattacher » : tournée et ligne de budget de la facture (R68). Le montant HT d’une facture validée peut être reporté en réel sur la ligne, à ta demande seulement : il S’AJOUTE au réel déjà saisi (autres pièces gardées), une seule fois ; « Retirer le report » le soustrait.</p></section>`
     + `<section class="group"><div class="group-head"><h2>Demandes de disponibilité</h2><span class="count">${demandes.filter(d => !d.cloturee).length}</span></div>${demandes.map(d => { const rs = tbl('dispo_reponses').filter(r => r.demande_id === d.id);
       return `<section class="panel pad mb-sm" data-dispo-demande="${d.id}"><p class="m0"><b>${esc(d.message || 'Demande')}</b> · ${esc(projName(d.project_id) || '')} · ${[...(d.dates || []), ...(d.show_ids || []).map(id => byId('shows', id)?.date).filter(Boolean)].map(fmtDate).join(', ')}${d.cloturee ? ' · <span class="badge">close</span>' : ''}</p>
         <p class="small m0">${(d.destinataires || []).map(e => { const r = rs.find(x => x.email === e); return `${esc(nomCompte(e))} : <b>${r ? esc(labelDe(REPONSES, r.reponse)) : 'pas de réponse'}</b>${r?.note ? ' (' + esc(r.note) + ')' : ''}`; }).join(' · ')}</p>
@@ -113,15 +113,29 @@ export const ESP_ACTIONS = {
     const lignes = (S.db.budget_lines || []).filter(l => !l.auto && (ids.has(l.show_id) || (!l.show_id && f.project_id && l.project_id === f.project_id))).map(l => [l.id, `${l.show_id ? showLabel(byId('shows', l.show_id)) : 'Hors date'} · ${l.label || l.category || 'ligne'}`]);
     await openModal({title: `Rattacher la facture ${f.numero || ''}`.trim(), wide: true, values: {tournee_id: f.tournee_id || '', budget_line_id: f.budget_line_id || '', reporter: false},
       fields: [{k: 'tournee_id', label: 'Tournée', type: 'select', options: tournees.map(t => [t.id, t.nom])}, {k: 'budget_line_id', label: 'Ligne de budget', type: 'select', full: true, options: lignes},
-        ...(f.statut === 'validee' || f.statut === 'reglee' ? [{k: 'reporter', label: `Reporter le montant HT (${f.montant_ht == null ? 'non indiqué' : eur2(f.montant_ht)}) en réel sur la ligne`, type: 'checkbox'}] : [])],
+        ...((f.statut === 'validee' || f.statut === 'reglee') && !f.reporte_ligne ? [{k: 'reporter', label: `Ajouter le montant HT (${f.montant_ht == null ? 'non indiqué' : eur2(f.montant_ht)}) au réel de la ligne`, type: 'checkbox'}] : [])],
       onSave: async v => { const l = v.budget_line_id ? byId('budget_lines', v.budget_line_id) : null;
+        if (f.reporte_ligne && (v.budget_line_id || null) !== (f.budget_line_id || null)) return toast('Facture reportée au budget : retire d’abord le report (« Retirer le report »)', true), false;
         if (!(await save('prestataire_factures', f.id, {tournee_id: v.tournee_id || null, budget_line_id: v.budget_line_id || null, ...(l?.show_id ? {show_id: l.show_id} : {})}, {rerender: false}))) return false;
         if (v.reporter && l){
           if (f.montant_ht == null) return toast('Montant HT de la facture non indiqué : rien n’est reporté', true), false;
-          if (l.amount != null && Number(l.amount) !== Number(f.montant_ht) && !(await confirmAsk('Remplacer le réel ?', `La ligne a déjà un réel de ${eur2(l.amount)}. Le remplacer par ${eur2(f.montant_ht)} ?`, 'Remplacer'))) return false;
-          if (!(await save('budget_lines', l.id, {amount: Number(f.montant_ht)}, {rerender: false}))) return false;
+          if (f.reporte_ligne) return toast('Facture déjà reportée sur une ligne : jamais deux fois', true), false;
+          // §6 (05/12/2026) : la facture S'AJOUTE au réel de la ligne (autres pièces gardées), jamais en remplacement
+          const avant = l.amount == null || l.amount === '' ? null : Number(l.amount), apres = reportAjoute(avant, f.montant_ht);
+          if (avant != null && !(await confirmAsk('Ajouter au réel', `Réel de la ligne : ${eur2(avant)} + facture ${eur2(f.montant_ht)} = ${eur2(apres)} HT.`, 'Ajouter'))) return false;
+          const {data, error} = await sb.rpc('prestataire_facture_reporter', {p_id: f.id, p_ligne: l.id, p_ajouter: true});
+          if (error) return toast(error.message, true), false;
+          l.amount = data; Object.assign(f, {reporte_ht: f.montant_ht, reporte_ligne: l.id, reporte_sur_vide: avant == null}); touch('budget_lines'); touch('prestataire_factures');
         }
         render(); return true; }});
+  },
+  /** Retirer le report d'une facture de prestataire : son HT est soustrait de la même ligne (les autres pièces restent) */
+  espReportRetirer: async b => { const f = byId('prestataire_factures', b.dataset.id); if (!f?.reporte_ligne) return;
+    const l = byId('budget_lines', f.reporte_ligne);
+    if (!(await confirmAsk('Retirer le report', `Retirer ${eur2(f.reporte_ht)} HT du réel de la ligne « ${esc(l?.label || 'ligne')} » ?`, 'Retirer'))) return;
+    const {data, error} = await sb.rpc('prestataire_facture_reporter', {p_id: f.id, p_ligne: null, p_ajouter: false}); if (error) return toast(error.message, true);
+    if (l){ l.amount = f.reporte_sur_vide && data != null && Math.abs(data) < 0.005 ? null : data; touch('budget_lines'); }
+    Object.assign(f, {reporte_ht: null, reporte_ligne: null, reporte_le: null, reporte_par: null, reporte_sur_vide: null}); touch('prestataire_factures'); render();
   },
   espFacture: async b => { const f = byId('prestataire_factures', b.dataset.id); if (!f) return; const st = b.dataset.statut;
     if (st === 'refusee'){ const motif = await askText({title: 'Refuser la facture', label: 'Motif (communiqué au prestataire)'}); if (!motif) return; return save('prestataire_factures', f.id, {statut: st, motif}); }

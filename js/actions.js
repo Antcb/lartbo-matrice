@@ -26,7 +26,7 @@ import { reactivateRemindersWindow, createArtistFolder, editContact, prospection
 import { lienStructure, departments, attachmentsOf, byId, eventsOfStructure, placeOfStructure, contactsExclusPartages, filesOf, linkLabel, logsOf, projIds, projNames, publicLink, setting, showLabel, showsFiltered, structName, unreadNotifs } from './selectors.js';
 import { CFG } from './config.js';
 import { propagateCommission } from './commission.js';
-import { payerLabel } from './budget.js';
+import { gardePrevu, payerLabel } from './budget.js';
 import { S, localSet, setProjects, touch } from './state.js';
 import { MODALS, openModal } from './ui/modal.js';
 import { ask, askText, confirmAsk, copyText } from './ui/dialog.js';
@@ -64,7 +64,7 @@ export async function cleanupDraft(){
 
 setSaveGuard(changeBlocked);   // aucune facture émise ne change, par aucun écran (§6.4)
 setInsertGuard(insertBlocked);   // (v1.72) aucune ligne de facturation ajoutée à une date annulée
-setSaveComplement(freezeOnEmit);   // montant figé au moment où la ligne est émise ou versée (lot C1 solde, lot D1 toutes)
+setSaveComplement((t, id, p) => ({...freezeOnEmit(t, id, p), ...gardePrevu(t, id, p)}));   // + estimation initiale gardée (§6, 05/12/2026)   // montant figé au moment où la ligne est émise ou versée (lot C1 solde, lot D1 toutes)
 // Avertissement (lot D1) : cachet, %, TVA ou mode d'une date qui a déjà des factures émises ou des commissions / parts versées.
 // Leurs montants sont figés et ne changeront pas ; on demande quand même une confirmation (fenêtre de l'application, jamais confirm()).
 // corea_share : pas ici — « Valider la part du résultat » montre déjà la commission figée et la régularisation (v1.51)
@@ -111,9 +111,10 @@ export const ACTIONS = {
   ...ANNUL_ACTIONS,
   ...REPORT_ACTIONS,
   employeeCard: t => editEmployee(t.dataset.id),
-  dockReduire: t => t.closest('dialog')?.classList.toggle('reduit'),   // rédaction non bloquante (chantier v2, §36)
+  dockReduire: async t => { const d = t.closest('dialog'); d?.classList.toggle('reduit'); if (d && !d.classList.contains('reduit')) d.style.setProperty('--dock-z', String(1000 + Date.now() % 100000)); (await import('./ui/modal.js')).placerDocks(); },   // rédactions non bloquantes, plusieurs à la fois (§36, §7 du 05/12)
+  ongletsDefiler: t => { const nav = document.querySelector('header .tabs'); if (nav) nav.scrollBy({left: Number(t.dataset.sens) * nav.clientWidth * 0.6, behavior: 'smooth'}); },   // §12 (05/12/2026)
   dockAgrandir: t => { const d = t.closest('dialog'); d?.classList.remove('reduit'); d?.classList.toggle('plein'); },
-  closeModal: t => (t.dataset.level==='2' ? $('#modal2') : $('#modal')).close(),
+  closeModal: t => (t.closest('dialog[id^="modal-mail-"]') || (t.dataset.level==='2' ? $('#modal2') : $('#modal'))).close(),
   // suppression depuis une fenêtre : fenêtre de dialogue de l'application (Q20) — Annuler, Échap ou clic dehors ne suppriment jamais rien
   modalDelete: async t => { const lvl = Number(t.dataset.level||1), m = MODALS[lvl];
     // question éventuellement calculée par le serveur (date, v1.60.3) ; null = suppression refusée (motif déjà affiché)

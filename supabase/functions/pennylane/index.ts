@@ -585,6 +585,8 @@ Deno.serve(async (req) => {
         }
         else if (p.pct != null) amount = Math.round(fee * Number(p.pct)) / 100;
       }
+      // §6 (05/12/2026, v2_19) : cachet non renseigné = montant inconnu, jamais une facture à 0 € (même règle : payment_amount_for, payAmount)
+      if (p.amount == null && (s.fee_ht == null || s.fee_ht === '')) return json({ error: 'Cachet HT de la date non renseigné : le montant de la ligne est inconnu' }, 400);
       if (!amount) return json({ error: 'Montant de la ligne vide' }, 400);
       const tpl = await templates();
       const headerFields = [{ title: 'Projet', value: artist }, { title: 'Date de réalisation', value: frDate(s.date) }];

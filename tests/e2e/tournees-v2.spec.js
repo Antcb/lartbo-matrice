@@ -82,7 +82,8 @@ test('Hébergement et chambres (surcapacité signalée), repas reportés au budg
   await m.locator('[name=depart]').locator('xpath=..').locator('input.dt-txt').fill(`14/03/${Y}`);
   await m.locator('[name=prise_en_charge]').selectOption('production'); await m.locator('[name=cout_prevu]').fill('180');
   await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
-  await expect.poll(async () => (await db(page, 'budget_lines')).filter(l => l.tournee_id === 'to-1').map(l => [l.show_id, l.amount, l.category])).toEqual([['tm-s1', 180, 'Accueil']]);
+  // §6 C4 (05/12/2026) : le coût PRÉVU reste au prévu (avant : 180 € recopiés en réel) ; le réel reste inconnu tant qu'il n'est pas saisi
+  await expect.poll(async () => (await db(page, 'budget_lines')).filter(l => l.tournee_id === 'to-1').map(l => [l.show_id, l.forecast, l.amount ?? null, l.category])).toEqual([['tm-s1', 180, null, 'Accueil']]);
   await page.getByRole('button', { name: 'Ajouter une chambre' }).click();
   await m.locator('[name=type]').selectOption('single');
   await m.locator('input[name=occupants][value="mb-1"]').check({ force: true }); await m.locator('input[name=occupants][value="mb-2"]').check({ force: true });
@@ -246,10 +247,11 @@ test('R14 : coût d’un déplacement payé par L’ArtBo reporté au budget de 
   await page.locator('[data-transport] [data-act="tmTransport"]').click();
   await m.locator('[name=cout]').fill('150'); await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
   await expect.poll(async () => (await lignes()).map(l => l.amount)).toEqual([150]);
-  // (relecture du 04/12) payé par un membre et remboursé par note de frais : la note de frais porte le coût, la ligne revient à zéro
+  // (relecture du 04/12 ; §6 C2 du 05/12) payé par un membre et remboursé par note de frais : seule la note VALIDÉE porte le coût ; aucune
+  // encore → réel inconnu (null, jamais 0 € ni 150 € en double)
   await page.locator('[data-transport] [data-act="tmTransport"]').click();
   await m.locator('[name=payeur]').selectOption('note_de_frais'); await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
-  await expect.poll(async () => (await lignes()).map(l => l.amount)).toEqual([0]);
+  await expect.poll(async () => (await lignes()).map(l => l.amount ?? null)).toEqual([null]);
   await page.locator('[data-transport] [data-act="tmTransport"]').click();
   await m.locator('[name=payeur]').selectOption('artbo'); await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
   await expect.poll(async () => (await lignes()).map(l => l.amount)).toEqual([150]);
@@ -257,5 +259,67 @@ test('R14 : coût d’un déplacement payé par L’ArtBo reporté au budget de 
   await page.locator('[data-transport] [data-act="tmTransport"]').click();
   await m.locator('[name=trajet_id]').selectOption('tj-1'); await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
   await expect.poll(async () => (await lignes()).map(l => l.amount)).toEqual([0]);
+  expectClean(ctx);
+});
+
+test('§9 (v2_20) : régisseur sans accès financier — logistique consultable et modifiable, aucun montant affiché ni écrit, publication possible, versions lues sans finances', async ({ page }) => {
+  const ctx = await preparePage(page);
+  await page.addInitScript(() => { window.__DROITS = { modules: { tournees: ['consultation', 'creation', 'modification'] }, financier: false, administratif: false, projets: null, profil: 'Tour management' }; });
+  await page.goto('/index.html');
+  await expect(page.locator('nav.tabs')).toBeVisible();
+  await seed(page);
+  await page.evaluate(async y => { const { S, touch } = await import('./js/state.js');
+    const put = (t, r) => { window.__DB[t] = window.__DB[t] || []; S.db[t] = S.db[t] || []; window.__DB[t].push(structuredClone(r)); S.db[t].push(structuredClone(r)); };
+    put('tournees', { id: 'to-9', project_id: 'art-a', nom: 'Tournée régie', show_ids: ['tm-s1'], debut: `${y}-03-13`, fin: `${y}-03-13`, isolee: false, jours: {}, sequences: [], materiel: [] });
+    put('tournee_transports', { id: 'tr-9', tournee_id: 'to-9', type: 'train', libelle: 'Train fictif', date: `${y}-03-13`, depart: 540, arrivee: 720, tz: 'Europe/Paris', lieu_depart: 'Gare A', lieu_arrivee: 'Gare B', passagers: [], etapes: [], billets: [], payeur: 'artbo' });
+    put('tournee_publications', { id: 'pub-9', tournee_id: 'to-9', version: 1, publie_le: `${y}-01-01T10:00:00Z`, publie_par: 'compta@example.com', note: null,
+      contenus: { general: { jours: [{ finances: { cachet_ht: 3000 }, lieu: { nom: 'Salle Exemple' } }] }, membres: {} } });
+    ['tournees', 'tournee_transports', 'tournee_publications'].forEach(touch);
+    S.tourneePage = 'to-9'; S.tab['tm:to-9'] = 'transports'; (await import('./js/app.js')).go('tournees'); }, Y);
+  const t = page.locator('[data-transports]');
+  await expect(t).toContainText('Gare A');
+  await expect(t.locator('th', { hasText: 'Coût' })).toHaveCount(0);
+  // modification de la logistique : aucun champ de montant, rien d'écrit dans les coûts ni dans les budgets
+  const m = page.locator('#modal');
+  await page.locator('[data-transport] [data-act="tmTransport"]').click();
+  await expect(m.locator('[name=cout]')).toHaveCount(0);
+  await m.locator('[name=lieu_arrivee]').fill('Gare C'); await m.locator('button[type=submit]').click(); await expect(m).not.toBeVisible();
+  await expect.poll(async () => (await db(page, 'tournee_transports')).find(x => x.id === 'tr-9')?.lieu_arrivee).toBe('Gare C');
+  const tr = (await db(page, 'tournee_transports')).find(x => x.id === 'tr-9');
+  expect('cout' in tr && tr.cout != null).toBe(false);
+  expect(tr.payeur).toBe('artbo');   // payeur existant gardé (champ réservé à l'accès financier)
+  expect((await db(page, 'tournee_couts'))).toEqual([]);
+  expect((await db(page, 'budget_lines')).filter(l => l.tournee_id === 'to-9')).toEqual([]);
+  // versions publiées : lues par la fonction du serveur, sans rubriques financières
+  await page.evaluate(async () => { const { S } = await import('./js/state.js'); S.tab['tm:to-9'] = 'feuilles'; (await import('./js/app.js')).render(); });
+  await expect.poll(() => page.evaluate(() => window.__calls.some(c => c.rpc === 'tournee_publications_logistique'))).toBe(true);
+  await expect(page.locator('.group', { hasText: 'Versions publiées' })).toContainText('n° 1');
+  // lien « vision générale » (finances) : non proposé
+  await page.getByRole('button', { name: 'Lien privé' }).click();
+  await expect(m.locator('[name=membre] option', { hasText: 'Vision générale' })).toHaveCount(0);
+  await m.locator('button', { hasText: /Annuler|Fermer/ }).first().click().catch(() => {});
+  expectClean(ctx);
+});
+
+test('§10 (A18) : annonce aussi par mail — fenêtre de rédaction préremplie (copie cachée), jamais envoyée seule ; rappel proposé aux non-lecteurs', async ({ page }) => {
+  const ctx = await openApp(page);
+  await seed(page);
+  await page.evaluate(async y => { const { S, touch } = await import('./js/state.js');
+    const put = (t, r) => { window.__DB[t] = window.__DB[t] || []; S.db[t] = S.db[t] || []; window.__DB[t].push(structuredClone(r)); S.db[t].push(structuredClone(r)); };
+    put('tournees', { id: 'to-an', project_id: 'art-a', nom: 'Tournée annonce', show_ids: ['tm-s1'], debut: `${y}-03-13`, fin: `${y}-03-13`, isolee: false, jours: {}, sequences: [], materiel: [] });
+    put('tournee_membres', { id: 'm-a', tournee_id: 'to-an', nom: 'Alex Fictif', poste: 'musicien', mail: 'alex@example.com', sort: 0 });
+    put('tournee_membres', { id: 'm-b', tournee_id: 'to-an', nom: 'Bo Exemple', poste: 'technicien', mail: 'bo@example.com', sort: 1 });
+    ['tournees', 'tournee_membres'].forEach(touch);
+    S.tourneePage = 'to-an'; S.tab['tm:to-an'] = 'annonces'; (await import('./js/app.js')).go('tournees'); }, Y);
+  const m = page.locator('#modal');
+  await page.getByRole('button', { name: 'Nouvelle annonce' }).click();
+  await m.locator('[name=titre]').fill('Départ avancé de 30 minutes');
+  await m.locator('[name=par_mail]').check();
+  await m.locator('button[type=submit]').click();
+  const f = page.locator('#modal');   // la fenêtre de rédaction prend la place de la fenêtre de l'annonce (fermée)
+  await expect(f.locator('#mc-subj')).toHaveValue(/Tournée annonce : Départ avancé/);
+  await expect(f).toContainText('alex@example.com'); await expect(f).toContainText('bo@example.com');
+  expect(await page.evaluate(() => window.__calls.filter(c => /envoyer|send/.test(JSON.stringify(c.body || c.args || ''))).length)).toBe(0);
+  await expect(page.locator('[data-act="tmAnnonceRelancer"]')).toHaveCount(1);   // aucun n'a confirmé la lecture : rappel proposé
   expectClean(ctx);
 });

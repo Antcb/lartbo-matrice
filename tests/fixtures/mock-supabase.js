@@ -174,9 +174,19 @@
     // chantier v2 §64–§68 (imitation simplifiée des fonctions espace_*, migration v2_09) : window.__ESPACE = réponse d'espace_donnees
     espace_donnees: () => window.__ESPACE || { etat: 'sans_acces' },
     mes_droits: () => window.__DROITS ?? null,   // chantier v2 §16 : droits du compte (null = tous)
+    // v2_20 (§9, 05/12/2026) : versions publiées SANS rubriques financières (imitation de tournee_publications_logistique)
+    tournee_publications_logistique: ({ p_tournee }) => { const sans = j => Array.isArray(j) ? j.map(sans) : j && typeof j === 'object' ? Object.fromEntries(Object.entries(j).filter(([k]) => !['finances', 'cout', 'cout_prevu', 'cout_reel', 'montant', 'payeur', 'prise_en_charge', 'cachet_ht'].includes(k)).map(([k, v]) => [k, sans(v)])) : j;
+      return (DB.tournee_publications || []).filter(p => p.tournee_id === p_tournee).map(p => ({ ...p, contenus: sans(p.contenus) })); },
     espace_dispo: () => true, espace_dispo_repondre: () => true, espace_annonce_lue: () => true, espace_invitation: () => 'id-invitation',
     espace_modif: ({ p_champ }) => ['email', 'iban', 'bic', 'ssn', 'first_name', 'last_name', 'id_no', 'passport_no'].includes(p_champ) ? 'a_valider' : 'appliquee',
     espace_depense: () => 'id-depense', espace_facture: () => 'id-facture',
+    // v2_19 (§6, 05/12/2026) : imitation de prestataire_facture_reporter — le HT S'AJOUTE au réel ; retrait = soustraction
+    prestataire_facture_reporter: ({ p_id, p_ligne, p_ajouter }) => { const f = DB.prestataire_factures.find(x => x.id === p_id);
+      if (p_ajouter){ if (f.reporte_ligne) throw Object.assign(new Error('Facture déjà reportée sur une ligne : retire d’abord ce report'), { code: 'P0001' });
+        const l = DB.budget_lines.find(x => x.id === p_ligne); const v = Math.round(((l.amount == null ? 0 : Number(l.amount)) + Number(f.montant_ht)) * 100) / 100;
+        Object.assign(f, { reporte_ht: f.montant_ht, reporte_ligne: l.id, reporte_sur_vide: l.amount == null }); l.amount = v; return v; }
+      const l = DB.budget_lines.find(x => x.id === f.reporte_ligne); const v = l.amount == null ? null : Math.round((Number(l.amount) - Number(f.reporte_ht)) * 100) / 100;
+      l.amount = f.reporte_sur_vide && v != null && Math.abs(v) < 0.005 ? null : v; Object.assign(f, { reporte_ht: null, reporte_ligne: null, reporte_sur_vide: null }); return v; },
     espace_modif_traiter: ({ p_id, p_valider }) => { const m = DB.espace_modifs.find(x => x.id === p_id); if (m) m.statut = p_valider ? 'appliquee' : 'refusee'; return p_valider ? 'appliquee' : 'refusee'; },
     // chantier v2 §61 (imitation de route_get / route_lu, migration v2_08) : dernière version publiée pour le destinataire du lien
     route_get: ({ p_token }) => { const l = DB.tournee_liens.find(x => x.token === p_token); if (!l) return { etat: 'inconnu' }; if (l.revoque_le) return { etat: 'revoque' };

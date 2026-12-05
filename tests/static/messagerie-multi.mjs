@@ -12,6 +12,9 @@ const recu = {to: [{email: 'Contact@Pyrprod-fictif.invalid'}], message_id: '<m2@
 eq(M.identiteParDefaut(recu, ids).adresse, 'contact@pyrprod-fictif.invalid', 'réponse proposée depuis l’adresse qui a reçu');
 eq(M.enTetesReponse(recu), {in_reply_to: '<m2@ovh>', references: '<m1@x> <m2@ovh>', subject: 'Re: Date du 13 mars'}, 'réponse depuis une autre adresse : même fil');
 eq(M.enTetesReponse({subject: 'RE: x', message_id: '<a>'}).subject, 'RE: x', 'jamais « Re: Re: »');
+// §7 (05/12/2026) : message IMAP (identifiant = Message-ID) et message Gmail (rfc_id, refs) : le fil est gardé quel que soit l'expéditeur choisi
+eq(M.enTetesReponse({id: '<p1@pyrprod.fr>', subject: 'Contrat'}), {in_reply_to: '<p1@pyrprod.fr>', references: '<p1@pyrprod.fr>', subject: 'Re: Contrat'}, 'M7-1 : message IMAP sans champ message_id (avant : in_reply_to vide, fil perdu)');
+eq(M.enTetesReponse({id: '18c2f', rfc_id: '<g2@mail.gmail.com>', refs: ['<g1@x>'], subject: 'Re: Date'}), {in_reply_to: '<g2@mail.gmail.com>', references: '<g1@x> <g2@mail.gmail.com>', subject: 'Re: Date'}, 'M7-2 : message Gmail : rfc_id et refs');
 const msgs = [{id: 1, message_id: '<m1@x>', date: '2027-01-01', compte_id: 'ovh'}, {id: 2, message_id: '<m2@ovh>', in_reply_to: '<m1@x>', references: '<m1@x>', date: '2027-01-02', compte_id: 'ovh'},
   {id: 3, message_id: '<m3@gmail>', in_reply_to: '<m2@ovh>', references: '<m1@x> <m2@ovh>', date: '2027-01-03', compte_id: 'gm'}, {id: 4, message_id: '<m3@gmail>', date: '2027-01-03', compte_id: 'gm'},
   {id: 5, message_id: '<autre@x>', date: '2026-12-01'}];

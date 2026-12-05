@@ -29,7 +29,7 @@ const TABLES = ['app_users', 'settings', 'partners', 'projects', 'structures', '
   'trajets',
   'ticket_releves',
   'ndf_notes', 'ndf_depenses', 'ndf_avances',
-  'tournees', 'tournee_membres', 'tournee_evenements', 'tournee_hebergements', 'tournee_repas', 'tournee_transports', 'materiel', 'ata_carnets', 'guest_demandes', 'tournee_publications', 'tournee_liens', 'tournee_annonces', 'tournee_regimes',
+  'tournees', 'tournee_membres', 'tournee_evenements', 'tournee_hebergements', 'tournee_repas', 'tournee_transports', 'materiel', 'ata_carnets', 'guest_demandes', 'tournee_publications', 'tournee_liens', 'tournee_annonces', 'tournee_regimes', 'tournee_couts',
   'espace_comptes', 'espace_dispos', 'dispo_demandes', 'dispo_reponses', 'espace_modifs', 'prestataire_factures',
   'organisations', 'profils', 'utilisateur_profils', 'journal_modifs', 'corbeille',
   'mail_comptes', 'mail_rattachements', 'mail_brouillons',

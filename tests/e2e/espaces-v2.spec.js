@@ -94,7 +94,7 @@ test('Page personnelle sans session : connexion par adresse puis code (aucun mot
   expectClean(ctx);
 });
 
-test('R68 : facture de prestataire rattachée à une tournée et à une ligne de budget ; report du HT en réel seulement sur demande, réel existant remplacé après confirmation', async ({ page }) => {
+test('R68 + §6 C1 : facture de prestataire rattachée ; report du HT sur demande, AJOUTÉ au réel existant (jamais remplacé), une seule fois, retirable', async ({ page }) => {
   const ctx = await openApp(page);
   await page.evaluate(async () => { const { S, touch } = await import('./js/state.js');
     const put = (t, r) => { window.__DB[t].push(structuredClone(r)); S.db[t].push(structuredClone(r)); };
@@ -114,7 +114,14 @@ test('R68 : facture de prestataire rattachée à une tournée et à une ligne de
   // report demandé : réel déjà saisi → confirmation
   await f.getByRole('button', { name: 'Rattacher' }).click();
   await m.locator('input[name=reporter]').check({ force: true }); await m.locator('button[type=submit]').click();
-  await page.locator('dialog.ask button', { hasText: 'Remplacer' }).click();
-  await expect.poll(async () => (await db(page, 'budget_lines')).find(l => l.id === 'bl-r').amount).toBe(250);
+  await expect(page.locator('dialog.ask')).toContainText('180,00 € + facture 250,00 € = 430,00 € HT');
+  await page.locator('dialog.ask button', { hasText: 'Ajouter' }).click();
+  // avant v2_19 : 250 € (la pièce de 180 € était perdue) ; après : 180 + 250 = 430 €
+  await expect.poll(async () => (await db(page, 'budget_lines')).find(l => l.id === 'bl-r').amount).toBe(430);
+  await expect(f).toContainText('250,00 € HT ajoutés au réel');
+  // une seule fois : la case n'est plus proposée ; retrait : 430 − 250 = 180 €
+  await f.getByRole('button', { name: 'Rattacher' }).click(); await expect(m.locator('input[name=reporter]')).toHaveCount(0); await page.keyboard.press('Escape'); await expect(m).not.toBeVisible();
+  await f.getByRole('button', { name: 'Retirer le report' }).click(); await page.locator('dialog.ask button', { hasText: 'Retirer' }).click();
+  await expect.poll(async () => (await db(page, 'budget_lines')).find(l => l.id === 'bl-r').amount).toBe(180);
   expectClean(ctx);
 });

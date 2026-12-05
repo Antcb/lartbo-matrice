@@ -41,7 +41,7 @@ export function dossiersHTML(){
   const c = compteImap(); if (!c) return '';
   const ds = D.dossiers[c.id], suivis = new Set(c.dossiers?.suivis || []);
   return `<div class="mail-dossiers" data-dossiers="${c.id}"><b class="small">Dossiers de ${esc(c.nom || c.adresse)}</b>
-    ${ds ? ds.map(d => `<div class="small">${esc(d.nom)}${d.special ? ` <span class="muted">(${esc(d.special.replace('\\', ''))})</span>` : ''}
+    ${ds ? ds.map(d => `<div class="small mail-dossier" data-drop-dossier="${esc(d.nom)}" data-c="${c.id}" title="Glisse des conversations ici pour les déplacer">${esc(d.nom)}${d.special ? ` <span class="muted">(${esc(d.special.replace('\\', ''))})</span>` : ''}
       ${d.special || /^inbox$/i.test(d.nom) ? '' : `<label class="check"><input type="checkbox" data-change="imapSuivi" data-c="${c.id}" data-d="${esc(d.nom)}" ${suivis.has(d.nom) ? 'checked' : ''}> synchronisé</label>
         <button class="btn sm ghost" data-act="imapDossierRenommer" data-c="${c.id}" data-d="${esc(d.nom)}">Renommer</button><button class="btn sm ghost" data-act="imapDossierSupprimer" data-c="${c.id}" data-d="${esc(d.nom)}">Supprimer</button>`}</div>`).join('')
       : `<button class="btn sm ghost" data-act="imapDossiers" data-c="${c.id}">Afficher les dossiers</button>`}
@@ -120,7 +120,7 @@ export const IMAP_ACTIONS = {
     const id = compteId(rows[0].mailbox), op = t.dataset.op;
     if (rows.some(r => compteId(r.mailbox) !== id)) return toast('Sélection sur plusieurs comptes : traite un compte à la fois', true);
     if (op === 'rattacher') return rattacherGroupe(rows);
-    let vers = null; if (op === 'deplacer'){ vers = await choisirDossier(id, `Déplacer ${rows.length} conversation(s) vers`); if (!vers) return; }
+    let vers = null; if (op === 'deplacer'){ vers = await choisirDossier(id, `Déplacer ${rows.length} conversation(s) vers`); if (!vers) return; return deplacerVers(rows, id, vers); }
     let n = 0, ko = '';
     for (const [dossier, uids] of parDossier(rows)){ if (op === 'deplacer' && dossier === vers) continue;
       const r = op === 'deplacer' ? await invoque('deplacer', id, {dossier, uids, vers})
@@ -135,6 +135,25 @@ export const IMAP_ACTIONS = {
     const {error} = await sb.from('mail_brouillons').update({envoi_etat: 'annule', version: (e.version || 1) + 1}).eq('id', e.id);
     if (error) return toast('Annulation impossible : ' + error.message, true); D.envois = null; toast('Envoi annulé'); render(); },
 };
+/** Déplacement sur le serveur (bouton « Déplacer… » ou glisser-déposer sur un dossier) : jamais d'effacement */
+async function deplacerVers(rows, id, vers){
+  let n = 0, ko = '';
+  for (const [dossier, uids] of parDossier(rows)){ if (dossier === vers) continue;
+    const r = await invoque('deplacer', id, {dossier, uids, vers}); if (r.ok) n += uids.length; else ko = r.error; }
+  await rafraichir(id); D.selection.clear();
+  toast(ko ? `${n} message(s) déplacé(s) ; erreur : ${ko}` : `${n} message(s) déplacé(s) vers « ${vers} »`, !!ko); render();
+}
+// (05/12/2026, §7) glisser-déposer d'une conversation (ou de la sélection) sur un dossier du compte ; « Déplacer… » reste l'équivalent au clavier
+document.addEventListener('dragstart', e => { const el = e.target.closest?.('[data-drag-mail]'); if (!el) return;
+  const ids = D.selection.has(el.dataset.dragMail) ? [...D.selection] : [el.dataset.dragMail];
+  e.dataTransfer.setData('text/x-matrice-mail', JSON.stringify(ids)); e.dataTransfer.effectAllowed = 'move'; });
+document.addEventListener('dragover', e => { const z = e.target.closest?.('[data-drop-dossier]'); if (!z || !e.dataTransfer?.types?.includes('text/x-matrice-mail')) return; e.preventDefault(); z.classList.add('drop-ok'); });
+document.addEventListener('dragleave', e => e.target.closest?.('[data-drop-dossier]')?.classList.remove('drop-ok'));
+document.addEventListener('drop', async e => { const z = e.target.closest?.('[data-drop-dossier]'); if (!z) return; z.classList.remove('drop-ok');
+  let ids = []; try { ids = JSON.parse(e.dataTransfer.getData('text/x-matrice-mail') || '[]'); } catch { return; } if (!ids.length) return; e.preventDefault();
+  const rows = (S.db.mail_threads || []).filter(r => ids.includes(r.id) && compteId(r.mailbox) === z.dataset.c);
+  if (rows.length !== ids.length) return toast('Seules les conversations de ce compte se déplacent dans ses dossiers', true);
+  await deplacerVers(rows, z.dataset.c, z.dataset.dropDossier); });
 async function majSuivis(c, suivis){
   const dossiers = {...(c.dossiers || {}), suivis};
   const {error} = await sb.from('mail_comptes').update({dossiers}).eq('id', c.id); if (error) return toast('Réglage non enregistré : ' + error.message, true);

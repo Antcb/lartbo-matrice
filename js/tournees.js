@@ -9,11 +9,13 @@ import { S, touch } from './state.js';
 import { insert, openStored, remove, save, sb } from './data.js';
 import { byId, linksOfStructure, linkRole, projName, publicLink, setting, showCoords, showLabel } from './selectors.js';
 import { isProductionShow, prodOf } from './production-budget.js';
-import { coutVehicule } from './trajets-regles.js';
+import { coutVehicule, repartir } from './trajets-regles.js';
+import { reelNdfLie } from './ndf-regles.js';
+import { isBookingShow } from './calc.js';
 import { prixCarburant, vehicules } from './trajets.js';
 import { geocode, route } from './geo.js';
 import { CHAMBRES, ETATS_MATERIEL, MOMENTS, POSTES, PRISES, PROVENANCES, RUBRIQUES, TRANSPORTS, TYPES_EVT, ataEcheances, ataListe, capaciteChambre, conflits, controleChambres,
-  controleTransport, decaler, destinataires, droitsMembre, DROITS_DEFAUT, dupliquer, feuilleDeRoute, guestControle, guestEtat, hm, instant, labelDe, liensCarte, lignesBudgetRepas,
+  controleTransport, decaler, montantTransport, montantsHebergement, destinataires, droitsMembre, DROITS_DEFAUT, dupliquer, feuilleDeRoute, guestControle, guestEtat, hm, instant, labelDe, liensCarte, lignesBudgetRepas,
   listeChargement, num, parseHm, posteLabel, present, prochainsDeparts, resoudre, routeCompatible, totauxRepas, typeLabel } from './tournees-regles.js';
 import { openModal } from './ui/modal.js';
 import { askText, confirmAsk, copyText } from './ui/dialog.js';
@@ -21,6 +23,7 @@ import { tabsBar, curTab, viewHead } from './ui/bits.js';
 import { downloadCSV, esc, eur2, fmtDate, fmtShort, today, toast } from './utils.js';
 import { render } from './app.js';
 import { feuilleHTML } from './feuille-rendu.js';
+import { accesFinancier } from './securite.js';
 import { conflitsMembre } from './espaces.js';
 export { feuilleHTML };
 
@@ -29,7 +32,30 @@ export const gestionnaires = () => { const v = setting('tm_gestionnaires'); retu
 export const estGestionnaire = () => gestionnaires().includes(String(S.user?.email || '').toLowerCase());
 const cfgPostes = () => { const v = setting('tm_postes'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
 const tbl = t => S.db[t] || [];
-const de = (t, id) => tbl(t).filter(x => x.tournee_id === id);
+/** §9 (05/12/2026, v2_20) : les MONTANTS de la logistique sont dans « tournee_couts » (module Tour Management + accès financier) ;
+ *  les tables logistiques n'en contiennent plus. Lecture : montants fusionnés à la ligne (null si le compte n'y a pas accès). */
+const COUTS = {tournee_transports: ['transport', ['cout']], tournee_hebergements: ['hebergement', ['cout_prevu', 'cout_reel']], tournee_repas: ['repas', ['montant']]};
+const coutDe = (objet, id) => tbl('tournee_couts').find(c => c.objet === objet && c.objet_id === id) || null;
+export const avecCouts = (t, x) => { if (!x || !COUTS[t]) return x; const [objet, champs] = COUTS[t], c = coutDe(objet, x.id);
+  return {...x, ...Object.fromEntries(champs.map(k => [k, c ? c[k] ?? null : null]))}; };
+const sansCouts = (t, row) => { const r = {...row}; for (const k of (COUTS[t] || [, []])[1]) delete r[k]; return r; };
+const byIdC = (t, id) => avecCouts(t, byId(t, id));
+/** Versions publiées : complètes avec l'accès financier ; sinon lues SANS rubriques financières (fonction du serveur, v2_20) */
+const PUBS_LOG = {};
+export function pubsDe(t){
+  if (accesFinancier()) return de('tournee_publications', t.id);
+  if (!PUBS_LOG[t.id]){ PUBS_LOG[t.id] = {liste: [], charge: false};
+    sb.rpc('tournee_publications_logistique', {p_tournee: t.id}).then(({data, error}) => { if (error) return; PUBS_LOG[t.id] = {liste: data || [], charge: true}; render(); }); }
+  return PUBS_LOG[t.id].liste;
+}
+/** Enregistre les montants d'un élément (accès financier seulement ; sinon rien n'est écrit et les montants existants restent) */
+async function enregistrerCouts(t, tourneeId, id, valeurs){
+  if (!accesFinancier() || !COUTS[t]) return;
+  const [objet, champs] = COUTS[t], v = Object.fromEntries(champs.map(k => [k, valeurs[k] ?? null])), c = coutDe(objet, id);
+  if (c){ if (champs.some(k => (c[k] == null ? null : Number(c[k])) !== (v[k] == null ? null : Number(v[k])))) await save('tournee_couts', c.id, v, {rerender: false}); }
+  else if (champs.some(k => v[k] != null)) await insert('tournee_couts', {tournee_id: tourneeId, objet, objet_id: id, ...v});
+}
+const de = (t, id) => tbl(t).filter(x => x.tournee_id === id).map(x => avecCouts(t, x));
 const membresDe = id => de('tournee_membres', id).sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || String(a.nom).localeCompare(String(b.nom)));
 const nomM = id => byId('tournee_membres', id)?.nom || '—';
 const showsDe = t => (t.show_ids || []).map(id => byId('shows', id)).filter(Boolean).sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -59,7 +85,7 @@ export function ctxTournee(t){
         lat: co?.[0] ?? null, lng: co?.[1] ?? null, liens: co ? liensCarte({lat: co[0], lng: co[1]}) : null} : (c.lieu ? {nom: c.lieu} : null),
       contacts_locaux: [...contacts, ...(c.contacts_locaux || [])], technique: c.technique || null, acces: c.acces || null, consignes: c.consignes || null,
       documents: c.documents || [], vers_suivant: c.vers_suivant || null,
-      finances: s ? {cachet_ht: s.fee_ht ?? null, contrat: s.contract_type || null} : null};
+      finances: s && accesFinancier() ? {cachet_ht: s.fee_ht ?? null, contrat: s.contract_type || null} : null};
   });
   return {tournee: t, membres, jours, evts: de('tournee_evenements', t.id), hebergements: de('tournee_hebergements', t.id), repas: de('tournee_repas', t.id),
     transports: de('tournee_transports', t.id), cfgPostes: cfgPostes()};
@@ -84,7 +110,7 @@ const ONGLETS = [['planning', 'Planning'], ['equipe', 'Équipe'], ['hebergements
 function pageTournee(t){
   const ctx = ctxTournee(t), key = 'tm:' + t.id, tab = curTab(key, 'planning');
   const dep = prochainsDeparts(ctx.evts, ctx.transports, Date.now(), 24);
-  const pubs = de('tournee_publications', t.id), derniere = pubs.sort((a, b) => b.version - a.version)[0];
+  const pubs = [...pubsDe(t)], derniere = pubs.sort((a, b) => b.version - a.version)[0];
   const body = {planning: planningHTML, equipe: equipeHTML, hebergements: hebergementsHTML, repas: repasHTML, transports: transportsHTML, carte: carteHTML,
     materiel: materielHTML, ata: ataHTML, invitations: invitationsHTML, feuilles: feuillesHTML, annonces: annoncesHTML}[tab] || planningHTML;
   return viewHead(t.nom, {sub: `${esc(projName(t.project_id) || '')}${t.isolee ? ' · date isolée' : ''} · ${derniere ? `version publiée n° ${derniere.version} du ${fmtDate(derniere.publie_le)}` : 'jamais publiée'} · les modifications restent en préparation jusqu’à la publication`,
@@ -133,7 +159,7 @@ function hebergementsHTML(t, ctx){
     ${ch.alertes.map(a => `<p class="warn-txt small m0">${esc(a.texte)}${a.membre ? ' : ' + esc(nomM(a.membre)) + ' (' + fmtDate(a.nuit) + ')' : ''}</p>`).join('')}
     ${ch.nonLoges.length ? `<p class="small muted">Sans chambre : ${[...new Set(ch.nonLoges.map(x => `${nomM(x.membre)} (${fmtDate(x.nuit)})`))].map(esc).join(', ')}</p>` : ''}
     ${ctx.hebergements.sort((a, b) => String(a.arrivee).localeCompare(String(b.arrivee))).map(h => `<section class="panel pad mb-sm" data-heb="${h.id}"><p class="m0"><b>${esc(h.nom)}</b> · ${h.arrivee ? fmtDate(h.arrivee) : '?'} → ${h.depart ? fmtDate(h.depart) : '?'}${h.adresse ? ' · ' + esc(h.adresse) : ''}${h.reservation ? ' · réservation ' + esc(h.reservation) : ''}</p>
-      <p class="small m0">${h.petit_dejeuner ? 'Petit-déjeuner : ' + esc(h.petit_dejeuner) + ' · ' : ''}${h.parking ? 'Parking : ' + esc(h.parking) + ' · ' : ''}${h.prise_en_charge ? 'Pris en charge : ' + esc(h.prise_en_charge) + ' · ' : ''}prévu ${eur2(h.cout_prevu)} · réel ${eur2(h.cout_reel)}</p>
+      <p class="small m0">${h.petit_dejeuner ? 'Petit-déjeuner : ' + esc(h.petit_dejeuner) + ' · ' : ''}${h.parking ? 'Parking : ' + esc(h.parking) + ' · ' : ''}${h.prise_en_charge ? 'Pris en charge : ' + esc(h.prise_en_charge) + ' · ' : ''}${accesFinancier() ? `prévu ${eur2(h.cout_prevu)} · réel ${eur2(h.cout_reel)}` : ''}</p>
       <ul class="m0">${(h.chambres || []).map(c => `<li data-chambre="${esc(c.id)}">${esc(labelDe(CHAMBRES, c.type))}${c.numero ? ' n° ' + esc(c.numero) : ''} (${capaciteChambre(c) ?? '?'} pl.) : ${(c.occupants || []).map(nomM).map(esc).join(', ') || '<span class="muted">libre</span>'} <button class="btn sm ghost" data-act="tmChambre" data-h="${h.id}" data-id="${esc(c.id)}">Modifier</button></li>`).join('')}</ul>
       <div class="vh-actions"><button class="btn sm" data-act="tmChambre" data-h="${h.id}">Ajouter une chambre</button><button class="btn sm ghost" data-act="tmHeb" data-t="${t.id}" data-id="${h.id}">Modifier</button></div></section>`).join('') || '<p class="muted">Aucun hébergement.</p>'}`;
 }
@@ -141,11 +167,12 @@ function hebergementsHTML(t, ctx){
 /* ── repas ── */
 function repasHTML(t, ctx){
   const tr = totauxRepas(ctx.repas);
-  return `<div class="vh-actions mb-sm"><button class="btn sm primary" data-act="tmRepas" data-t="${t.id}">Saisir des repas</button><button class="btn sm" data-act="tmRepasBudget" data-t="${t.id}">Reporter dans les budgets</button></div>
+  return `<div class="vh-actions mb-sm"><button class="btn sm primary" data-act="tmRepas" data-t="${t.id}">Saisir des repas</button>${accesFinancier() ? `<button class="btn sm" data-act="tmRepasBudget" data-t="${t.id}">Reporter dans les budgets</button>` : ''}</div>${accesFinancier() ? '' : '<p class="help" data-sans-finances>Montants et budgets : réservés à l’accès financier (la logistique reste entièrement consultable et modifiable).</p>'}
     ${tr.doublons.length ? `<p class="warn-txt small">${tr.doublons.length} repas saisi(s) deux fois : compté(s) une fois.</p>` : ''}
     ${ctx.jours.map(j => { const rs = ctx.repas.filter(r => r.date === j.date); if (!rs.length) return ''; const d = tr.parDate[j.date] || {};
-      return `<section class="panel pad mb-sm" data-repas-jour="${j.date}"><p class="m0"><b>${esc(fmtShort(j.date))}</b> · production ${eur2(d.production)} · per diem ${eur2(d.per_diem)}${d.aIndiquer ? ` · <span class="warn-txt">${d.aIndiquer} montant(s) à indiquer</span>` : ''}</p>
-        <div class="tbl-wrap"><table><thead><tr><th>Personne</th><th>Moment</th><th>Prise en charge</th><th class="num">Montant</th><th></th></tr></thead><tbody>${rs.sort((a, b) => String(a.moment).localeCompare(String(b.moment))).map(r => `<tr><td>${esc(nomM(r.membre_id))}</td><td>${esc(labelDe(MOMENTS, r.moment))}</td><td>${esc(labelDe(PRISES, r.prise))}</td><td class="num">${r.montant == null ? '—' : eur2(r.montant)}</td><td><button class="btn sm ghost" data-act="tmRepasSuppr" data-id="${r.id}">Retirer</button></td></tr>`).join('')}</tbody></table></div></section>`; }).join('') || '<p class="muted">Aucun repas saisi.</p>'}
+      const fin = accesFinancier();
+      return `<section class="panel pad mb-sm" data-repas-jour="${j.date}"><p class="m0"><b>${esc(fmtShort(j.date))}</b>${fin ? ` · production ${eur2(d.production)} · per diem ${eur2(d.per_diem)}${d.aIndiquer ? ` · <span class="warn-txt">${d.aIndiquer} montant(s) à indiquer</span>` : ''}` : ''}</p>
+        <div class="tbl-wrap"><table><thead><tr><th>Personne</th><th>Moment</th><th>Prise en charge</th>${fin ? '<th class="num">Montant</th>' : ''}<th></th></tr></thead><tbody>${rs.sort((a, b) => String(a.moment).localeCompare(String(b.moment))).map(r => `<tr><td>${esc(nomM(r.membre_id))}</td><td>${esc(labelDe(MOMENTS, r.moment))}</td><td>${esc(labelDe(PRISES, r.prise))}</td>${fin ? `<td class="num">${r.montant == null ? '—' : eur2(r.montant)}</td>` : ''}<td><button class="btn sm ghost" data-act="tmRepasSuppr" data-id="${r.id}">Retirer</button></td></tr>`).join('')}</tbody></table></div></section>`; }).join('') || '<p class="muted">Aucun repas saisi.</p>'}
     <p class="help">Chaque personne voit uniquement ses repas. Montants « production » et per diem reportés dans le budget de la date (une ligne par nature, recalculée : jamais comptée deux fois).</p>`;
 }
 
@@ -154,10 +181,10 @@ function transportsHTML(t, ctx){
   const places = nomV => vehicules().find(v => v.nom === nomV || v.id === nomV)?.places;
   return `<div class="vh-actions mb-sm"><button class="btn sm primary" data-act="tmTransport" data-t="${t.id}">Ajouter un déplacement</button></div>
     <p class="help">Le coût d’un déplacement va au budget de la date de concert du jour d’arrivée (sinon la suivante), sur une ligne « Déplacement » recalculée. Seul un déplacement payé par L’ArtBoristerie y entre ; payé par un membre et remboursé par note de frais, c’est la note de frais validée qui porte le coût (jamais deux fois) ; relié à un trajet estimé, c’est le trajet.</p>
-    ${ctx.transports.length ? `<div class="tbl-wrap"><table data-transports><thead><tr><th>Date</th><th>Type</th><th>Trajet</th><th>Horaires</th><th>Chauffeur / passagers</th><th class="num">Coût</th><th>Contrôles</th><th></th></tr></thead><tbody>${ctx.transports.sort((a, b) => String(a.date).localeCompare(String(b.date)) || (num(a.depart) ?? 0) - (num(b.depart) ?? 0)).map(x => { const ko = controleTransport(x, {places: places(x.vehicule), evts: ctx.evts.filter(e => e.date === (x.date_arrivee || x.date)), membres: ctx.membres});
+    ${ctx.transports.length ? `<div class="tbl-wrap"><table data-transports><thead><tr><th>Date</th><th>Type</th><th>Trajet</th><th>Horaires</th><th>Chauffeur / passagers</th>${accesFinancier() ? '<th class="num">Coût</th>' : ''}<th>Contrôles</th><th></th></tr></thead><tbody>${ctx.transports.sort((a, b) => String(a.date).localeCompare(String(b.date)) || (num(a.depart) ?? 0) - (num(b.depart) ?? 0)).map(x => { const ko = controleTransport(x, {places: places(x.vehicule), evts: ctx.evts.filter(e => e.date === (x.date_arrivee || x.date)), membres: ctx.membres});
       return `<tr data-transport="${x.id}"><td>${fmtDate(x.date)}</td><td>${esc(labelDe(TRANSPORTS, x.type))}${x.libelle ? ' · ' + esc(x.libelle) : ''}</td><td class="small">${esc(x.lieu_depart || '?')} → ${esc(x.lieu_arrivee || '?')}${x.reference ? ' · ' + esc(x.reference) : ''}</td>
         <td class="nowrap">${hm(num(x.depart))} → ${num(x.arrivee) == null ? '?' : hm(num(x.arrivee))}</td><td class="small">${x.chauffeur ? '🚐 ' + esc(nomM(x.chauffeur)) + ' · ' : ''}${(x.passagers || []).map(nomM).map(esc).join(', ')}</td>
-        <td class="num">${eur2(x.cout)}${x.payeur ? ` <span class="small">(${esc(payeurLabel(x.payeur))})</span>` : ''}</td><td>${ko.map(k => `<span class="warn-badge">${esc(k)}</span>`).join(' ')}</td>
+        ${accesFinancier() ? `<td class="num">${eur2(x.cout)}${x.payeur ? ` <span class="small">(${esc(payeurLabel(x.payeur))})</span>` : ''}</td>` : ''}<td>${ko.map(k => `<span class="warn-badge">${esc(k)}</span>`).join(' ')}</td>
         <td><button class="btn sm" data-act="tmTransport" data-t="${t.id}" data-id="${x.id}">Modifier</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted">Aucun déplacement.</p>'}`;
 }
 
@@ -256,7 +283,7 @@ function invitationsHTML(t, ctx){
 const rubriquesChoisies = () => Array.isArray(S.tmRubriques) && S.tmRubriques.length ? S.tmRubriques : null;
 function feuillesHTML(t, ctx){
   const pour = ctx.membres.find(m => m.id === S.tmApercu) || null, f = feuilleDeRoute(ctx, pour, rubriquesChoisies());
-  const pubs = de('tournee_publications', t.id).sort((a, b) => b.version - a.version), liens = de('tournee_liens', t.id);
+  const pubs = [...pubsDe(t)].sort((a, b) => b.version - a.version), liens = de('tournee_liens', t.id);
   return `<div class="panel pad mb-sm"><p class="m0">Aperçu pour <select data-change="tmApercuSel" aria-label="Aperçu pour"><option value="">vision générale</option>${ctx.membres.map(m => `<option value="${m.id}"${pour?.id === m.id ? ' selected' : ''}>${esc(m.nom)}</option>`).join('')}</select>
       · rubriques : ${RUBRIQUES.map(([k, l]) => `<label class="chk small"><input type="checkbox" data-change="tmRubriqueSel" value="${k}" ${!rubriquesChoisies() || rubriquesChoisies().includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join(' ')}</p>
     <div class="vh-actions mt-sm"><button class="btn sm" data-act="tmImprimer" data-t="${t.id}">Version imprimable / PDF</button><button class="btn sm" data-act="tmLien" data-t="${t.id}">Lien privé</button></div></div>
@@ -270,8 +297,23 @@ function annoncesHTML(t, ctx){
   const as = de('tournee_annonces', t.id).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   return `<div class="vh-actions mb-sm"><button class="btn sm primary" data-act="tmAnnonce" data-t="${t.id}">Nouvelle annonce</button></div>
     ${as.map(a => `<section class="panel pad mb-sm" data-annonce="${a.id}"><p class="m0"><b>${esc(a.titre)}</b>${a.importante ? ' <span class="warn-badge">importante</span>' : ''} · ${fmtDate(a.created_at)} · lue par ${Object.keys(a.lectures || {}).length} / ${(a.destinataires || []).length}</p>
-      ${a.texte ? `<p class="m0">${esc(a.texte)}</p>` : ''}<p class="small m0">Destinataires : ${(a.destinataires || []).map(id => `${esc(nomM(id))}${a.lectures?.[id] ? ' ✓' : ''}`).join(', ')}</p></section>`).join('') || '<p class="muted">Aucune annonce.</p>'}
-    <p class="help">Les annonces apparaissent en tête de la feuille de route de chaque destinataire (lien privé), avec confirmation de lecture. Aucun mail n’est envoyé automatiquement dans cette version (voir le compte rendu).</p>`;
+      ${a.texte ? `<p class="m0">${esc(a.texte)}</p>` : ''}<p class="small m0">Destinataires : ${(a.destinataires || []).map(id => `${esc(nomM(id))}${a.lectures?.[id] ? ' ✓' : ''}`).join(', ')}</p>
+      ${(a.destinataires || []).some(id => !a.lectures?.[id]) ? `<div class="vh-actions"><button class="btn sm ghost" data-act="tmAnnonceRelancer" data-id="${a.id}">Rappel par mail aux non-lecteurs</button></div>` : ''}</section>`).join('') || '<p class="muted">Aucune annonce.</p>'}
+    <p class="help">Les annonces apparaissent en tête de la feuille de route de chaque destinataire (lien privé), avec confirmation de lecture. « Préparer aussi un mail » et « Rappel par mail » ouvrent une fenêtre de rédaction préremplie (copie cachée) : rien n’est envoyé sans ta relecture. Envoi entièrement automatique : décision A18.</p>`;
+}
+
+/** §10 (05/12/2026, A18) : annonce aussi par mail — la fenêtre de rédaction s'ouvre PRÉREMPLIE (destinataires en copie cachée, objet,
+ *  texte, lien privé de chaque personne non inclus : la feuille de route reste consultée par son lien) ; RIEN n'est envoyé sans toi.
+ *  Rappel : même fenêtre pour les seules personnes qui n'ont pas confirmé la lecture. */
+async function mailAnnonce(t, a, ids, rappel = false){
+  const avec = ids.map(id => byId('tournee_membres', id)).filter(Boolean), mails = [...new Set(avec.map(m => String(m.mail || '').trim()).filter(Boolean))];
+  const sans = avec.filter(m => !String(m.mail || '').trim()).map(m => m.nom);
+  if (!mails.length) return toast('Aucune adresse mail pour ces destinataires (à compléter dans l’équipe)', true);
+  const {compose} = await import('./mailbox.js');
+  await compose('new', null, null, {cle: `annonce:${a.id}:${rappel ? 'rappel' : 'envoi'}`, pre: {bcc: mails.join(', '),
+    subject: `${rappel ? 'Rappel — ' : ''}${t.nom} : ${a.titre}`,
+    html: `<p>Bonjour,</p><p>${esc(a.titre)}</p>${a.texte ? `<p>${esc(a.texte).replace(/\n/g, '<br>')}</p>` : ''}<p>Merci de confirmer la lecture depuis ta feuille de route (lien privé habituel).</p>`}});
+  if (sans.length) toast(`Sans adresse mail : ${sans.join(', ')}`, true);
 }
 
 /* ───────────────────────── réglages ───────────────────────── */
@@ -293,10 +335,13 @@ const imprimer = (titre, html) => { const w = window.open('', '_blank'); if (!w)
     table{border-collapse:collapse;width:100%} td,th{border:1px solid #C9CDD4;padding:4px 6px} .fdr-jour{page-break-inside:avoid;border-top:2px solid #283C63;margin-top:16px} .n{text-align:right} h4{margin:8px 0 2px}</style></head><body>${html}</body></html>`);
   w.document.close(); };
 async function upsertBudget(t, s, cle, label, montant, category){
+  // montant : nombre (réel), null (réel inconnu), ou {amount, forecast} (§6 : prévu et réel séparés, jamais 0 € inventé)
+  const m = montant != null && typeof montant === 'object' ? montant : {amount: montant};
   const l = tbl('budget_lines').find(x => x.tournee_id === t.id && x.show_id === s.id && x.tournee_cle === cle);
-  if (l){ if (Number(l.amount) !== montant) await save('budget_lines', l.id, {amount: montant}, {rerender: false}); return; }
-  if (!montant) return;
-  await insert('budget_lines', {project_id: s.project_id, show_id: s.id, category, label, amount: montant, vat_rate: null, payer: 'artbo', tournee_id: t.id, tournee_cle: cle});
+  const patch = {}; for (const k of ['amount', 'forecast']) if (k in m && (l ? (l[k] == null ? null : Number(l[k])) : null) !== (m[k] == null ? null : Number(m[k]))) patch[k] = m[k] == null ? null : m[k];
+  if (l){ if (Object.keys(patch).length) await save('budget_lines', l.id, patch, {rerender: false}); return; }
+  if (!m.amount && !m.forecast) return;   // rien de connu à reporter (0 € ou inconnu) : pas de ligne créée
+  await insert('budget_lines', {project_id: s.project_id, show_id: s.id, category, label, amount: m.amount ?? null, forecast: m.forecast ?? null, vat_rate: null, payer: 'artbo', tournee_id: t.id, tournee_cle: cle});
 }
 
 /** Qui paie un déplacement de tournée (relecture du 04/12/2026) : seul « L'ArtBoristerie » entre au budget de la date ; payé par un
@@ -309,12 +354,16 @@ const payeurLabel = v => (PAYEURS_TRANSPORT.find(p => p[0] === v) || [, v || '']
  *  un trajet estimé n'est pas reporté (le trajet porte déjà le coût : pas de double compte) ; coût retiré → ligne remise à zéro. */
 async function transportBudget(t, x){
   const jour = x.date_arrivee || x.date, s = showDuJour(t, jour) || showsDe(t).find(y => y.date >= (jour || ''));
-  const m = x.trajet_id || x.payeur !== 'artbo' ? 0 : (num(x.cout) ?? 0), cle = 'transport:' + x.id;   // seulement payé par L'ArtBo, hors trajet estimé
+  const ndf = s && x.payeur === 'note_de_frais' ? reelNdfLie(S.db.ndf_depenses, d => byId('ndf_notes', d.note_id)?.statut || '', 'transport_id', x.id, s.id,
+    id => byId('shows', id) && !isBookingShow(byId('shows', id)), repartir).montant : null;
+  const m = montantTransport(x, ndf), cle = 'transport:' + x.id;   // §6 : sans double compte, coût inconnu = « à renseigner » (null)
   const existe = tbl('budget_lines').find(l => l.tournee_id === t.id && l.tournee_cle === cle);
   if (existe && (!s || existe.show_id !== s.id)) await save('budget_lines', existe.id, {amount: 0}, {rerender: false});   // date desservie changée
   if (!s){ if (m) toast('Coût non reporté : aucune date de concert pour ce déplacement', true); return; }
   await upsertBudget(t, s, cle, `Déplacement : ${x.libelle || labelDe(TRANSPORTS, x.type)} ${x.lieu_depart || ''} → ${x.lieu_arrivee || ''}`.trim(), m, 'VHR');
 }
+/** Réel d'un déplacement « payé par note de frais » recalculé quand une note est validée (appelé par ndf.js) */
+export async function transportBudgetDe(transportId){ const x = byIdC('tournee_transports', transportId), t = x && byId('tournees', x.tournee_id); if (t) await transportBudget(t, x); }
 
 /** Documents d'une fiche du Tour Management (R51–R53, R57 ; 04/12/2026) : rangés dans le stockage privé de l'équipe (« suivi »,
  *  dossier tournees/…), jamais dans Drive ; une pièce retirée de la liste reste dans le stockage (aucune suppression de fichier). */
@@ -481,23 +530,25 @@ export const TM_ACTIONS = {
       onSave: async v => majJours(t, b.dataset.date, {titre: v.titre || null, lieu: v.lieu || null, acces: v.acces || null, technique: v.technique || null, consignes: v.consignes || null,
         contacts_locaux: lignesContacts(v.contacts), documents: await docsApres(c.documents, v, `tournees/${t.id}/jours/${b.dataset.date}`)})});
   },
-  tmHeb: async b => { const t = byId('tournees', b.dataset.t), h = b.dataset.id ? byId('tournee_hebergements', b.dataset.id) : null; if (!t) return;
+  tmHeb: async b => { const t = byId('tournees', b.dataset.t), h = b.dataset.id ? byIdC('tournee_hebergements', b.dataset.id) : null; if (!t) return; const fin = accesFinancier();
     await openModal({title: h ? 'Modifier l’hébergement' : 'Nouvel hébergement', wide: true, values: {...(h || {}), adresse: h?.adresse || ''},
       fields: [{k: 'nom', label: 'Nom'}, {k: 'adresse', label: 'Adresse', type: 'fulladdr'}, {k: 'telephone', label: 'Téléphone'}, {k: 'contact', label: 'Contact'},
         {k: 'arrivee', label: 'Arrivée le', type: 'date'}, {k: 'depart', label: 'Départ le', type: 'date'}, {k: 'heure_arrivee', label: 'Heure d’arrivée'}, {k: 'heure_depart', label: 'Heure de départ'},
         {k: 'reservation', label: 'Réservation (référence)'}, {k: 'petit_dejeuner', label: 'Petit-déjeuner'}, {k: 'parking', label: 'Parking'}, {k: 'infos', label: 'Informations pratiques', type: 'textarea', rows: 2, full: true},
-        {k: 'prise_en_charge', label: 'Prise en charge', type: 'select', options: [['organisateur', 'Organisateur'], ['production', 'Production'], ['autre', 'Autre']]},
-        {k: 'cout_prevu', label: 'Coût prévu', type: 'number'}, {k: 'cout_reel', label: 'Coût réel', type: 'number'}, ...docsChamps(h?.documents)],
+        ...(fin ? [{k: 'prise_en_charge', label: 'Prise en charge', type: 'select', options: [['organisateur', 'Organisateur'], ['production', 'Production'], ['autre', 'Autre']]},
+          {k: 'cout_prevu', label: 'Coût prévu', type: 'number'}, {k: 'cout_reel', label: 'Coût réel', type: 'number'}] : []), ...docsChamps(h?.documents)],
       onDelete: h ? async () => remove('tournee_hebergements', h.id) : null, deleteAsk: 'Supprimer cet hébergement et sa répartition des chambres ?',
       onSave: async v => { if (!v.nom) return toast('Indique le nom', true), false;
         const g = v.adresse && v.adresse !== h?.adresse ? await geocode(v.adresse).catch(() => null) : null;
         const row = {nom: v.nom, adresse: v.adresse || null, lat: g?.lat ?? (v.adresse === h?.adresse ? h?.lat : null) ?? null, lng: g?.lng ?? (v.adresse === h?.adresse ? h?.lng : null) ?? null, telephone: v.telephone || null, contact: v.contact || null,
           arrivee: v.arrivee || null, depart: v.depart || null, heure_arrivee: v.heure_arrivee || null, heure_depart: v.heure_depart || null, reservation: v.reservation || null,
-          petit_dejeuner: v.petit_dejeuner || null, parking: v.parking || null, infos: v.infos || null, prise_en_charge: v.prise_en_charge || null, cout_prevu: num(v.cout_prevu), cout_reel: num(v.cout_reel)};
+          petit_dejeuner: v.petit_dejeuner || null, parking: v.parking || null, infos: v.infos || null, prise_en_charge: fin ? v.prise_en_charge || null : h?.prise_en_charge ?? null};
+        const couts = {cout_prevu: num(v.cout_prevu), cout_reel: num(v.cout_reel)};
         const r = h ? (await save('tournee_hebergements', h.id, row, {rerender: false}) && byId('tournee_hebergements', h.id)) : await insert('tournee_hebergements', {tournee_id: t.id, chambres: [], ...row});
         if (!r) return false;
+        await enregistrerCouts('tournee_hebergements', t.id, r.id, couts);
         const docs = await docsApres(r.documents, v, `tournees/${t.id}/hebergements/${r.id}`); if (docsChanges(r.documents, docs)) await save('tournee_hebergements', r.id, {documents: docs}, {rerender: false});
-        if (row.prise_en_charge === 'production'){ const s = showDuJour(t, row.arrivee) || showsDe(t).find(x => x.date >= (row.arrivee || '')); const m = num(row.cout_reel) ?? num(row.cout_prevu) ?? 0;
+        if (fin && row.prise_en_charge === 'production'){ const s = showDuJour(t, row.arrivee) || showsDe(t).find(x => x.date >= (row.arrivee || '')); const m = montantsHebergement(couts);   // §6 : prévu en prévu, réel en réel
           if (s) await upsertBudget(t, s, 'hebergement:' + r.id, `Hébergement : ${row.nom}`, m, 'Accueil'); else toast('Coût non reporté : aucune date de concert pour cet hébergement', true); }
         render(); return true; }});
   },
@@ -513,11 +564,11 @@ export const TM_ACTIONS = {
   tmRepas: async b => { const t = byId('tournees', b.dataset.t); if (!t) return;
     await openModal({title: 'Saisir des repas', values: {prise: 'production', moment: 'diner', membres: membresDe(t.id).map(m => m.id)},
       fields: [{k: 'date', label: 'Jour', type: 'select', blank: false, options: joursOpts(t)}, {k: 'moment', label: 'Moment', type: 'select', blank: false, options: MOMENTS},
-        {k: 'prise', label: 'Prise en charge', type: 'select', blank: false, options: PRISES}, {k: 'montant', label: 'Montant par personne (production, per diem)', type: 'number'},
+        {k: 'prise', label: 'Prise en charge', type: 'select', blank: false, options: PRISES}, ...(accesFinancier() ? [{k: 'montant', label: 'Montant par personne (production, per diem)', type: 'number'}] : []),
         {k: 'lieu', label: 'Lieu'}, {k: 'membres', label: 'Personnes', type: 'checks', full: true, options: optsMembres(t)}],
       onSave: async v => { if (!(v.membres || []).length) return toast('Coche au moins une personne', true), false;
-        const rows = v.membres.map(id => ({tournee_id: t.id, membre_id: id, date: v.date, moment: v.moment, prise: v.prise, montant: ['production', 'per_diem'].includes(v.prise) ? num(v.montant) : null, lieu: v.lieu || null}));
-        for (const r of rows){ const ex = de('tournee_repas', t.id).find(x => x.membre_id === r.membre_id && x.date === r.date && x.moment === r.moment); if (ex) await save('tournee_repas', ex.id, r, {rerender: false}); else await insert('tournee_repas', r); }
+        const rows = v.membres.map(id => ({tournee_id: t.id, membre_id: id, date: v.date, moment: v.moment, prise: v.prise, lieu: v.lieu || null})), montant = ['production', 'per_diem'].includes(v.prise) ? num(v.montant) : null;
+        for (const r of rows){ const ex = de('tournee_repas', t.id).find(x => x.membre_id === r.membre_id && x.date === r.date && x.moment === r.moment); const z = ex ? (await save('tournee_repas', ex.id, r, {rerender: false}) && ex) : await insert('tournee_repas', r); if (z) await enregistrerCouts('tournee_repas', t.id, z.id, {montant}); }
         render(); return true; }});
   },
   tmRepasSuppr: async b => { if (await confirmAsk('Retirer ce repas ?', '', 'Retirer')) await remove('tournee_repas', b.dataset.id); },
@@ -525,7 +576,7 @@ export const TM_ACTIONS = {
     for (const s of showsDe(t).filter(s => isProductionShow(s))) for (const l of lignesBudgetRepas(s.date, tr)){ await upsertBudget(t, s, l.cle, l.label, l.montant, 'Accueil'); n++; }
     toast(n ? 'Budgets des dates produites mis à jour (montants recalculés, jamais additionnés)' : 'Aucune date produite dans cette tournée', !n); render();
   },
-  tmTransport: async b => { const t = byId('tournees', b.dataset.t), x = b.dataset.id ? byId('tournee_transports', b.dataset.id) : null; if (!t) return;
+  tmTransport: async b => { const t = byId('tournees', b.dataset.t), x = b.dataset.id ? byIdC('tournee_transports', b.dataset.id) : null; if (!t) return; const fin = accesFinancier();
     await openModal({title: x ? 'Modifier le déplacement' : 'Nouveau déplacement', wide: true,
       values: {...(x || {}), etapes: (x?.etapes || []).map(e => `${e.lieu} ; ${e.heure || ''}`).join('\n'), depart: x?.depart == null ? '' : hm(x.depart).replace(/ \(.*\)/, ''), arrivee: x?.arrivee == null ? '' : hm(x.arrivee).replace(/ \(.*\)/, ''), passagers: x?.passagers || [], tz: x?.tz || tz(), type: x?.type || 'vehicule', payeur: x?.payeur || 'artbo'},
       fields: [{k: 'type', label: 'Type', type: 'select', blank: false, options: TRANSPORTS}, {k: 'libelle', label: 'Libellé (vol, train, groupe…)'}, {k: 'date', label: 'Jour', type: 'select', blank: false, options: joursOpts(t)},
@@ -534,20 +585,21 @@ export const TM_ACTIONS = {
         {k: 'lieu_depart', label: 'Départ de'}, {k: 'lieu_arrivee', label: 'Arrivée à'},
         {k: 'etapes', label: 'Étapes intermédiaires (une par ligne : lieu ; heure)', type: 'textarea', rows: 2, full: true}, {k: 'vehicule', label: 'Véhicule', type: 'select', options: vehicules().map(v => [v.nom, v.nom])},
         {k: 'chauffeur', label: 'Chauffeur', type: 'select', options: optsMembres(t)}, {k: 'passagers', label: 'Passagers', type: 'checks', full: true, options: optsMembres(t)},
-        {k: 'reference', label: 'Réservation / n° de vol ou de train'}, {k: 'cout', label: 'Coût', type: 'number'}, {k: 'payeur', label: 'Payé par', type: 'select', blank: false, options: PAYEURS_TRANSPORT},
-        {k: 'trajet_id', label: 'Trajet estimé (budget)', type: 'select', options: (S.db.trajets || []).filter(y => (y.show_ids || []).some(id => (t.show_ids || []).includes(id))).map(y => [y.id, y.label])},
+        {k: 'reference', label: 'Réservation / n° de vol ou de train'}, ...(fin ? [{k: 'cout', label: 'Coût', type: 'number'}, {k: 'payeur', label: 'Payé par', type: 'select', blank: false, options: PAYEURS_TRANSPORT},
+        {k: 'trajet_id', label: 'Trajet estimé (budget)', type: 'select', options: (S.db.trajets || []).filter(y => (y.show_ids || []).some(id => (t.show_ids || []).includes(id))).map(y => [y.id, y.label])}] : []),
         {k: 'billets', label: 'Billets et justificatifs', type: 'files'}],
-      onDelete: x ? async () => { await transportBudget(t, {...x, cout: null}); return remove('tournee_transports', x.id); } : null, deleteAsk: 'Supprimer ce déplacement ? Sa ligne de budget est remise à zéro (jamais supprimée).',
+      onDelete: x ? async () => { if (fin) await transportBudget(t, {...x, cout: null}); return remove('tournee_transports', x.id); } : null, deleteAsk: 'Supprimer ce déplacement ? Sa ligne de budget est remise à zéro (jamais supprimée).',
       onSave: async v => { const dep = parseHm(v.depart), arr = parseHm(v.arrivee); if (v.depart && dep == null || v.arrivee && arr == null) return toast('Heure au format HH:MM', true), false;
         const row = {type: v.type, libelle: v.libelle || null, date: v.date, depart: dep, date_arrivee: v.date_arrivee || null, arrivee: arr != null && dep != null && !v.date_arrivee && arr < dep ? arr + 1440 : arr, tz: v.tz,
           lieu_depart: v.lieu_depart || null, lieu_arrivee: v.lieu_arrivee || null, vehicule: v.vehicule || null, chauffeur: v.chauffeur || null, passagers: v.passagers || [], reference: v.reference || null,
-          cout: num(v.cout), payeur: v.payeur || null, trajet_id: v.trajet_id || null, etapes: lignesEtapes(v.etapes)};
+          payeur: fin ? v.payeur || null : x?.payeur ?? 'artbo', trajet_id: fin ? v.trajet_id || null : x?.trajet_id ?? null, etapes: lignesEtapes(v.etapes)};
         const r = x ? (await save('tournee_transports', x.id, row, {rerender: false}) && byId('tournee_transports', x.id)) : await insert('tournee_transports', {tournee_id: t.id, ...row}); if (!r) return false;
+        await enregistrerCouts('tournee_transports', t.id, r.id, {cout: num(v.cout)});
         const docs = [...(r.billets || [])];
         for (const f of v.billets || []){ const path = `tournees/${t.id}/transports/${r.id}/${Date.now()}-${f.name.replace(/[^\w.\-]+/g, '_')}`;
           const {error} = await sb.storage.from('suivi').upload(path, f, {contentType: f.type || 'application/octet-stream'}); if (error) toast('Fichier non enregistré : ' + error.message, true); else docs.push({path, name: f.name}); }
         if (docs.length !== (r.billets || []).length) await save('tournee_transports', r.id, {billets: docs}, {rerender: false});
-        await transportBudget(t, byId('tournee_transports', r.id) || r);
+        if (fin) await transportBudget(t, byIdC('tournee_transports', r.id) || avecCouts('tournee_transports', r));
         render(); return true; }});
   },
   tmMateriel: async b => { const pid = b.dataset.p, m = b.dataset.id ? byId('materiel', b.dataset.id) : null;
@@ -646,12 +698,16 @@ export const TM_ACTIONS = {
     const note = await askText({title: 'Publier les feuilles de route', text: 'La version publiée devient celle des liens privés et de l’espace individuel de chaque personne. Les modifications suivantes resteront en préparation jusqu’à la prochaine publication.', label: 'Note de version (facultatif)', required: false, ok: 'Publier'});
     if (note === null || note === undefined) return;
     const contenus = {general: feuilleDeRoute(ctx, null), membres: Object.fromEntries(ctx.membres.map(m => [m.id, feuilleDeRoute(ctx, m)]))};
-    const version = Math.max(0, ...de('tournee_publications', t.id).map(x => x.version)) + 1;   // numéro définitif posé par le serveur
-    const p = await insert('tournee_publications', {tournee_id: t.id, version, contenus, note: note || null}); if (!p) return;
-    toast(`Version publiée`); render();
+    const version = Math.max(0, ...pubsDe(t).map(x => x.version)) + 1;   // numéro définitif posé par le serveur
+    if (accesFinancier()){ const p = await insert('tournee_publications', {tournee_id: t.id, version, contenus, note: note || null}); if (!p) return; }
+    else {   // §9 : sans accès financier, publication sans relecture du contenu complet (non lisible) ; contenu construit sans montants
+      const {error} = await sb.from('tournee_publications').insert({tournee_id: t.id, version, contenus, note: note || null});
+      if (error) return toast('Publication impossible : ' + error.message, true);
+      delete PUBS_LOG[t.id]; }
+    toast(accesFinancier() ? 'Version publiée' : 'Version publiée (sans montants : accès financier non attribué)'); render();
   },
   tmLien: async b => { const t = byId('tournees', b.dataset.t); if (!t) return;
-    await openModal({title: 'Lien privé de consultation', values: {rubriques: []}, fields: [{k: 'membre', label: 'Pour', type: 'select', options: [...(estGestionnaire() ? [['', 'Vision générale (gestionnaires)']] : []), ...optsMembres(t)], blank: false},
+    await openModal({title: 'Lien privé de consultation', values: {rubriques: []}, fields: [{k: 'membre', label: 'Pour', type: 'select', options: [...(estGestionnaire() && accesFinancier() ? [['', 'Vision générale (gestionnaires, accès financier)']] : []), ...optsMembres(t)], blank: false},
       {k: 'rubriques', label: 'Rubriques (aucune cochée = toutes celles autorisées)', type: 'checks', full: true, options: RUBRIQUES}],
       onSave: async v => { const l = await insert('tournee_liens', {tournee_id: t.id, membre_id: v.membre || null, rubriques: (v.rubriques || []).length ? v.rubriques : null}); if (!l) return false;
         await copyText(publicLink('route', l.token), 'Lien copié', 'Lien privé de la feuille de route'); return true; }});
@@ -667,12 +723,18 @@ export const TM_ACTIONS = {
         {k: 'date', label: 'Date', type: 'select', options: joursOpts(t)}, {k: 'evenement', label: 'Événement', type: 'select', options: ctx.evts.map(e => [e.id, `${fmtDate(e.date)} · ${e.nom || typeLabel(e.type)}`])},
         {k: 'transport', label: 'Déplacement', type: 'select', options: ctx.transports.map(x => [x.id, `${fmtDate(x.date)} · ${x.libelle || labelDe(TRANSPORTS, x.type)}`])}, {k: 'hebergement', label: 'Hébergement', type: 'select', options: ctx.hebergements.map(h => [h.id, h.nom])},
         {k: 'postes', label: 'Postes', type: 'checks', full: true, options: POSTES}, {k: 'personnes', label: 'Personnes', type: 'checks', full: true, options: optsMembres(t)},
-        {k: 'titre', label: 'Titre', placeholder: 'Départ avancé de 30 minutes'}, {k: 'texte', label: 'Message', type: 'textarea', rows: 3, full: true}, {k: 'importante', label: 'Modification importante', type: 'checkbox'}],
+        {k: 'titre', label: 'Titre', placeholder: 'Départ avancé de 30 minutes'}, {k: 'texte', label: 'Message', type: 'textarea', rows: 3, full: true}, {k: 'importante', label: 'Modification importante', type: 'checkbox'},
+        {k: 'par_mail', label: 'Préparer aussi un mail aux destinataires (relu et envoyé par toi)', type: 'checkbox'}],
       onSave: async v => { if (!v.titre) return toast('Indique le titre', true), false;
         const cible = {type: v.cible, ref: {date: v.date, evenement: v.evenement, vehicule: v.transport, hebergement: v.hebergement}[v.cible] || null, ids: v.cible === 'postes' ? v.postes || [] : v.personnes || []};
         const ds = destinataires(cible, ctx); if (!ds.length) return toast('Aucun destinataire pour cette cible', true), false;
-        return !!(await insert('tournee_annonces', {tournee_id: t.id, cible, destinataires: ds, titre: v.titre, texte: v.texte || null, importante: !!v.importante})); }});
+        const a = await insert('tournee_annonces', {tournee_id: t.id, cible, destinataires: ds, titre: v.titre, texte: v.texte || null, importante: !!v.importante}); if (!a) return false;
+        if (v.par_mail) setTimeout(() => mailAnnonce(t, a, ds), 0);
+        return true; }});
   },
+  tmAnnonceRelancer: b => { const a = byId('tournee_annonces', b.dataset.id), t = a && byId('tournees', a.tournee_id); if (!t) return;
+    const nonLus = (a.destinataires || []).filter(id => !a.lectures?.[id]); if (!nonLus.length) return toast('Tous les destinataires ont lu cette annonce');
+    mailAnnonce(t, a, nonLus, true); },
   tmReglages: async () => { const cfg = cfgPostes();
     await openModal({title: 'Tour Management : réglages', wide: true, values: {gest: gestionnaires().join(', '), ...Object.fromEntries(POSTES.flatMap(([p]) => [[`g_${p}`, !!(cfg[p] || DROITS_DEFAUT[p]).general], [`r_${p}`, (cfg[p] || DROITS_DEFAUT[p]).rubriques]]))},
       fields: [{k: 'gest', label: 'Gestionnaires de tournée (adresses, séparées par des virgules)', full: true},

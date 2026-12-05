@@ -29,7 +29,7 @@ export function adresses(v: string): { name: string; email: string }[] {
 export function dossiers(lignes: string[]): { nom: string; special: string }[] {
   const out = [];
   for (const l of lignes) { const m = l.match(/^\* LIST \(([^)]*)\) (?:"[^"]*"|NIL) (.+)$/i); if (!m) continue;
-    const nom = m[2].replace(/^"|"$/g, '').replace(/\\"/g, '"'); if (/\\Noselect/i.test(m[1])) continue;
+    const nom = utf7Decoder(m[2].replace(/^"|"$/g, '').replace(/\\"/g, '"')); if (/\\Noselect/i.test(m[1])) continue;   // nom lisible (UTF-7 modifié décodé)
     out.push({ nom, special: (m[1].match(/\\(Sent|Drafts|Trash|Junk|Archive|Flagged|All)/i) || [''])[0] }); }
   return out;
 }
@@ -50,14 +50,27 @@ export function fetchs(texte: string) {
 const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 export const motEncode = (s: string) => /^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64(s)}?=`;
 const ligne76 = (s: string) => s.replace(/.{1,76}/g, '$&\r\n');
-/** Message RFC 5322 (HTML en UTF-8 base64) ; réponse dans le fil : In-Reply-To / References conservés */
-export function construireMessage(m: { from: { nom?: string; adresse: string }; to: string[]; cc?: string[]; subject: string; html: string; in_reply_to?: string | null; references?: string | null; message_id: string; date?: Date }) {
+/** Pièce jointe d'un envoi : nom, type MIME, contenu en octets */
+export type PieceEnvoi = { nom: string; type?: string; octets: Uint8Array };
+const b64o = (o: Uint8Array) => { let t = ''; for (let i = 0; i < o.length; i += 8192) t += String.fromCharCode(...o.subarray(i, i + 8192)); return btoa(t); };
+/** Nom de fichier d'une pièce : sans retour à la ligne, guillemet ni barre oblique ; non ASCII encodé (RFC 2231) */
+export function enTetePiece(nom: string, type = 'application/octet-stream'): string {
+  const n = String(nom || 'piece-jointe').replace(/[\r\n"\\/]/g, '_').slice(0, 150) || 'piece-jointe', t = /^[\w.+-]+\/[\w.+-]+$/.test(type) ? type : 'application/octet-stream';
+  const ascii = /^[\x20-\x7e]*$/.test(n);
+  return `Content-Type: ${t}; name="${ascii ? n : motEncode(n)}"\r\nContent-Disposition: attachment; ${ascii ? `filename="${n}"` : `filename*=UTF-8''${encodeURIComponent(n)}`}\r\nContent-Transfer-Encoding: base64`;
+}
+/** Message RFC 5322 (HTML en UTF-8 base64) ; réponse dans le fil : In-Reply-To / References conservés ; pièces jointes (05/12/2026, §7) :
+ *  multipart/mixed, chaque pièce en base64 ; brouillon : en-tête X-Matrice-Brouillon (repérage du brouillon remplacé) */
+export function construireMessage(m: { from: { nom?: string; adresse: string }; to: string[]; cc?: string[]; subject: string; html: string; in_reply_to?: string | null; references?: string | null; message_id: string; date?: Date; pieces?: PieceEnvoi[] }) {
   for (const v of [m.from.adresse, ...m.to, ...(m.cc || []), m.subject, m.in_reply_to || '', m.references || '']) if (/[\r\n]/.test(v)) throw new Error('en-tête invalide');
-  const h = [`From: ${m.from.nom ? `${motEncode(m.from.nom)} <${m.from.adresse}>` : m.from.adresse}`, `To: ${m.to.join(', ')}`, ...(m.cc?.length ? [`Cc: ${m.cc.join(', ')}`] : []),
+  const h = [`From: ${m.from.nom ? `${motEncode(m.from.nom)} <${m.from.adresse}>` : m.from.adresse}`, ...(m.to.length ? [`To: ${m.to.join(', ')}`] : []), ...(m.cc?.length ? [`Cc: ${m.cc.join(', ')}`] : []),
     `Subject: ${motEncode(m.subject)}`, `Date: ${(m.date || new Date()).toUTCString().replace('GMT', '+0000')}`, `Message-ID: ${m.message_id}`,
-    ...(m.in_reply_to ? [`In-Reply-To: ${m.in_reply_to}`] : []), ...(m.references ? [`References: ${m.references}`] : []),
-    'MIME-Version: 1.0', 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64'];
-  return h.join('\r\n') + '\r\n\r\n' + ligne76(b64(m.html));
+    ...(m.in_reply_to ? [`In-Reply-To: ${m.in_reply_to}`] : []), ...(m.references ? [`References: ${m.references}`] : []), 'MIME-Version: 1.0'];
+  const corpsHtml = 'Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n' + ligne76(b64(m.html));
+  if (!m.pieces?.length) return h.join('\r\n') + '\r\n' + corpsHtml;
+  const fr = '=_matrice_' + crypto.randomUUID().replace(/-/g, '');
+  return h.join('\r\n') + `\r\nContent-Type: multipart/mixed; boundary="${fr}"\r\n\r\nCe message est au format MIME.\r\n--${fr}\r\n` + corpsHtml
+    + m.pieces.map(p => `\r\n--${fr}\r\n${enTetePiece(p.nom, p.type)}\r\n\r\n${ligne76(b64o(p.octets))}`).join('') + `\r\n--${fr}--\r\n`;
 }
 /** Points en début de ligne doublés (SMTP, RFC 5321 §4.5.2) */
 /** Adresse utilisable dans MAIL FROM / RCPT TO : une seule adresse, sans espace, chevron, retour à la ligne ni séparateur (relecture :
@@ -115,11 +128,17 @@ function decoderPartie(corps: string, cte: string, charset: string): string {
   else o = versOctets(corps);
   try { return new TextDecoder(/^(utf-?8|)$/i.test(charset || '') ? 'utf-8' : charset.toLowerCase()).decode(o); } catch { return new TextDecoder('utf-8').decode(o); }
 }
+/** Octets d'une partie (pièce jointe) selon son encodage de transfert */
+function octetsPartie(corps: string, cte: string): Uint8Array {
+  if (/base64/i.test(cte)) { try { return versOctets(atob(corps.replace(/[^A-Za-z0-9+/=]/g, ''))); } catch { return versOctets(corps); } }
+  if (/quoted-printable/i.test(cte)) return versOctets(corps.replace(/=\r?\n/g, '').replace(/=([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))));
+  return versOctets(corps);
+}
 const param = (v: string, nom: string) => { const m = new RegExp(`${nom}\\*?=(?:"([^"]*)"|([^;\\s]+))`, 'i').exec(v || ''); const x = m ? (m[1] ?? m[2]) : '';
   return /^utf-8''/i.test(x) ? decodeURIComponent(x.replace(/^utf-8''/i, '')) : decoderMots(x); };
 /** Message MIME brut → texte, HTML, pièces jointes (nom, type, taille) ; parties imbriquées (multipart/*), 50 parties au plus */
-export function analyserMime(brut: string) {
-  const out = { texte: '', html: '', pieces: [] as { nom: string; type: string; taille: number; inline: boolean }[] };
+export function analyserMime(brut: string, { contenus = false } = {}) {
+  const out = { texte: '', html: '', pieces: [] as { nom: string; type: string; taille: number; inline: boolean; octets?: Uint8Array }[] };
   let n = 0;
   const partie = (bloc: string) => {
     if (++n > 50) return;
@@ -132,7 +151,8 @@ export function analyserMime(brut: string) {
     }
     const nom = param(disp, 'filename') || param(ct, 'name');
     if (nom || /attachment/i.test(disp)) { const b = decoderPartie(corps, h['content-transfer-encoding'] || '', 'latin1');
-      out.pieces.push({ nom: nom || 'pièce jointe', type, taille: /base64/i.test(h['content-transfer-encoding'] || '') ? Math.floor(corps.replace(/\s/g, '').length * 3 / 4) : b.length, inline: /inline/i.test(disp) && !!h['content-id'] }); return; }
+      out.pieces.push({ nom: nom || 'pièce jointe', type, taille: /base64/i.test(h['content-transfer-encoding'] || '') ? Math.floor(corps.replace(/\s/g, '').length * 3 / 4) : b.length, inline: /inline/i.test(disp) && !!h['content-id'],
+        ...(contenus ? { octets: octetsPartie(corps, h['content-transfer-encoding'] || '') } : {}) }); return; }
     const txt = decoderPartie(corps, h['content-transfer-encoding'] || '', param(ct, 'charset'));
     if (type === 'text/html' && !out.html) out.html = txt; else if (type === 'text/plain' && !out.texte) out.texte = txt;
   };
@@ -145,4 +165,36 @@ export const htmlMessage = (m: { texte: string; html: string }) => m.html || `<p
 export function indexMessages(avant: unknown, ajouts: { dossier: string; uid: number; validite: string; message_id: string; date: string | null }[]) {
   const m = new Map<string, any>(); for (const x of [...(Array.isArray(avant) ? avant : []), ...ajouts]) if (x?.message_id) m.set(x.message_id, x);
   return [...m.values()].sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))).slice(-200);
+}
+
+// ── 05/12/2026, §7 : noms de dossiers non ASCII (UTF-7 modifié, RFC 3501 §5.1.3), copie des brouillons, pièces jointes ──
+/** Nom de dossier lisible → nom envoyé au serveur (« Été » → « &AMk-t&AOk- ») ; « & » → « &- » */
+export function utf7Encoder(nom: string): string {
+  let out = '', i = 0; const s = String(nom ?? '');
+  while (i < s.length) {
+    const c = s.charCodeAt(i);
+    if (c >= 0x20 && c <= 0x7e) { out += s[i] === '&' ? '&-' : s[i]; i++; continue; }
+    let j = i; while (j < s.length && !(s.charCodeAt(j) >= 0x20 && s.charCodeAt(j) <= 0x7e)) j++;
+    const u = s.slice(i, j), o = new Uint8Array(u.length * 2); for (let k = 0; k < u.length; k++) { o[2 * k] = u.charCodeAt(k) >> 8; o[2 * k + 1] = u.charCodeAt(k) & 255; }
+    out += '&' + b64o(o).replace(/=+$/, '').replace(/\//g, ',') + '-'; i = j;
+  }
+  return out;
+}
+/** Nom reçu du serveur → nom lisible (inverse de utf7Encoder) ; un nom mal formé est rendu tel quel */
+export function utf7Decoder(nom: string): string {
+  return String(nom ?? '').replace(/&([A-Za-z0-9+,]*)-/g, (m, x) => {
+    if (!x) return '&';
+    try { const bin = atob(x.replace(/,/g, '/') + '==='.slice((x.length + 3) % 4)); let t = ''; for (let k = 0; k + 1 < bin.length; k += 2) t += String.fromCharCode((bin.charCodeAt(k) << 8) | bin.charCodeAt(k + 1)); return t; }
+    catch { return m; }
+  });
+}
+/** Nom de dossier entre guillemets, encodé pour le serveur */
+export const qd = (nom: string) => q(utf7Encoder(nom));
+/** Réponse APPEND avec UIDPLUS : « [APPENDUID validité uid] » → uid (null sans UIDPLUS) */
+export const uidAjoute = (t: string) => { const m = /\[APPENDUID (\d+) (\d+)\]/i.exec(String(t)); return m ? { validite: m[1], uid: Number(m[2]) } : null; };
+/** Pièces d'un envoi : 20 Mo au plus en tout, 30 pièces au plus (sinon refus de TOUT l'envoi : rien ne part sans ses pièces) */
+export function controlePieces(pieces: { nom: string; octets: Uint8Array }[]): void {
+  if (pieces.length > 30) throw new Error('Pièces jointes : 30 au plus par mail');
+  const total = pieces.reduce((a, p) => a + p.octets.length, 0);
+  if (total * 4 / 3 > 25 * 1048576) throw new Error(`Pièces jointes trop lourdes : ${(total / 1048576).toFixed(1).replace('.', ',')} Mo (25 Mo encodés au plus). Rien n’est parti.`);
 }

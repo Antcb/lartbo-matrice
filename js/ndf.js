@@ -10,7 +10,8 @@ import { TEAM_NAMES } from './constants.js';
 import { insert, save, sb } from './data.js';
 import { byId, setting, showLabel } from './selectors.js';
 import { isBookingShow } from './calc.js';
-import { BUDGET_CAT, CATEGORIES, STATUTS, categorieLabel, doublons, indemnite, num, statutApresRemboursement, statutLabel, totauxDepense, totauxNote, transitionPermise } from './ndf-regles.js';
+import { BUDGET_CAT, CATEGORIES, STATUTS, categorieLabel, doublons, indemnite, num, reelNdfLie, statutApresRemboursement, statutLabel, totauxDepense, totauxNote, transitionPermise } from './ndf-regles.js';
+import { transportBudgetDe } from './tournees.js';
 import { repartir } from './trajets-regles.js';
 import { openModal } from './ui/modal.js';
 import { askText, confirmAsk } from './ui/dialog.js';
@@ -53,7 +54,7 @@ export function viewFrais(){
         ${val && ['soumise'].includes(n.statut) && ds.length ? `<button class="btn sm" data-act="ndfLignes" data-id="${n.id}">Accepter / refuser des lignes</button>` : ''}
         ${val && ['validee', 'partiellement_remboursee'].includes(n.statut) ? `<button class="btn sm" data-act="ndfRembourser" data-id="${n.id}">Noter un remboursement</button>` : ''}
         ${val ? `<button class="btn sm ghost" data-act="ndfAvance" data-note="${n.id}">Avance</button>` : ''}
-        <button class="btn sm ghost" data-act="ndfDocument" data-id="${n.id}">Document de la note</button><button class="btn sm ghost" data-act="ndfExcel" data-id="${n.id}">Export Excel</button></div></section>`; };
+        <button class="btn sm ghost" data-act="ndfPdf" data-id="${n.id}" title="Note et justificatifs (PDF et photos) dans l’ordre des lignes, en un seul fichier">PDF complet</button><button class="btn sm ghost" data-act="ndfDocument" data-id="${n.id}">Document de la note</button><button class="btn sm ghost" data-act="ndfExcel" data-id="${n.id}">Export Excel</button></div></section>`; };
   return viewHead('Notes de frais', {sub: val ? 'Toutes les notes (tu valides)' : 'Mes notes de frais', actions: `<button class="btn primary" data-act="ndfDepense">Nouvelle dépense</button> <button class="btn" data-act="ndfNote">Nouvelle note</button>`})
     + `<section class="group"><div class="group-head"><h2>Dépenses à regrouper</h2><span class="count">${libres.length}</span></div>${table(libres)}</section>`
     + `<section class="group"><div class="group-head"><h2>Notes</h2><span class="count">${notes.length}</span></div>${notes.map(carte).join('') || '<p class="muted">Aucune note.</p>'}</section>`
@@ -62,22 +63,28 @@ export function viewFrais(){
 
 /** Dépenses validées → budget des dates (une seule fois) ; liées à un trajet : réel de la ligne du trajet */
 export async function reporterBudget(n){
+  const statutNote = x => byId('ndf_notes', x.note_id)?.statut || (x.note_id === n.id ? 'validee' : ''), datesOk = id => byId('shows', id) && !isBookingShow(byId('shows', id));
+  const transports = new Set();
   for (const d of depensesDe(n.id).filter(x => x.statut_ligne !== 'refusee')){
+    // §6 (05/12/2026) : dépense d'un déplacement de tournée « payé par note de frais » → réel de SA ligne de déplacement (recalculé,
+    // jamais une ligne de plus : pas de double compte)
+    if (d.transport_id){ transports.add(d.transport_id); continue; }
     const t = totauxDepense(d), montant = num(d.montant_accepte) ?? t.coutBudget; if (montant == null) continue;
     const shows = (d.show_ids || []).map(id => byId('shows', id)).filter(s => s && !isBookingShow(s)); if (!shows.length) continue;
     const parts = repartir(montant, shows.map(s => s.id));
     for (const p of parts){
       const s = byId('shows', p.show_id), lt = d.trajet_id && (S.db.budget_lines || []).find(l => l.trajet_id === d.trajet_id && l.show_id === s.id);
       if (lt){   // réel du trajet = somme des dépenses validées qui le concernent (recalculé : jamais additionné deux fois)
-        const tot = (S.db.ndf_depenses || []).filter(x => x.trajet_id === d.trajet_id && x.statut_ligne !== 'refusee' && ['validee', 'partiellement_remboursee', 'remboursee'].includes(byId('ndf_notes', x.note_id)?.statut || (x.note_id === n.id ? 'validee' : '')))
-          .reduce((a, x) => a + (repartir(num(x.montant_accepte) ?? totauxDepense(x).coutBudget ?? 0, (x.show_ids || []).filter(id => byId('shows', id) && !isBookingShow(byId('shows', id)))).find(q => q.show_id === s.id)?.montant || 0), 0);
-        await save('budget_lines', lt.id, {amount: Math.round(tot * 100) / 100}, {rerender: false}); continue;
+        const r = reelNdfLie(S.db.ndf_depenses, statutNote, 'trajet_id', d.trajet_id, s.id, datesOk, repartir);
+        if (r.inconnues) toast(`${r.inconnues} dépense${r.inconnues > 1 ? 's' : ''} du trajet sans montant lisible : non comptée${r.inconnues > 1 ? 's' : ''}`, true);
+        await save('budget_lines', lt.id, {amount: r.montant}, {rerender: false}); continue;
       }
       if ((S.db.budget_lines || []).some(l => l.ndf_depense_id === d.id && l.show_id === s.id)) continue;
       await insert('budget_lines', {project_id: s.project_id, show_id: s.id, category: BUDGET_CAT(d.categorie), label: `Note de frais : ${categorieLabel(d.categorie)}${d.fournisseur ? ' · ' + d.fournisseur : ''}`,
         supplier: nomPersonne(cle(d)), amount: p.montant, vat_rate: null, payer: 'artbo', doc_date: d.date, ndf_depense_id: d.id});
     }
   }
+  for (const id of transports) await transportBudgetDe(id);
 }
 
 export const NDF_ACTIONS = {
@@ -89,7 +96,7 @@ export const NDF_ACTIONS = {
       values: {personne: cur ? cle(cur) : moi, date: cur?.date || today(), categorie: cur?.categorie || 'carburant', fournisseur: cur?.fournisseur || '', description: cur?.description || '',
         ht: l.ht ?? '', taux: l.taux ?? '', tva: l.tva ?? '', ttc: l.ttc ?? '', ht2: l2.ht ?? '', taux2: l2.taux ?? '', tva2: l2.tva ?? '', ttc2: l2.ttc ?? '',
         tva_recuperable: !!cur?.tva_recuperable, montant_remboursable: cur?.montant_remboursable ?? '', devise: cur?.devise || 'EUR', taux_conversion: cur?.taux_conversion ?? '',
-        shows: cur?.show_ids || [], trajet_id: cur?.trajet_id || '', km: cur?.ik?.km ?? '', bareme: cur?.ik?.bareme_id || '', commentaire: cur?.commentaire || ''},
+        shows: cur?.show_ids || [], trajet_id: cur?.trajet_id || '', transport_id: cur?.transport_id || '', km: cur?.ik?.km ?? '', bareme: cur?.ik?.bareme_id || '', commentaire: cur?.commentaire || ''},
       fields: [{k: 'personne', label: 'Personne qui a avancé les frais', type: 'select', blank: false, options: personnes()}, {k: 'date', label: 'Date', type: 'date'},
         {k: 'categorie', label: 'Nature', type: 'select', blank: false, options: CATEGORIES}, {k: 'fournisseur', label: 'Fournisseur'}, {k: 'description', label: 'Description', full: true},
         {k: '_h1', type: 'html', full: true, html: '<p class="help m0">Montants du justificatif : deux valeurs suffisent (TTC et taux, ou HT et TVA…). Sans TVA lisible, saisis le TTC seul : la TVA reste « non déterminée ».</p>'},
@@ -99,6 +106,7 @@ export const NDF_ACTIONS = {
         {k: 'devise', label: 'Devise', type: 'select', blank: false, options: ['EUR', 'CHF', 'GBP', 'USD', 'CAD', 'Autre']}, {k: 'taux_conversion', label: 'Taux de conversion vers l’euro', type: 'number'},
         {k: 'shows', label: 'Dates concernées', type: 'checks', full: true, options: shows.slice(0, 40).map(s => [s.id, showLabel(s)])},
         {k: 'trajet_id', label: 'Trajet (frais de déplacement)', type: 'select', options: (S.db.trajets || []).map(x => [x.id, `${x.label}${x.date ? ' · ' + fmtDate(x.date) : ''}`])},
+        {k: 'transport_id', label: 'Déplacement de tournée payé par note de frais', type: 'select', options: (S.db.tournee_transports || []).filter(x => x.payeur === 'note_de_frais').map(x => [x.id, `${byId('tournees', x.tournee_id)?.nom || 'Tournée'} · ${fmtDate(x.date)} · ${x.lieu_depart || ''} → ${x.lieu_arrivee || ''}`])},
         {k: 'km', label: 'Indemnités kilométriques : kilomètres', type: 'number'}, {k: 'bareme', label: 'Barème', type: 'select', options: baremes().map(b => [b.id, b.label])},
         {k: 'justificatif', label: 'Justificatif (photo ou PDF)', type: 'files'}, {k: 'commentaire', label: 'Commentaire', type: 'textarea', full: true, rows: 2}],
       onSave: async v => {
@@ -109,7 +117,7 @@ export const NDF_ACTIONS = {
         if (!lignes.length){ toast('Indique au moins le montant TTC du justificatif', true); return false; }
         const row = {...versPersonne(v.personne), date: v.date, categorie: v.categorie, fournisseur: v.fournisseur || null, description: v.description || null, lignes_tva: lignes,
           tva_recuperable: !!v.tva_recuperable, montant_remboursable: num(v.montant_remboursable), devise: v.devise === 'Autre' ? 'XXX' : v.devise, taux_conversion: num(v.taux_conversion),
-          show_ids: v.shows || [], trajet_id: v.trajet_id || null, ik, commentaire: v.commentaire || null};
+          show_ids: v.shows || [], trajet_id: v.trajet_id || null, transport_id: v.transport_id || null, ik, commentaire: v.commentaire || null};
         const t2 = totauxDepense(row); if (t2.manque.length){ toast('Indique le ' + t2.manque.join(', '), true); return false; }
         const dbl = doublons({...row, id: cur?.id, personne: cle(row)}, (S.db.ndf_depenses || []).map(x => ({...x, personne: cle(x), refuse: x.statut_ligne === 'refusee'})));
         if (dbl.length && !(await confirmAsk('Dépense en double ?', dbl.join(' ; ') + '. ' + (dbl.some(x => /trajet/.test(x)) ? 'Un même trajet ne se rembourse pas deux fois.' : 'Enregistrer quand même ?'), 'Enregistrer quand même'))) return false;
@@ -180,15 +188,26 @@ export const NDF_ACTIONS = {
   ndfJustif: async t => { const d = byId('ndf_depenses', t.dataset.id); if (!d?.justificatif_path) return; const {openStored} = await import('./data.js'); openStored(d.justificatif_path); },
   ndfDocument: async t => { const n = byId('ndf_notes', t.dataset.id); if (n) await documentNote(n); },
   ndfExcel: async t => { const n = byId('ndf_notes', t.dataset.id); if (n) await excelNote(n); },
+  // R74 (05/12/2026) : un seul PDF, justificatifs fusionnés dans l'ordre exact des lignes (pdf-lib, licence MIT, copie locale)
+  ndfPdf: async t => { const n = byId('ndf_notes', t.dataset.id); if (!n) return;
+    try {
+      const {construirePdfNote} = await import('./ndf-pdf.js');
+      const lirePiece = async path => { const {data, error} = await sb.storage.from('suivi').download(path); if (error || !data) throw new Error(error?.message || 'introuvable'); return new Uint8Array(await data.arrayBuffer()); };
+      const {octets, signalements} = await construirePdfNote({n, depenses: depensesDe(n.id), avances: avancesDe(n), personne: nomPersonne(cle(n)), lirePiece});
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([octets], {type: 'application/pdf'}));
+      a.download = `Note de frais ${nomPersonne(cle(n))} ${n.libelle || ''}`.trim().replace(/[\\/:*?"<>|]+/g, '-') + '.pdf'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+      toast(signalements.length ? `PDF créé ; à joindre à part : ${signalements.join(' ; ')}` : 'PDF créé : note et justificatifs dans l’ordre des lignes', !!signalements.length);
+    } catch (e) { toast('PDF non créé : ' + e.message, true); } },
 };
 
 /** Document de la note (§74) : identification, période, tableau numéroté, HT / TVA / TTC, totaux, avances, validation, puis les
- *  justificatifs DANS L'ORDRE DES LIGNES, chacun titré « Ligne n ». Impression (« Enregistrer en PDF ») depuis le navigateur. */
+ *  justificatifs DANS L'ORDRE DES LIGNES, chacun titré « Ligne n ». Impression depuis le navigateur ; le PDF complet (justificatifs
+ *  PDF fusionnés) : « PDF complet » (ndf-pdf.js, 05/12/2026). */
 export async function documentNote(n){
   const ds = depensesDe(n.id), tot = totauxNote(ds, avancesDe(n), n.remboursements), w = window.open('', '_blank'); if (!w) return toast('Fenêtre bloquée par le navigateur', true);
   const urls = await Promise.all(ds.map(async d => d.justificatif_path ? (await sb.storage.from('suivi').createSignedUrl(d.justificatif_path, 3600)).data?.signedUrl || null : null));
   const rows = ds.map((d, i) => { const t = totauxDepense(d); return `<tr><td>${i + 1}</td><td>${fmtDate(d.date)}</td><td>${esc(categorieLabel(d.categorie))}${d.fournisseur ? ' · ' + esc(d.fournisseur) : ''}</td><td class="n">${t.htEur == null ? '—' : eur2(t.htEur)}</td><td class="n">${t.tvaDeterminee ? eur2(t.tva) : 'n.d.'}</td><td class="n">${eur2(t.eur)}</td><td class="n">${d.statut_ligne === 'refusee' ? 'refusée' : eur2(num(d.montant_accepte) ?? t.remboursable)}</td></tr>`; }).join('');
-  const pieces = ds.map((d, i) => `<section class="piece"><h2>Ligne ${i + 1} — ${fmtDate(d.date)} · ${esc(categorieLabel(d.categorie))}</h2>${!urls[i] ? '<p>Aucun justificatif.</p>' : /\.(png|jpe?g|gif|webp|heic)$/i.test(d.justificatif_nom || '') ? `<img src="${esc(urls[i])}" alt="Justificatif de la ligne ${i + 1}">` : `<p>Justificatif PDF : <a href="${esc(urls[i])}">${esc(d.justificatif_nom || 'document')}</a> (à joindre à l’impression : PDF non intégrable sans bibliothèque ajoutée, voir le compte rendu).</p>`}</section>`).join('');
+  const pieces = ds.map((d, i) => `<section class="piece"><h2>Ligne ${i + 1} — ${fmtDate(d.date)} · ${esc(categorieLabel(d.categorie))}</h2>${!urls[i] ? '<p>Aucun justificatif.</p>' : /\.(png|jpe?g|gif|webp|heic)$/i.test(d.justificatif_nom || '') ? `<img src="${esc(urls[i])}" alt="Justificatif de la ligne ${i + 1}">` : `<p>Justificatif PDF : <a href="${esc(urls[i])}">${esc(d.justificatif_nom || 'document')}</a> (intégré dans « PDF complet »).</p>`}</section>`).join('');
   w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Note de frais — ${esc(nomPersonne(cle(n)))}</title><style>
     body{font-family:Helvetica,Arial,sans-serif;color:#16213A;margin:24px} table{border-collapse:collapse;width:100%} td,th{border:1px solid #C9CDD4;padding:4px 6px;font-size:12px} .n{text-align:right}
     .piece{page-break-before:always} .piece img{max-width:100%;max-height:90vh} h1{font-size:20px} h2{font-size:15px}</style></head><body>

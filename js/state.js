@@ -24,7 +24,7 @@ export const TABLES = ['structures','contacts','contact_structures','projects','
   'ticket_releves',   // relevés des ventes de billets (chantier v2, §25 ; migration v2_05)
   'ndf_notes', 'ndf_depenses', 'ndf_avances',   // notes de frais (chantier v2, §69–§75 ; migration v2_07)
   'tournees', 'tournee_membres', 'tournee_evenements', 'tournee_hebergements', 'tournee_repas', 'tournee_transports', 'materiel', 'ata_carnets',
-  'guest_demandes', 'tournee_publications', 'tournee_liens', 'tournee_annonces',
+  'guest_demandes', 'tournee_publications', 'tournee_liens', 'tournee_annonces', 'tournee_couts',   // montants de la logistique : accès financier seulement (§9, v2_20)
   'espace_comptes', 'espace_dispos', 'dispo_demandes', 'dispo_reponses', 'espace_modifs', 'prestataire_factures',
   'profils', 'utilisateur_profils',
   'mail_comptes', 'mail_rattachements',

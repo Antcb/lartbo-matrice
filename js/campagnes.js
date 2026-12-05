@@ -12,7 +12,7 @@ import { LIEU_CONFIGS } from './constants.js';
 import { openModal } from './ui/modal.js';
 import { askText, confirmAsk } from './ui/dialog.js';
 import { tabsBar, curTab } from './ui/bits.js';
-import { TZ, esc, fmtDate, pct, safeHtml, toast } from './utils.js';
+import { TZ, downloadCSV, esc, fmtDate, pct, safeHtml, toast } from './utils.js';
 import { instant } from './tournees-regles.js';
 import { render } from './app.js';
 import { frameDoc } from './views/mails.js';
@@ -67,7 +67,7 @@ function lettresHTML(){
 function destinatairesHTML(){
   const r = destinataires(C.criteres, donnees()), sels = S.db.campagnes_selections || [], tags = [...new Set((S.db.structures || []).flatMap(s => s.tags || []))].sort();
   const roles = [...new Set((S.db.contacts || []).flatMap(c => c.roles || []))].sort();
-  return `<div class="vh-actions mb-sm"><button class="btn sm primary" data-act="campCriteres">Critères</button><button class="btn sm" data-act="campSelectionSave">Enregistrer la sélection</button>${sels.map(s => `<button class="btn sm ghost" data-act="campSelectionLoad" data-id="${s.id}">${esc(s.nom)}${s.dynamique ? '' : ' (fixe)'}</button>`).join('')}</div>
+  return `<div class="vh-actions mb-sm"><button class="btn sm primary" data-act="campCriteres">Critères</button><button class="btn sm" data-act="campSelectionSave">Enregistrer la sélection</button><button class="btn sm" data-act="campSelectionCsv">Exporter (CSV)</button><button class="btn sm" data-act="campSelectionListe">Créer une liste Brevo</button>${sels.map(s => `<button class="btn sm ghost" data-act="campSelectionLoad" data-id="${s.id}">${esc(s.nom)}${s.dynamique ? '' : ' (fixe)'}</button>`).join('')}</div>
     <p data-decompte><b>${r.total}</b> adresse(s) retenue(s) · ${r.exclus.length} exclue(s)${Object.entries(r.motifs).map(([m, n]) => ` · ${esc(m)} : ${n}`).join('')}</p>
     <p class="small muted">Critères : ${esc(JSON.stringify(C.criteres))}</p><p class="help">Fonctions disponibles : ${roles.slice(0, 20).map(esc).join(', ')} · types de structures : ${tags.slice(0, 20).map(esc).join(', ')}</p>`;
 }
@@ -99,6 +99,15 @@ export const CAMP_ACTIONS = {
         {k: 'departements', label: 'Départements (codes, séparés par des virgules)'}, {k: 'jaugeMin', label: 'Jauge minimale', type: 'number'}, {k: 'jaugeMax', label: 'Jauge maximale', type: 'number'},
         {k: 'configurations', label: 'Configuration des lieux', type: 'checks', full: true, options: LIEU_CONFIGS}, {k: 'projets', label: 'Projets (suivis)', type: 'checks', full: true, options: (S.db.projects || []).filter(p => p.active !== false).map(p => [p.id, p.name])}],
       onSave: async v => { C.criteres = {...C.criteres, fonctions: v.fonctions, tags: v.tags, departements: String(v.departements || '').split(/[,\s]+/).filter(Boolean), jaugeMin: v.jaugeMin, jaugeMax: v.jaugeMax, configurations: v.configurations, projets: v.projets}; render(); return true; }}); },
+  // §10 (05/12/2026, A27) : la sélection vers Brevo — export CSV (aucun transfert) ou liste de campagne créée par le serveur, seulement si
+  // le réglage brevo_listes_campagnes l'autorise (sinon refus expliqué : ajouter des contacts existants à une liste modifie Brevo)
+  campSelectionCsv: () => { const r = destinataires(C.criteres, donnees());
+    downloadCSV('Sélection MATRICE', [['Adresse', 'Prénom', 'Nom'], ...r.retenus.map(x => [x.email, x.prenom, x.nom])]); },
+  campSelectionListe: async () => { const r = destinataires(C.criteres, donnees()); if (!r.total) return toast('Aucune adresse retenue', true);
+    const nom = await askText({title: 'Créer une liste Brevo', text: `${r.total} adresse(s) seront ajoutées à une NOUVELLE liste Brevo (les contacts déjà présents dans Brevo y sont ajoutés, jamais modifiés ni retirés des autres listes).`, label: 'Nom de la liste', ok: 'Créer la liste'});
+    if (!nom) return;
+    try { const x = await brevo('liste_depuis_selection', {nom, emails: r.retenus.map(y => y.email)}); toast(`Liste créée dans Brevo (${x.ajoutes} adresse(s))`); C.campagnes = null; render(); }
+    catch (e) { toast(e.message, true); } },
   campSelectionSave: async () => { const nom = await askText({title: 'Enregistrer la sélection', label: 'Nom'}); if (!nom) return;
     const fixe = await confirmAsk('Liste fixe ou dynamique ?', 'Dynamique : les critères sont relus à chaque usage. Fixe : les adresses d’aujourd’hui sont figées.', 'Figer les adresses');
     await insert('campagnes_selections', {nom, dynamique: !fixe, criteres: C.criteres, adresses: fixe ? destinataires(C.criteres, donnees()).retenus.map(x => x.email) : []}); },

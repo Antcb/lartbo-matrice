@@ -21,6 +21,10 @@ export const isCoproduction = s => s?.contract_type === 'Co-Production';
 export function payAmount(p){
   if (p.amount!=null && p.amount!=='') return Number(p.amount);
   const s = byId('shows', p.show_id); const fee = Number(s?.fee_ht)||0;
+  if (p.kind==='cnm') return null;
+  // §6 (05/12/2026, v2_19) : cachet non renseigné = montant NON calculable (null, « cachet à renseigner »), jamais 0 € ; même règle :
+  // base payment_amount_for, Pennylane (montant refusé)
+  if (s && (s.fee_ht==null || s.fee_ht==='') && (['artbo','partner','solde'].includes(p.kind) || (p.pct!=null && p.pct!==''))) return null;
   // production : solde pas encore émis = cession − TOUS les acomptes de la date, prévus et facturés (décision d'Anthony du
   // 10/11/2026, qui remplace la règle C1 du 26/10). Un solde émis garde son montant (jamais recalculé, §6.4).
   if (p.kind==='solde' && s && !isBookingShow(s) && !isInvoiced(p)) return soldeDue(p.show_id, p.id);

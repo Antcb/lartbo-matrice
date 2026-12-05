@@ -5,6 +5,10 @@ Pour publier une nouvelle version : `python3 tools/bump_version.py minor "Ce qui
 
 <!-- nouvelles versions ci-dessous -->
 
+## 1.100.0 — 05/12/2026
+- Finalisation du chantier v2 : risques de calcul (report ajouté, coûts inconnus jamais à 0, transports de tournée et notes de frais), messagerie (pièces jointes IMAP, transfert, plusieurs fenêtres, brouillons serveur, glisser-déposer), note de frais en PDF complet, frais de billetterie au résultat, état des lignes de budget, régisseur sans accès financier, annonces de tournée par mail, sélection Brevo, accessibilité, barre d'onglets
+
+
 ## 1.99.1 — 04/12/2026
 - Corrections de la relecture : feuilles de route publiées, liens, disponibilités, agendas, campagnes et notifications soumis aux droits des profils ; aucune dépense ajoutée à la note d’une autre personne ou à une note transmise ; déplacement de tournée au budget seulement s’il est payé par L’ArtBoristerie (jamais en double avec la note de frais) ; envoi programmé interrompu signalé ; droits Messagerie vérifiés par le serveur
 

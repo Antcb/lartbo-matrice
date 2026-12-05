@@ -118,4 +118,13 @@ eq(T.prochainsDeparts([{id: 'v', type: 'vol', date: '2026-07-01', debut: 600}], 
     ['Régie Fictive', ['Plan de scène.pdf'], [{lieu: 'Aire Fictive', heure: '11:00'}], ['Réservation.pdf'], ['Accès.pdf']], 'feuille : contacts et documents des événements, étapes, documents (noms seulement, jamais le chemin)');
   const fs = T.feuilleDeRoute(c2, null, ['planning']);
   eq([fs.jours[0].planning[0].contacts, fs.jours[0].planning[0].documents], [null, null], 'rubriques non choisies : ni contacts ni documents'); }
+// §6 risques 2 et 8 (05/12/2026) : déplacement de tournée au budget, sans double compte ni 0 € inventé
+eq(T.montantTransport({payeur: 'artbo', cout: 180}), 180, 'C2-1 : payé par L’ArtBo : son coût');
+eq(T.montantTransport({payeur: 'artbo', cout: null}), null, 'C8-1 : coût inconnu → « à renseigner » (avant : 0 € au réel)');
+eq(T.montantTransport({payeur: 'note_de_frais', cout: 180}, 172.4), 172.4, 'C2-2 : note de frais : seulement la note validée (avant : 0, ou 180 en double si marqué L’ArtBo)');
+eq(T.montantTransport({payeur: 'note_de_frais', cout: 180}, null), null, 'C2-3 : aucune note validée → réel inconnu');
+eq(T.montantTransport({payeur: 'artbo', cout: 180, trajet_id: 'x'}), 0, 'C2-4 : relié à un trajet estimé : le trajet porte le coût');
+eq(T.montantTransport({payeur: 'organisateur', cout: 180}), 0, 'C2-5 : payé par l’organisateur : hors budget');
+eq(T.montantsHebergement({cout_prevu: 400, cout_reel: null}), {forecast: 400, amount: null}, 'C4-1 : hébergement : le prévu reste prévu (avant : 400 recopié en RÉEL)');
+eq(T.montantsHebergement({cout_prevu: 400, cout_reel: 385}), {forecast: 400, amount: 385}, 'C4-2 : estimation initiale gardée à côté du réel');
 console.log(`tournees-regles : ${n}/${n} essais passés`);

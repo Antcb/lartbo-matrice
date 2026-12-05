@@ -25,4 +25,14 @@ eq(N.transitionPermise('soumise', 'validee', {valideur: false}), false, 'seul un
 eq(N.transitionPermise('soumise', 'validee', {valideur: true}), true, 'valideur : validation');
 eq(N.transitionPermise('remboursee', 'brouillon', {valideur: true}), false, 'note remboursée : figée');
 eq(N.BUDGET_CAT('peage'), 'VHR', 'déplacements → catégorie VHR du budget');
+// §6 risque 2 (05/12/2026) : réel porté par les notes de frais VALIDÉES d'un déplacement, réparti par date, recalculé
+{ const rep = (m, ds) => ds.map((id, i) => ({show_id: id, montant: Math.round(m / ds.length * 100) / 100}));
+  const deps = [{transport_id: 'T', statut_ligne: 'acceptee', montant_accepte: 100, show_ids: ['a', 'b'], note: 'validee'},
+    {transport_id: 'T', statut_ligne: 'refusee', montant_accepte: 999, show_ids: ['a'], note: 'validee'},
+    {transport_id: 'T', statut_ligne: 'acceptee', montant_accepte: 30, show_ids: ['a'], note: 'soumise'},
+    {transport_id: 'T', statut_ligne: 'acceptee', lignes_tva: [], show_ids: ['a'], note: 'remboursee'},
+    {transport_id: 'U', statut_ligne: 'acceptee', montant_accepte: 70, show_ids: ['a'], note: 'validee'}];
+  const r = N.reelNdfLie(deps, x => x.note, 'transport_id', 'T', 'a', () => true, rep);
+  eq(r, {montant: 50, inconnues: 1}, 'C2-6 : 100 € sur deux dates → 50 € ; refusée, non validée, autre déplacement exclus ; montant illisible signalé');
+  eq(N.reelNdfLie(deps, x => x.note, 'transport_id', 'Z', 'a', () => true, rep).montant, null, 'C8-2 : aucune dépense validée → null, jamais 0 €'); }
 console.log(`ndf-regles : ${n}/${n} essais passés`);
