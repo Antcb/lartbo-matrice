@@ -1,6 +1,6 @@
 ---
 title: "MATRICE — les décisions qui restent à prendre"
-subtitle: "Version 1.100.0 (05/12/2026) — un seul document, en langage simple. Rien n'est en production."
+subtitle: "Version 1.100.1 (05/12/2026) — un seul document, en langage simple. Rien n'est en production."
 ---
 
 # Comment lire ce document

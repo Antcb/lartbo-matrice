@@ -1,5 +1,5 @@
 ---
-title: "MATRICE — rapport de sécurité de la version 1.100.0"
+title: "MATRICE — rapport de sécurité de la version 1.100.1"
 subtitle: "05/12/2026 — §9 des consignes de finalisation. Rien n'est en production ; production lue en lecture seule."
 ---
 
@@ -27,6 +27,16 @@ subtitle: "05/12/2026 — §9 des consignes de finalisation. Rien n'est en produ
 - **Report de facture prestataire** (v2_19) : fonction serveur réservée à l'équipe avec l'accès financier ; garde contre la
   modification de la ligne ou du HT pendant le report.
 - **Note de frais ↔ déplacement** : gardes en base (le lien n'est possible qu'avec un déplacement « payé par note de frais »).
+- **Corrections de la relecture indépendante (1.100.1)** :
+  - lecture d'un document Drive pour une pièce jointe : seulement un fichier joint à un modèle de mail ou une pièce d'une fiche artiste,
+    contrôlé par le relais puis par le script (liste signée), et seulement par le titulaire de la boîte (avant : tout document lisible
+    par le compte Google, pour tout compte de l'équipe) ;
+  - historique : les lignes des tables financières (budgets, factures, règlements, notes de frais, factures de prestataires, montants
+    de tournée) et administratives (salariés) ne sont lisibles qu'avec l'accès correspondant (avant : seulement notes de frais et
+    factures de prestataires) ;
+  - report de facture prestataire : seulement sur sa ligne rattachée, jamais une ligne automatique ; colonnes du report écrites par la
+    seule fonction serveur ; facture reportée non supprimable ;
+  - brouillons serveur : mise à jour versionnée (avant : refusée en silence par la base après la première copie).
 
 # 3. Constats du conseiller Supabase sur la production actuelle (existants, non introduits par ce lot)
 
